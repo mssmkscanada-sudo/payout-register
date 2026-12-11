@@ -10,6 +10,28 @@
 <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+<!-- Online sync (Firebase): sign in with Google, data kept in Firestore under your account only -->
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+  // Paste your Firebase web app config here (Firebase console → Project settings → Your apps → Config).
+  // Left as null, the Register works on this device only, as before.
+  window.FIREBASE_CONFIG = null;
+</script>
+<style>
+  #cloudChip { font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg); color: var(--muted); cursor: pointer; white-space: nowrap; }
+  #cloudChip.ok { color: var(--ok); background: var(--okbg); border-color: var(--okbg); }
+  #cloudChip.busy { color: var(--warn); background: var(--warnbg); border-color: var(--warnbg); }
+  #cloudChip.bad { color: var(--bad); background: var(--badbg); border-color: var(--badbg); }
+  #cloudGate { position: fixed; inset: 0; z-index: 9999; background: rgba(246,247,249,.97); display: flex; align-items: center; justify-content: center; }
+  #cloudGate .box { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 28px 32px; max-width: 380px; text-align: center; box-shadow: 0 8px 30px rgba(0,0,0,.08); }
+  #cloudGate h2 { margin: 0 0 6px; font-size: 20px; }
+  #cloudGate p { color: var(--muted); margin: 0 0 18px; }
+  #cloudGate button { width: 100%; padding: 11px; font-size: 15px; font-weight: 600; border-radius: 8px; border: 0; background: var(--accent); color: #fff; cursor: pointer; }
+  #cloudGate a { display: inline-block; margin-top: 14px; color: var(--muted); font-size: 13px; cursor: pointer; }
+  #cloudGate .err { color: var(--bad); font-size: 13px; margin-top: 10px; }
+</style>
 <style>
   :root {
     --bg: #f6f7f9; --card: #fff; --ink: #1d2433; --muted: #6b7385; --line: #e3e6ec;
@@ -1399,6 +1421,7 @@ function save() {
   localStorage.setItem(STORE + '.reports', JSON.stringify(reports));
   localStorage.setItem(STORE + '.cash', JSON.stringify(cash));
   localStorage.setItem(STORE + '.settings', JSON.stringify(settings));
+  if (typeof cloudQueue === 'function') cloudQueue(); // online sync (if signed in)
 }
 
 const $ = s => document.querySelector(s);
@@ -7410,6 +7433,160 @@ data.filter(r => r.vendor && !r.vendorOrder)
 buildBanks();
 save();
 route();
+
+// ---------- Online: Firebase sign-in and sync ----------
+// Each saved list (entries, batches, receipts, reports, cash, settings) is stored under users/<your uid>/ in Firestore,
+// cut into parts of CLOUD_CHUNK characters. users/<uid>/meta/state holds a fingerprint of each list; every device
+// listens to it and downloads only the lists that changed. The newest save wins. This browser keeps its own copy too,
+// so the Register still opens and works without internet; changes go online once it is back.
+var CLOUD = null;
+const CLOUD_KEYS = ['', '.batches', '.money', '.reports', '.cash', '.settings'];
+const CLOUD_CHUNK = 250000;
+const cloudName = k => k ? k.slice(1) : 'data';
+function cloudHash(s) { let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36) + '.' + s.length; }
+const cloudLocal = () => Object.fromEntries(CLOUD_KEYS.map(k => [k, localStorage.getItem(STORE + k) || '']));
+const cloudSaved = () => loadJSON(STORE + '.cloudHashes', null); // fingerprints at the last good sync on this browser
+function cloudChip(cls, text, title) {
+  let c = $('#cloudChip');
+  if (!c) { c = document.createElement('span'); c.id = 'cloudChip'; $('header').appendChild(c); c.addEventListener('click', cloudChipClick); }
+  c.className = cls; c.textContent = text; c.title = title || '';
+}
+function cloudGate(show, err) {
+  let g = $('#cloudGate');
+  if (!show) { g?.remove(); return; }
+  if (!g) {
+    g = document.createElement('div'); g.id = 'cloudGate';
+    g.innerHTML = `<div class="box"><h2>Payout Register</h2><p>Sign in with your Google account to open your Register online. Your data is kept under your account only.</p>
+      <button id="cgIn">Sign in with Google</button><div class="err" id="cgErr"></div><a id="cgLocal">Use on this device only (no sync)</a></div>`;
+    document.body.appendChild(g);
+    $('#cgIn').addEventListener('click', cloudSignIn);
+    $('#cgLocal').addEventListener('click', () => { cloudGate(false); cloudChip('', '☁ Not signed in', 'Click to sign in and sync online'); });
+  }
+  $('#cgErr').textContent = err || '';
+}
+async function cloudSignIn() {
+  const p = new firebase.auth.GoogleAuthProvider(); p.setCustomParameters({ prompt: 'select_account' });
+  try { await CLOUD.auth.signInWithPopup(p); }
+  catch (e) {
+    if (/popup-blocked|operation-not-supported|cancelled-popup/.test(e.code || '')) { try { await CLOUD.auth.signInWithRedirect(p); return; } catch (e2) { e = e2; } }
+    if (e.code !== 'auth/popup-closed-by-user') cloudGate(true, 'Sign-in failed: ' + (e.message || e.code));
+  }
+}
+async function cloudChipClick() {
+  if (!CLOUD) return;
+  if (!CLOUD.uid) return cloudGate(true);
+  if (!confirm(`Signed in as ${CLOUD.email}.\n\nSign out of online sync on this browser?`)) return;
+  if (CLOUD.timer) await cloudPush();
+  const wipe = confirm('Also remove the Register data from this browser?\n\nOK = remove it here (it stays safe online).\nCancel = keep a copy on this browser.');
+  CLOUD.unsub?.(); CLOUD.unsub = null; CLOUD.ready = false;
+  await CLOUD.auth.signOut();
+  if (wipe) { [...CLOUD_KEYS.map(k => STORE + k), STORE + '.cloudHashes', STORE + '.cloudUid'].forEach(k => localStorage.removeItem(k)); location.reload(); }
+}
+function cloudApplyLocal(k, s) {
+  localStorage.setItem(STORE + k, s); const v = JSON.parse(s);
+  if (k === '') data = v; else if (k === '.batches') batches = v; else if (k === '.money') money = v; else if (k === '.reports') reports = v; else if (k === '.cash') cash = v;
+  else if (k === '.settings') settings = Object.assign({ me: '', clients: [], folderLevel: 'parent', prefer: 'upload', banks: {}, ifscInfo: {}, vendors: [], companies: [] }, v);
+}
+function cloudBackupFile(loc) { // this browser's data, as a file, before the online copy replaces it
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(loc)], { type: 'application/json' }));
+  a.download = `Register backup (this browser) ${todayISO()}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+const cloudPart = (name, i) => CLOUD.db.doc(`users/${CLOUD.uid}/parts/${name}~${i}`);
+function cloudQueue() {
+  if (!CLOUD?.ready) return;
+  clearTimeout(CLOUD.timer); CLOUD.timer = setTimeout(cloudPush, 1200);
+  cloudChip('busy', '☁ Saving…');
+}
+async function cloudPush() {
+  if (!CLOUD?.ready) return;
+  clearTimeout(CLOUD.timer); CLOUD.timer = 0;
+  const loc = cloudLocal(), keys = { ...(CLOUD.meta.keys || {}) }, changed = [], batch = CLOUD.db.batch();
+  for (const k of CLOUD_KEYS) {
+    const s = loc[k], h = cloudHash(s); if (h === CLOUD.hashes[k]) continue;
+    const name = cloudName(k), n = Math.max(1, Math.ceil(s.length / CLOUD_CHUNK)), old = keys[name]?.n || 0;
+    for (let i = 0; i < n; i++) batch.set(cloudPart(name, i), { s: s.slice(i * CLOUD_CHUNK, (i + 1) * CLOUD_CHUNK) });
+    for (let i = n; i < old; i++) batch.delete(cloudPart(name, i));
+    keys[name] = { n, h }; changed.push([k, h]);
+  }
+  if (!changed.length) return cloudChip('ok', '☁ Synced', `Signed in as ${CLOUD.email} · click to sign out`);
+  // merge: only the lists sent now are updated, so two devices saving different lists at once both keep theirs
+  batch.set(CLOUD.db.doc(`users/${CLOUD.uid}/meta/state`), { keys: Object.fromEntries(changed.map(([k]) => [cloudName(k), keys[cloudName(k)]])), dev: CLOUD.dev, rev: Date.now(), at: firebase.firestore.FieldValue.serverTimestamp() }, { merge: true });
+  changed.forEach(([k, h]) => CLOUD.hashes[k] = h); CLOUD.meta = { keys }; // taken as sent; put back if the save is refused
+  if (!navigator.onLine) cloudChip('busy', '☁ Offline – will sync', 'Your changes are kept on this browser and go online when the internet is back');
+  return batch.commit().then(() => {
+    localStorage.setItem(STORE + '.cloudHashes', JSON.stringify(CLOUD.hashes));
+    if (!CLOUD.timer) cloudChip('ok', '☁ Synced', `Signed in as ${CLOUD.email} · saved online ${new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })} · click to sign out`);
+  }).catch(e => { changed.forEach(([k]) => delete CLOUD.hashes[k]); cloudChip('bad', '☁ Not saved online', 'Online save failed: ' + e.message + ' – your data is safe on this browser; it will try again on the next change'); });
+}
+async function cloudPull(m, only) { // only: just these lists (at sign-in); otherwise every list that changed online
+  if (CLOUD.pulling) { CLOUD.again = m; return; }
+  CLOUD.pulling = true;
+  try {
+    const got = [];
+    for (const k of (only || CLOUD_KEYS)) {
+      const name = cloudName(k), e = m.keys?.[name]; if (!e) continue;
+      if (e.h === CLOUD.hashes[k]) continue;
+      if (e.h === cloudHash(localStorage.getItem(STORE + k) || '')) { CLOUD.hashes[k] = e.h; continue; }
+      const docs = await Promise.all(Array.from({ length: e.n }, (_, i) => cloudPart(name, i).get()));
+      const s = docs.map(d => d.data()?.s || '').join('');
+      if (cloudHash(s) !== e.h) throw new Error('the online copy changed while downloading'); // a newer save is on its way: its own update follows
+      got.push([k, s, e.h]);
+    }
+    // a change made here meanwhile: this browser's lists are sent next, in full, and win
+    if (CLOUD.timer) { CLOUD.meta = { keys: m.keys || {} }; got.forEach(([k]) => delete CLOUD.hashes[k]); return; }
+    got.forEach(([k, s, h]) => { if (s) cloudApplyLocal(k, s); CLOUD.hashes[k] = h; });
+    CLOUD.meta = { keys: m.keys || {} }; localStorage.setItem(STORE + '.cloudHashes', JSON.stringify(CLOUD.hashes));
+    if (got.length) { buildBanks(); renderAll(); toast('Updated from your online Register'); }
+    cloudChip('ok', '☁ Synced', `Signed in as ${CLOUD.email} · click to sign out`);
+  } catch (e) { if (!/changed while/.test(e.message)) cloudChip('bad', '☁ Sync problem', e.message); }
+  finally { CLOUD.pulling = false; if (CLOUD.again) { const a = CLOUD.again; CLOUD.again = null; cloudPull(a); } }
+}
+async function cloudStart(u) {
+  cloudGate(false); Object.assign(CLOUD, { uid: u.uid, email: u.email || u.displayName || 'you', ready: false, hashes: {}, meta: { keys: {} } });
+  cloudChip('busy', '☁ Connecting…');
+  const ref = CLOUD.db.doc(`users/${u.uid}/meta/state`);
+  let snap; try { snap = await ref.get(); } catch (e) { return cloudChip('bad', '☁ Offline', 'Could not reach your online Register: ' + e.message + ' – working on this browser; reload when online'); }
+  const m = snap.exists ? snap.data() : null, loc = cloudLocal();
+  const saved = localStorage.getItem(STORE + '.cloudUid') === u.uid ? cloudSaved() : null;
+  const hereHas = data.length || money.length || cash.length || reports.length;
+  CLOUD.meta = { keys: m?.keys || {} };
+  const remoteH = k => m?.keys?.[cloudName(k)]?.h, localH = k => cloudHash(loc[k]);
+  // list by list: changed only online → download; changed only here (e.g. offline) or missing online → send;
+  // changed on both sides since the last sync (or this browser never synced) → ask which copy to keep
+  const pullK = [], pushK = [], both = [];
+  CLOUD_KEYS.forEach(k => {
+    if (remoteH(k) === localH(k)) { CLOUD.hashes[k] = localH(k); return; }
+    const here = !saved || saved[k] !== localH(k), there = !saved || saved[k] !== remoteH(k);
+    if (!remoteH(k) || !there) pushK.push(k); else if (!here) pullK.push(k); else both.push(k);
+  });
+  CLOUD.ready = true;
+  if (both.length) {
+    if (!hereHas) pullK.push(...both); // nothing here worth keeping
+    else if (confirm(`Your online Register and this browser have different data.\n\nOK = use the ONLINE copy here (a backup file of this browser's data downloads first).\nCancel = keep THIS browser's data and replace the online copy with it.`)) { cloudBackupFile(loc); pullK.push(...both); }
+    else pushK.push(...both);
+  }
+  if (pullK.length) await cloudPull(m, pullK);
+  if (pushK.length) { cloudPush(); if (!m && hereHas) toast(`Your Register is now online (${data.length} entries)`); }
+  else localStorage.setItem(STORE + '.cloudHashes', JSON.stringify(CLOUD.hashes));
+  localStorage.setItem(STORE + '.cloudUid', u.uid);
+  if (!CLOUD.timer && !$('#cloudChip.bad')) cloudChip('ok', '☁ Synced', `Signed in as ${CLOUD.email} · click to sign out`);
+  CLOUD.unsub = ref.onSnapshot(s => { if (!s.exists || s.metadata.hasPendingWrites) return; const d = s.data(); if (d.dev === CLOUD.dev) return; cloudPull(d); }, e => cloudChip('bad', '☁ Sync stopped', e.message));
+}
+function cloudInit() {
+  if (!window.FIREBASE_CONFIG) return; // not set up: this device only, as before
+  if (!window.firebase?.initializeApp) return cloudChip('bad', '☁ Offline', 'Online sync could not load (no internet?) – working on this browser; reload when online');
+  firebase.initializeApp(window.FIREBASE_CONFIG);
+  const db = firebase.firestore();
+  db.enablePersistence({ synchronizeTabs: true }).catch(() => {}); // keeps working offline; changes go up when back online
+  let dev = localStorage.getItem(STORE + '.cloudDev'); if (!dev) { dev = Math.random().toString(36).slice(2) + Date.now().toString(36); localStorage.setItem(STORE + '.cloudDev', dev); }
+  CLOUD = { db, auth: firebase.auth(), dev, uid: '', ready: false, hashes: {}, meta: { keys: {} }, timer: 0 };
+  cloudChip('busy', '☁ Checking sign-in…');
+  CLOUD.auth.onAuthStateChanged(u => { if (u) cloudStart(u); else { Object.assign(CLOUD, { uid: '', ready: false }); cloudChip('', '☁ Not signed in', 'Click to sign in and sync online'); cloudGate(true); } });
+  // send waiting changes before the page closes or goes to the background
+  addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && CLOUD.timer) cloudPush(); });
+  addEventListener('online', () => { if (CLOUD.ready && !CLOUD.timer) cloudChip('ok', '☁ Synced', `Signed in as ${CLOUD.email} · click to sign out`); });
+}
+cloudInit();
 
 // ---------- click-to-sort on every other table (the Day Book / Ledger table sorts its own data) ----------
 // 1st click ▲ ascending, 2nd ▼ descending, 3rd back to the normal order. On screen only: exports keep their order.

@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "register",
+      "runtimeExecutable": "powershell",
+      "runtimeArgs": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "C:\\Users\\ssida\\AppData\\Local\\Temp\\claude\\s\\909571200171\\scratchpad\\serve.ps1", "-Root", "C:\\Users\\ssida\\OneDrive\\Documents\\Register"],
+      "port": 8765
+    }
+  ]
+}

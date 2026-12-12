@@ -922,6 +922,13 @@
         <span class="note">To restore, upload the exported file on the Register page.</span>
       </div>
       <div class="setrow">
+        <div class="lbl">Full backup<span class="note">Everything: entries, receipts, Cash Book, reports, inventory, settings</span></div>
+        <button id="fullBackupBtn">Full backup</button>
+        <button id="fullRestoreBtn">Restore full backup</button>
+        <input type="file" id="fullRestoreFile" accept=".json,application/json" style="display:none" aria-label="Full backup file">
+        <span class="note" id="fullBackupNote">Keep this file private: it has your margin in it.</span>
+      </div>
+      <div class="setrow">
         <div class="lbl">Template</div>
         <button id="templateBtn">Download blank template</button>
       </div>
@@ -7440,6 +7447,64 @@ data.filter(r => r.vendor && !r.vendorOrder)
 buildBanks();
 save();
 route();
+
+// ---------- Full backup (.json): all saved lists in one file, and back again ----------
+const FB_KEYS = ['', '.batches', '.money', '.reports', '.cash', '.settings'];
+const fbCounts = raw => { const n = k => { try { const v = JSON.parse(raw[k] || '[]'); return Array.isArray(v) ? v.length : 0; } catch { return 0; } };
+  return { entries: n(''), receiptsAndPayments: n('.money'), cashBook: n('.cash'), reports: n('.reports'), batches: n('.batches') }; };
+const fbText = c => `${c.entries} entries, ${c.receiptsAndPayments} receipts / vendor payments, ${c.cashBook} Cash Book entries, ${c.reports} reports`;
+function fullBackup(label) {
+  const raw = Object.fromEntries(FB_KEYS.map(k => [k, localStorage.getItem(STORE + k) || (k === '.settings' ? '{}' : '[]')])), counts = fbCounts(raw);
+  const d = new Date(), p = n => String(n).padStart(2, '0');
+  const file = { app: 'payoutRegister', version: 1, savedAt: d.toISOString(), counts, keys: Object.fromEntries(FB_KEYS.map(k => [STORE + k, JSON.parse(raw[k])])) };
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(file)], { type: 'application/json' }));
+  a.download = `Register ${label} ${todayISO()} ${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}.json`;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  return counts;
+}
+// the file's lists as text, checked; throws when it is not a Register backup
+function fbRead(text) {
+  let f; try { f = JSON.parse(text); } catch { throw new Error('This is not a .json backup file'); }
+  const full = f?.app === 'payoutRegister' && f.keys, old = !full && typeof f?.[''] === 'string'; // old: the file saved before an online copy replaced this browser's
+  if (!full && !old) throw new Error('This is not a Register full backup');
+  const raw = {};
+  for (const k of FB_KEYS) {
+    let v = full ? f.keys[STORE + k] : f[k] ? JSON.parse(f[k]) : undefined;
+    if (v === undefined) { if (k === '') throw new Error('The backup has no entries list'); v = k === '.settings' ? {} : []; }
+    if (k === '.settings' ? !v || typeof v !== 'object' || Array.isArray(v) : !Array.isArray(v)) throw new Error('The backup file is damaged');
+    raw[k] = JSON.stringify(v);
+  }
+  return raw;
+}
+$('#fullBackupBtn').addEventListener('click', () => { $('#fullBackupNote').textContent = 'Backup downloaded: ' + fbText(fullBackup('full backup')); });
+$('#fullRestoreBtn').addEventListener('click', () => $('#fullRestoreFile').click());
+$('#fullRestoreFile').addEventListener('change', async e => {
+  const file = e.target.files[0]; e.target.value = ''; if (!file) return;
+  let raw; try { raw = fbRead(await file.text()); } catch (err) { return toast(err.message); }
+  const now = fbCounts(Object.fromEntries(FB_KEYS.map(k => [k, localStorage.getItem(STORE + k)])));
+  const d = document.createElement('dialog'); d.id = 'fbDlg';
+  d.innerHTML = `<h3 style="margin-top:0">Restore full backup?</h3>
+    <p><b>In the file</b> (${esc(file.name)}):<br>${fbText(fbCounts(raw))}</p>
+    <p><b>Now in this browser</b> (will be replaced):<br>${fbText(now)}</p>
+    <p class="note">A backup of the current data downloads first. Then the page reloads with the file's data${CLOUD?.uid ? ', and your online Register is replaced too' : ''}.</p>
+    <div style="display:flex; gap:8px; justify-content:flex-end"><button id="fbNo">Cancel</button><button id="fbYes" class="primary">Restore</button></div>`;
+  document.body.appendChild(d); d.addEventListener('close', () => d.remove()); d.showModal();
+  $('#fbNo').addEventListener('click', () => { d.close(); d.remove(); });
+  $('#fbYes').addEventListener('click', () => {
+    $('#fbYes').disabled = $('#fbNo').disabled = true; d.addEventListener('cancel', ev => ev.preventDefault());
+    try { fullBackup('before restore'); } catch (err) { d.close(); return toast('Not restored – the current data could not be backed up: ' + err.message); }
+    setTimeout(() => { // time for the download to start
+      if (CLOUD) { clearTimeout(CLOUD.timer); CLOUD.timer = 0; CLOUD.ready = false; CLOUD.unsub?.(); } // the reloaded page sends the restored data
+      const before = FB_KEYS.map(k => [k, localStorage.getItem(STORE + k)]);
+      try { FB_KEYS.forEach(k => localStorage.setItem(STORE + k, raw[k])); }
+      catch (err) { // does not fit: put everything back
+        FB_KEYS.forEach(k => localStorage.removeItem(STORE + k)); before.forEach(([k, v]) => v !== null && localStorage.setItem(STORE + k, v));
+        d.close(); toast('Not restored: ' + err.message); if (CLOUD) setTimeout(() => location.reload(), 2500); return;
+      }
+      location.reload();
+    }, 1500);
+  });
+});
 
 // ---------- Online: Firebase sign-in and sync ----------
 // Each saved list (entries, batches, receipts, reports, cash, settings) is stored under users/<your uid>/ in Firestore,

@@ -48,11 +48,46 @@
   * { box-sizing: border-box; }
   body { margin: 0; font: 14px/1.45 "Segoe UI", system-ui, sans-serif; background: var(--bg); color: var(--ink); }
   header { background: var(--card); border-bottom: 1px solid var(--line); padding: 0 24px; display: flex; align-items: center; gap: 28px; position: sticky; top: 0; z-index: 5; }
-  header h1 { font-size: 17px; margin: 0; padding: 14px 0; }
-  nav { display: flex; gap: 4px; flex: 1; }
+  header h1 { font-size: 17px; margin: 0; padding: 14px 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  nav { display: flex; gap: 4px; flex: 1 0 auto; }
+  nav a, .navTop { white-space: nowrap; }
   nav a { padding: 16px 14px 13px; color: var(--muted); text-decoration: none; font-weight: 600; border-bottom: 3px solid transparent; }
   nav a:hover { color: var(--ink); }
   nav a.active { color: var(--accent); border-bottom-color: var(--accent); }
+  /* grouped tabs: a button that opens a small list of pages */
+  .navGrp { position: relative; }
+  .navTop { font: inherit; font-weight: 600; color: var(--muted); background: none; border: 0; border-bottom: 3px solid transparent; border-radius: 0; padding: 16px 14px 13px; cursor: pointer; }
+  .navTop:hover, .navTop:hover:not(:disabled), .navGrp.open .navTop { color: var(--ink); background: none; border-color: transparent; }
+  .navTop.active, .navTop.active:hover:not(:disabled), .navGrp.open .navTop.active { color: var(--accent); border-bottom-color: var(--accent); }
+  .navTop::after { content: ''; display: inline-block; width: 6px; height: 6px; margin-left: 8px; border: solid currentColor; border-width: 0 2px 2px 0; transform: translateY(-3px) rotate(45deg); }
+  .navGrp.open .navTop::after { transform: rotate(225deg); }
+  .navHead { display: none; }
+  .navMenu { display: none; position: absolute; top: 100%; left: 0; min-width: 200px; padding: 6px 0; background: var(--card); border: 1px solid var(--line); border-radius: 0 0 8px 8px; box-shadow: 0 8px 24px rgba(0,0,0,.12); }
+  .navGrp.open .navMenu { display: block; }
+  .navMenu a { display: block; padding: 10px 16px 10px 13px; border-bottom: 0; border-left: 3px solid transparent; }
+  .navMenu a:hover, .navMenu a:focus-visible { background: var(--bg); }
+  .navMenu a.active { border-left-color: var(--accent); background: var(--bg); }
+  nav a:focus-visible, .navTop:focus-visible, #navBtn:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  /* right side: always in view */
+  .navRight { display: flex; align-items: center; gap: 8px; flex: none; margin-left: auto; }
+  .navRight #cloudChip { max-width: 190px; overflow: hidden; text-overflow: ellipsis; }
+  header .who { flex: 0 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #navBtn { display: none; align-items: center; justify-content: center; width: 40px; height: 40px; padding: 0; margin-left: -8px; border: 0; background: none; color: var(--ink); cursor: pointer; flex: none; }
+  @media (max-width: 1100px) { header { padding: 0 16px; gap: 14px; } .navRight #cloudChip { max-width: 130px; } }
+  @media (max-width: 1000px) { header .who { display: none; } }
+  @media (max-width: 899.98px) {
+    header { gap: 8px; min-height: 52px; }
+    header h1 { flex: 0 1 auto; min-width: 0; font-size: 15px; }
+    .navRight { gap: 4px; }
+    #navBtn { display: flex; }
+    nav { display: none; position: absolute; top: 100%; left: 0; right: 0; padding: 4px 0 12px; background: var(--card); border-bottom: 1px solid var(--line); box-shadow: 0 12px 24px rgba(0,0,0,.14); max-height: calc(100vh - 53px); max-height: calc(100dvh - 53px); overflow-y: auto; }
+    header.navOpen nav { display: block; }
+    .navTop { display: none; }
+    .navHead { display: block; padding: 14px 16px 4px; font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+    .navMenu { display: block; position: static; min-width: 0; padding: 0; border: 0; border-radius: 0; box-shadow: none; }
+    nav a, .navMenu a { display: block; padding: 12px 16px 12px 21px; color: var(--ink); border-bottom: 0; border-left: 3px solid transparent; }
+    nav a.active { color: var(--accent); border-left-color: var(--accent); background: var(--bg); }
+  }
   .subtabs { display: flex; gap: 4px; margin-bottom: 12px; border-bottom: 1px solid var(--line); }
   .subtabs a { padding: 8px 14px; color: var(--muted); text-decoration: none; font-weight: 600; border-bottom: 2px solid transparent; margin-bottom: -1px; }
   .subtabs a:hover { color: var(--ink); }
@@ -62,8 +97,9 @@
   .gear:hover { color: var(--ink); background: var(--line); }
   .gear.active { color: var(--accent); }
   /* floating calculator */
-  nav a.calcIco { display: flex; align-items: center; padding: 12px 10px 9px; }
-  nav a.calcIco.on { color: var(--accent); border-bottom-color: var(--accent); }
+  .calcIco { display: flex; align-items: center; padding: 12px 10px 9px; color: var(--muted); border-bottom: 3px solid transparent; }
+  .calcIco:hover { color: var(--ink); }
+  .calcIco.on { color: var(--accent); border-bottom-color: var(--accent); }
   #calcBox { position: fixed; z-index: 900; width: 380px; max-width: calc(100vw - 16px); max-height: calc(100vh - 16px); overflow: auto; background: var(--card); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 10px 32px rgba(0,0,0,.22); display: none; }
   #calcBox.open { display: block; }
   #calcHead { display: flex; align-items: center; gap: 8px; padding: 8px 10px; background: #1f2430; color: #fff; border-radius: 10px 10px 0 0; cursor: move; user-select: none; }
@@ -221,22 +257,44 @@
 </head>
 <body>
 <header>
+  <button type="button" id="navBtn" aria-label="Menu" aria-expanded="false" aria-controls="mainNav"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/></svg></button>
   <h1>Payout Register</h1>
-  <nav>
-    <a href="#summary" data-nav="summary">Executive summary</a>
-    <a href="#dashboard" data-nav="dashboard">Dashboard</a>
-    <a href="#daybook" data-nav="daybook">Day Book</a>
-    <a href="#cashbook" data-nav="cashbook">Cash Book</a>
+  <nav id="mainNav" aria-label="Pages">
+    <div class="navGrp">
+      <button type="button" class="navTop" aria-expanded="false" aria-controls="nav-overview">Overview</button>
+      <div class="navHead" aria-hidden="true">Overview</div>
+      <div class="navMenu" id="nav-overview" role="group" aria-label="Overview">
+        <a href="#summary" data-nav="summary">Executive summary</a>
+        <a href="#dashboard" data-nav="dashboard">Dashboard</a>
+      </div>
+    </div>
+    <div class="navGrp">
+      <button type="button" class="navTop" aria-expanded="false" aria-controls="nav-books">Books</button>
+      <div class="navHead" aria-hidden="true">Books</div>
+      <div class="navMenu" id="nav-books" role="group" aria-label="Books">
+        <a href="#daybook" data-nav="daybook">Day Book</a>
+        <a href="#cashbook" data-nav="cashbook">Cash Book</a>
+        <a href="#ledger" data-nav="ledger">Ledger</a>
+      </div>
+    </div>
+    <div class="navGrp">
+      <button type="button" class="navTop" aria-expanded="false" aria-controls="nav-accounts">Accounts</button>
+      <div class="navHead" aria-hidden="true">Accounts</div>
+      <div class="navMenu" id="nav-accounts" role="group" aria-label="Accounts">
+        <a href="#payable" data-nav="payable">Accounts Payable</a>
+        <a href="#receivable" data-nav="receivable">Accounts Receivable</a>
+        <a href="#accounts" data-nav="accounts">Accounts</a>
+      </div>
+    </div>
+    <div class="navHead">More</div>
     <a href="#inventory" data-nav="inventory">Inventory</a>
-    <a href="#payable" data-nav="payable">Accounts Payable</a>
-    <a href="#receivable" data-nav="receivable">Accounts Receivable</a>
-    <a href="#ledger" data-nav="ledger">Ledger</a>
-    <a href="#accounts" data-nav="accounts">Accounts</a>
     <a href="#reports" data-nav="reports">Reports</a>
-    <a href="#" id="calcBtn" class="calcIco" title="Calculator – currency conversion" aria-label="Calculator"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="8" y1="6" x2="16" y2="6"/><line x1="8" y1="11" x2="8" y2="11.01"/><line x1="12" y1="11" x2="12" y2="11.01"/><line x1="16" y1="11" x2="16" y2="11.01"/><line x1="8" y1="15" x2="8" y2="15.01"/><line x1="12" y1="15" x2="12" y2="15.01"/><line x1="16" y1="15" x2="16" y2="18"/><line x1="8" y1="18" x2="12" y2="18"/></svg></a>
   </nav>
   <span class="who" id="who"></span>
-  <a href="#settings" data-nav="settings" class="gear" title="Settings" aria-label="Settings"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></a>
+  <div class="navRight">
+    <a href="#" id="calcBtn" class="calcIco" title="Calculator – currency conversion" aria-label="Calculator"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="8" y1="6" x2="16" y2="6"/><line x1="8" y1="11" x2="8" y2="11.01"/><line x1="12" y1="11" x2="12" y2="11.01"/><line x1="16" y1="11" x2="16" y2="11.01"/><line x1="8" y1="15" x2="8" y2="15.01"/><line x1="12" y1="15" x2="12" y2="15.01"/><line x1="16" y1="15" x2="16" y2="18"/><line x1="8" y1="18" x2="12" y2="18"/></svg></a>
+    <a href="#settings" data-nav="settings" class="gear" title="Settings" aria-label="Settings"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></a>
+  </div>
 </header>
 
 <div id="utrRemind" class="remind" style="display:none">
@@ -1578,9 +1636,47 @@ function route() {
   }
   document.querySelectorAll('section[data-page]').forEach(s => s.classList.toggle('show', s.dataset.page === section));
   document.querySelectorAll('[data-nav]').forEach(a => a.classList.toggle('active', a.dataset.nav === valid));
+  navMark();
   renderAll();
 }
 window.addEventListener('hashchange', route);
+
+// ---------- top bar: grouped tabs, and the ☰ menu on narrow screens ----------
+function navMark() { // the group tab is active when one of its pages is open
+  document.querySelectorAll('header [data-nav]').forEach(a => a.classList.contains('active') ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
+  document.querySelectorAll('.navGrp').forEach(g => g.querySelector('.navTop').classList.toggle('active', !!g.querySelector('a.active')));
+}
+(() => {
+  const head = $('header'), btn = $('#navBtn'), groups = [...document.querySelectorAll('.navGrp')], narrow = matchMedia('(max-width: 899.98px)');
+  const setGrp = (g, on, byHover) => { clearTimeout(g._t); g.classList.toggle('open', on); g._hover = on && !!byHover; g.querySelector('.navTop').setAttribute('aria-expanded', on); };
+  const openGrp = (g, byHover) => { groups.forEach(x => x !== g && setGrp(x, false)); setGrp(g, true, byHover); };
+  const setMenu = on => { head.classList.toggle('navOpen', on); btn.setAttribute('aria-expanded', on); };
+  const closeAll = () => { groups.forEach(g => setGrp(g, false)); setMenu(false); };
+  btn.addEventListener('click', () => setMenu(!head.classList.contains('navOpen')));
+  groups.forEach(g => {
+    const top = g.querySelector('.navTop'), links = [...g.querySelectorAll('.navMenu a')];
+    // opened by hovering: the first click keeps it open, the next one closes it
+    top.addEventListener('click', () => { if (g.classList.contains('open') && !g._hover) setGrp(g, false); else openGrp(g); });
+    g.addEventListener('pointerenter', e => { if (e.pointerType !== 'mouse' || narrow.matches) return; clearTimeout(g._t); if (!g.classList.contains('open')) openGrp(g, true); });
+    g.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse' && g._hover) g._t = setTimeout(() => setGrp(g, false), 200); });
+    g.addEventListener('focusout', e => { if (!narrow.matches && e.relatedTarget && !g.contains(e.relatedTarget)) setGrp(g, false); });
+    g.addEventListener('keydown', e => {
+      if (narrow.matches || !['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return;
+      e.preventDefault(); if (!g.classList.contains('open')) openGrp(g);
+      const i = links.indexOf(document.activeElement), n = links.length;
+      links[e.key === 'Home' ? 0 : e.key === 'End' ? n - 1 : e.key === 'ArrowDown' ? (i + 1) % n : (i <= 0 ? n : i) - 1].focus();
+    });
+  });
+  $('#mainNav').addEventListener('click', e => { if (e.target.closest('a')) closeAll(); });
+  document.addEventListener('pointerdown', e => { if (!e.target.closest('#mainNav, #navBtn')) closeAll(); });
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Escape') return;
+    const g = groups.find(x => x.classList.contains('open')), menu = head.classList.contains('navOpen'); if (!g && !menu) return;
+    const inside = $('#mainNav').contains(document.activeElement); closeAll();
+    if (menu) btn.focus(); else if (inside) g.querySelector('.navTop').focus();
+  });
+  narrow.addEventListener('change', closeAll);
+})();
 function goRegister(filters, toMode = 'daybook') {
   $('#fClient').dataset.want = filters.client ?? '';
   $('#fRecv').dataset.want = filters.recv ?? '';
@@ -7520,7 +7616,7 @@ const cloudLocal = () => Object.fromEntries(CLOUD_KEYS.map(k => [k, localStorage
 const cloudSaved = () => loadJSON(STORE + '.cloudHashes', null); // fingerprints at the last good sync on this browser
 function cloudChip(cls, text, title) {
   let c = $('#cloudChip');
-  if (!c) { c = document.createElement('span'); c.id = 'cloudChip'; $('header').appendChild(c); c.addEventListener('click', cloudChipClick); }
+  if (!c) { c = document.createElement('span'); c.id = 'cloudChip'; $('.navRight').insertBefore(c, $('.navRight .gear')); c.addEventListener('click', cloudChipClick); }
   c.className = cls; c.textContent = text; c.title = title || '';
 }
 function cloudGate(show, err) {

@@ -1172,7 +1172,7 @@
     <div class="card stab" data-stab="mybanks">
       <div class="toolbar" style="margin:0 0 6px"><h2 style="margin:0" class="grow">My bank accounts</h2><button id="bkAdd" class="primary">+ Bank account</button></div>
       <div class="note" style="margin-bottom:10px">Your own accounts, where money comes in and goes out. Choose one on each receipt and payment; its statement is under Accounts → Bank accounts. A USDT wallet can be added too, with currency USDT.</div>
-      <div class="tablewrap"><table><thead><tr><th>Bank</th><th>Account holder</th><th>Account no.</th><th>IFSC / e-transfer email</th><th>Currency</th><th class="num">Opening balance</th><th class="num">Balance now</th><th></th></tr></thead><tbody id="bkRows"></tbody></table>
+      <div class="tablewrap"><table><thead><tr><th>Bank</th><th>Account holder</th><th>Account no.</th><th>IFSC / branch code</th><th>Email ID</th><th>Currency</th><th class="num">Opening balance</th><th class="num">Balance now</th><th></th></tr></thead><tbody id="bkRows"></tbody></table>
         <div class="empty" id="bkRowsEmpty">No accounts yet. Add the first one with “+ Bank account”.</div></div>
     </div>
     <div class="card stab" data-stab="cashbook">
@@ -1353,7 +1353,8 @@
     <div><label class="f">Bank name</label><input id="bkBank" placeholder="HDFC Bank" autocomplete="off" style="width:100%"></div>
     <div><label class="f">Account holder</label><input id="bkHolder" autocomplete="off" style="width:100%"></div>
     <div><label class="f">Account number</label><input id="bkNo" class="mono" autocomplete="off" style="width:100%"></div>
-    <div><label class="f">IFSC / e-transfer email</label><input id="bkCode" autocomplete="off" style="width:100%"></div>
+    <div><label class="f">IFSC / branch code</label><input id="bkCode" autocomplete="off" style="width:100%"></div>
+    <div style="grid-column:1 / -1"><label class="f">Email ID <span class="note">(e-transfer or the email registered with the bank)</span></label><input id="bkMail" type="email" placeholder="name@example.com" autocomplete="off" style="width:100%"></div>
     <div><label class="f">Currency</label><input id="bkCur" list="neCurList" maxlength="6" autocomplete="off" style="width:100%; text-transform:uppercase"></div>
     <div><label class="f">Opening balance</label><input id="bkOpenAmt" type="number" step="0.01" placeholder="0" style="width:100%"></div>
     <div style="grid-column:1 / -1"><label class="f">Opening balance is at the start of <span class="note">(entries before this date are not counted; empty = count all)</span></label><input id="bkOpenOn" type="date"></div>
@@ -7418,7 +7419,10 @@ function bkList() { return settings.myBanks || []; }
 function bkOf(id) { return id ? bkList().find(b => b.id === id) : undefined; }
 function bkName(id) { const b = bkOf(id); return b ? b.bank + (b.no ? ' ••' + String(b.no).replace(/\s/g, '').slice(-4) : '') : ''; }
 function bkAmt(v, cur) { return cur === 'INR' ? ivRs(r2(v)) : `${ivMoney(r2(v))} ${cur}`; }
-function bkDetail(b) { return [b.holder, b.no && 'A/c ' + b.no, b.code].filter(Boolean).join(' · '); }
+// an email typed in the old shared "IFSC / e-transfer email" box is read as the email
+function bkMailOf(b) { return b.email || (/@/.test(b.code || '') ? b.code : ''); }
+function bkCodeOf(b) { return /@/.test(b.code || '') ? '' : b.code || ''; }
+function bkDetail(b) { return [b.holder, b.no && 'A/c ' + b.no, bkCodeOf(b), bkMailOf(b)].filter(Boolean).join(' · '); }
 function cbAcctName(acct, id) { return acct === 'bank' && bkName(id) || CB_ACCT[acct]; }
 // the account used when none is chosen: the default of that currency, or the only one in it
 function bkDefault(cur, not) { const L = bkList().filter(b => b.cur === cur && !b.off && b.id !== not); return (L.find(b => b.def) || (L.length === 1 ? L[0] : null))?.id || ''; }
@@ -7487,7 +7491,7 @@ let bkEdit = null, bkThen = null;
 function bkOpen(b, cur, then) {
   bkEdit = b || null; bkThen = then || null; const used = b && bkLegs().some(l => l.bank === b.id);
   $('#bkTitle').textContent = b ? 'Change bank account' : 'New bank account';
-  $('#bkBank').value = b?.bank || ''; $('#bkHolder').value = b?.holder || ''; $('#bkNo').value = b?.no || ''; $('#bkCode').value = b?.code || ''; $('#bkCur').value = b?.cur || cur || 'INR'; $('#bkCur').disabled = !!used;
+  $('#bkBank').value = b?.bank || ''; $('#bkHolder').value = b?.holder || ''; $('#bkNo').value = b?.no || ''; $('#bkCode').value = b ? bkCodeOf(b) : ''; $('#bkMail').value = b ? bkMailOf(b) : ''; $('#bkCur').value = b?.cur || cur || 'INR'; $('#bkCur').disabled = !!used;
   $('#bkOpenAmt').value = b?.open || ''; $('#bkOpenOn').value = b ? b.openOn || '' : ''; $('#bkDef').checked = b ? !!b.def : !bkList().some(x => x.cur === (cur || 'INR') && !x.off); $('#bkOff').checked = !!b?.off; $('#bkOffWrap').style.display = b ? '' : 'none';
   $('#bkDel').style.display = b && !used ? '' : 'none'; $('#bkNote').textContent = used ? 'The currency cannot be changed – this account already has entries.' : '';
   $('#bkDlg').showModal(); $('#bkBank').focus();
@@ -7498,8 +7502,9 @@ $('#bkSave').addEventListener('click', () => {
   if (!bank) { $('#bkBank').focus(); return toast('Type the bank name'); }
   if (!/^[A-Z]{2,6}$/.test(cur)) { $('#bkCur').focus(); return toast('Type the currency, e.g. INR or CAD'); }
   if (no && bkList().some(x => x !== bkEdit && x.no === no && x.cur === cur)) return toast('That account number is already in the list');
+  const email = $('#bkMail').value.trim(); if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { $('#bkMail').focus(); return toast('The email ID does not look right – e.g. name@example.com'); }
   const b = bkEdit || { id: 'bk' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6) };
-  Object.assign(b, { bank, holder: $('#bkHolder').value.trim(), no, code: $('#bkCode').value.trim(), cur, open: r2(parseFloat($('#bkOpenAmt').value) || 0), openOn: $('#bkOpenOn').value, off: $('#bkOff').checked, def: $('#bkDef').checked && !$('#bkOff').checked });
+  Object.assign(b, { bank, holder: $('#bkHolder').value.trim(), no, code: $('#bkCode').value.trim(), email, cur, open: r2(parseFloat($('#bkOpenAmt').value) || 0), openOn: $('#bkOpenOn').value, off: $('#bkOff').checked, def: $('#bkDef').checked && !$('#bkOff').checked });
   if (!bkEdit) { (settings.myBanks ||= []).push(b); if (!bkThen) settings.bpSel = b.id; }
   if (b.def) bkList().forEach(x => { if (x !== b && x.cur === cur) x.def = false; });
   const then = bkThen; save(); $('#bkDlg').close(); toast(`${bkName(b.id)} ${bkEdit ? 'updated' : 'added'}`); renderAll(); then?.(b.id);
@@ -7507,7 +7512,7 @@ $('#bkSave').addEventListener('click', () => {
 $('#bkDel').addEventListener('click', () => { const b = bkEdit; if (!b || !confirm(`Remove ${bkName(b.id)}? No entry uses it.`)) return; settings.myBanks = bkList().filter(x => x !== b); save(); $('#bkDlg').close(); renderAll(); toast('Bank account removed'); });
 function bkSettings() {
   const L = bkList(), legs = bkLegs();
-  $('#bkRows').innerHTML = L.map(b => `<tr data-id="${esc(b.id)}" style="cursor:pointer${b.off ? ';opacity:.55' : ''}"><td><b>${esc(b.bank)}</b>${b.def ? ' <span class="pill done">Default</span>' : ''}${b.off ? ' <span class="pill cancel">Closed</span>' : ''}</td><td>${esc(b.holder || '')}</td><td class="mono">${esc(b.no || '')}</td><td>${esc(b.code || '')}</td><td>${esc(b.cur)}</td><td class="num">${esc(bkAmt(+b.open || 0, b.cur))}${b.openOn ? `<div class="note">on ${ymdToDmy(b.openOn)}</div>` : ''}</td><td class="num"><b>${esc(bkAmt(bkCalc(b, '', '', legs).close, b.cur))}</b></td><td><button>Change</button></td></tr>`).join('');
+  $('#bkRows').innerHTML = L.map(b => `<tr data-id="${esc(b.id)}" style="cursor:pointer${b.off ? ';opacity:.55' : ''}"><td><b>${esc(b.bank)}</b>${b.def ? ' <span class="pill done">Default</span>' : ''}${b.off ? ' <span class="pill cancel">Closed</span>' : ''}</td><td>${esc(b.holder || '')}</td><td class="mono">${esc(b.no || '')}</td><td>${esc(bkCodeOf(b))}</td><td>${esc(bkMailOf(b))}</td><td>${esc(b.cur)}</td><td class="num">${esc(bkAmt(+b.open || 0, b.cur))}${b.openOn ? `<div class="note">on ${ymdToDmy(b.openOn)}</div>` : ''}</td><td class="num"><b>${esc(bkAmt(bkCalc(b, '', '', legs).close, b.cur))}</b></td><td><button>Change</button></td></tr>`).join('');
   $('#bkRowsEmpty').style.display = L.length ? 'none' : 'block';
 }
 $('#bkRows').addEventListener('click', e => { const b = bkOf(e.target.closest('tr')?.dataset.id); if (b) bkOpen(b); });

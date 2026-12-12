@@ -181,7 +181,7 @@
   section[data-page] { display: none; }
   section[data-page].show { display: block; }
   /* client statement (customer-statement style) */
-  .cs { max-width: 900px; background: #fff; border: 1px solid #e3e6ea; border-radius: 8px; overflow: hidden; margin-bottom: 20px; }
+  .cs { max-width: 900px; background: #fff; border: 1px solid #e3e6ea; border-radius: 8px; overflow: auto hidden; margin-bottom: 20px; }
   .cs-head { display: flex; justify-content: space-between; gap: 12px; background: #eef2f3; padding: 16px 20px; }
   .cs-head .biz { font-size: 20px; font-weight: 700; }
   .cs-head .r { text-align: right; font-size: 13px; line-height: 1.6; }
@@ -211,6 +211,11 @@
   .neGrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0 12px; margin-top: 4px; }
   .cs .pay { color: #1e8e3e; } .cs .cr { color: #e4572e; }
   .cs td .sub { color: #777; font-size: 12px; }
+  .cs tr.bd td { background: #f3f6fb; font-weight: 700; }
+  .cs td.bal { white-space: nowrap; }
+  #csLog .box { max-width: 900px; border: 1px solid #cfe2ff; background: #f5f9ff; border-radius: 8px; padding: 10px 14px; margin-bottom: 12px; font-size: 14px; }
+  #csLog .warn { color: var(--bad); font-weight: 600; margin-top: 4px; }
+  #csLog table { margin-top: 8px; }
   .cs .sum { display: flex; flex-wrap: wrap; gap: 6px 22px; padding: 12px 20px; border-top: 1px solid #eceff1; font-size: 13px; background: #fafbfb; }
   h2 { font-size: 15px; margin: 24px 0 10px; }
   h2:first-child { margin-top: 0; }
@@ -829,6 +834,7 @@
       <div class="seg" id="csSide"><button data-s="c">Client</button><button data-s="v">Vendor</button></div>
       <select id="csClient"></select>
       <div class="seg" id="csQuick">
+        <button data-q="since" title="Starts with the balance brought down from the last statement you issued">Since last statement</button>
         <button data-q="today">Daily</button><button data-q="yesterday">Yesterday</button><button data-q="month">Monthly</button><button data-q="lastmonth">Last month</button><button data-q="custom">Between dates</button>
       </div>
       <label class="note">From <input type="date" id="csFrom"></label>
@@ -842,6 +848,7 @@
       <button id="csWa" class="ok">WhatsApp</button>
       <button id="csAll" title="One PDF for every client with entries in this period">PDF for all clients</button>
     </div>
+    <div id="csLog"></div>
     <div id="csView"></div>
 
     <div class="toolbar" style="margin-top:22px">
@@ -1356,6 +1363,21 @@
 </dialog>
 
 <!-- Add a client / vendor without leaving the receipt -->
+<!-- statements issued to clients -->
+<dialog id="siDlg" style="max-width:520px">
+  <h3 id="siTitle">Are you sending this to the client?</h3>
+  <div id="siText" class="note" style="font-size:14px; line-height:1.6"></div>
+  <div id="siPast">
+    <div class="grid2" style="grid-template-columns:1fr 1fr; gap:0 12px">
+      <div><label class="f">Statement from</label><input id="siFrom" type="date" style="width:100%"></div>
+      <div><label class="f">To</label><input id="siTo" type="date" style="width:100%"></div>
+    </div>
+    <div id="siBals"></div>
+    <div class="note" style="margin-top:8px">The closing balance is worked out from today's entries. Compare it with the statement you sent, and correct it here if it was different: the difference then appears as a line in the next statement.</div>
+  </div>
+  <div id="siWarn" style="color:var(--bad); margin-top:8px; font-weight:600"></div>
+  <div class="actions"><button id="siNo">No, only checking</button><button id="siYes" class="ok">Yes, record it</button></div>
+</dialog>
 <!-- pay a client back the balance you hold for them -->
 <dialog id="rtDlg" style="max-width:520px">
   <h3 id="rtTitle">Pay back</h3>
@@ -3795,6 +3817,7 @@ $('#clientSetRows').addEventListener('change', e => {
     batches.forEach(b => { if (b.client === old) b.client = target; });
     money.forEach(m => { if (m.kind !== 'out' && m.party === old) m.party = target; });
     delete settings.onlyCur?.[old]; delete settings.rcHow?.[old];
+    siClear(new Set(siList(old).map(x => x.id))); delete settings.stmts?.[old]; // merged in: its entries count as not sent yet
     delete settings.orderSeries?.[old];
   } else {
     settings.clients = settings.clients.map(x => x === old ? nu : x).sort();
@@ -3806,7 +3829,7 @@ $('#clientSetRows').addEventListener('change', e => {
     if (settings.clientPhone?.[old]) { settings.clientPhone[nu] = settings.clientPhone[old]; delete settings.clientPhone[old]; }
     if (settings.clientReminded?.[old]) { settings.clientReminded[nu] = settings.clientReminded[old]; delete settings.clientReminded[old]; }
     money.forEach(m => { if (m.kind !== 'out' && m.party === old) m.party = nu; });
-    ['onlyCur', 'rcHow'].forEach(k => { if (settings[k]?.[old]) { settings[k][nu] = settings[k][old]; delete settings[k][old]; } });
+    ['onlyCur', 'rcHow', 'stmts'].forEach(k => { if (settings[k]?.[old]) { settings[k][nu] = settings[k][old]; delete settings[k][old]; } });
     data.forEach(r => { if (r.client === old) r.client = nu; });
     batches.forEach(b => { if (b.client === old) b.client = nu; });
   }
@@ -4262,7 +4285,7 @@ $('#waSend').addEventListener('click', () => {
   const now = new Date().toISOString();
   if (waMode === 'stmt') {
     window.open(`https://wa.me/${normPhone(csLastSt ? stL(csLastSt).phone : settings.clientPhone?.[waCode])}?text=${encodeURIComponent($('#waText').value)}`, '_blank');
-    $('#waDlg').close(); toast('Statement opened in WhatsApp – attach the PDF there if you want');
+    $('#waDlg').close(); toast('Statement opened in WhatsApp – attach the PDF there if you want'); siAsk([csLastSt], 'WhatsApp');
     return;
   }
   if (waMode === 'client' || waMode === 'daily') {
@@ -4317,8 +4340,8 @@ $('#waExcel').addEventListener('click', () => {
 const dLong = ymd => { if (!ymd) return ''; const [y, m, d] = ymd.split('-'); return `${d} ${MONTHS[+m - 1]} ${y}`; };
 const last4 = a => a ? '••••' + String(a).slice(-4) : '';
 // per currency for one client and period (main currency first): opening, paid out + commission, received, closing – each payment at its own rate
-function clientCurSummary(c, from, to, lines, payouts) {
-  const main = clientMainCur(c), openB = from ? clientCurBal(c, prevDay(from)) : [], closeB = clientCurBal(c, to);
+function clientCurSummary(c, from, to, lines, payouts, openSet) {
+  const main = clientMainCur(c), openB = openSet || (from ? clientCurBal(c, prevDay(from)) : []), closeB = clientCurBal(c, to);
   const set = new Set([...lines.map(l => l.qc).filter(Boolean), ...openB.map(b => b.cur), ...closeB.map(b => b.cur)]);
   return [...set].sort((a, b) => (b === main) - (a === main) || a.localeCompare(b)).map(K => {
     const L = lines.filter(l => l.qc === K), T = k => r2(L.reduce((s, l) => s + (l[k] || 0), 0));
@@ -4348,44 +4371,77 @@ function clientPendingWork(c, to, close, curs) {
 const pwCell = (l, money, br) => [money(l.amt), ...(l.comm > 0.005 ? ['+ Comm ' + money(l.comm)] : []), ...(l.qc ? [fmtQ(l.qc, l.q)] : [])].join(br);
 const pwTotTxt = (P, money) => `${money(r2(P.amt + P.comm))}${P.curs.filter(x => x.pendQ > 0.005).map(x => ' · ' + fmtQ(x.cur, x.pendQ)).join('')}`;
 const pwAfterLbl = v => v < -0.005 ? 'Advance left after work' : v > 0.005 ? 'Total balance due after work' : 'Settled after work';
-function clientStatement(c, from, to) {
+// ---------- Statements issued to clients: the next one starts with the balance brought down ----------
+// settings.stmts[client] = [{id, no, from, to, at, by, how: ['PDF'], base (the statement before it), open, close (₹), oq, q (per currency), n}]
+// each payment / receipt already sent to the client carries the statement's id (si) and the ₹ it counted for then (sv)
+const siList = c => settings.stmts?.[c] || [], siLast = c => siList(c).at(-1) || null;
+const siQB = q => Object.entries(q || {}).map(([cur, v]) => ({ cur, q: v }));
+function siDates(c) { const L = siLast(c), t = todayISO(); return [L ? (nextDay(L.to) < t ? nextDay(L.to) : t) : '', t]; } // the dates of the next statement
+const siView = (c, x) => clientStatement(c, x.from, x.to, { view: x, base: siList(c).find(b => b.id === x.base) });
+// everything of this client that counts in the balance up to a day: [the payment event or receipt, its day, ₹ now, name]
+function siItems(c, to) {
+  const m = new Map(), add = (x, day, v, t) => { const o = m.get(x); if (o) o.v = r2(o.v + v); else m.set(x, { x, day, v: r2(v), t }); };
+  acctEntries().forEach(e => { if (e.client === c && (!to || e.day <= to)) add(e.ev, e.day, e.amount + (e.cComm || 0), e.r.name); });
+  money.forEach(x => { if (x.party === c && (!to || x.on <= to) && (x.kind === 'ret' || (x.kind === 'in' && verified(x)))) add(x, x.on, x.kind === 'ret' ? x.amount : (x.cComm || 0) - x.amount, x.kind === 'ret' ? 'payment back' : 'receipt'); });
+  return [...m.values()];
+}
+const obLbl = st => st.base ? `Balance brought down (Statement ${st.base.no}, up to ${dLong(st.base.to)})` : 'Opening balance';
+const balTxt = (v, rs) => Math.abs(v) < 0.005 ? 'Settled' : `${rs(Math.abs(v))} ${v > 0 ? 'Due' : 'Adv.'}`;
+const balCell = (st, l, rs, br) => [balTxt(l.bal, rs), ...(l.qc ? [`${fmtQ(l.qc, l.balQ)}${Math.abs(l.balQ) < 0.005 ? '' : l.balQ > 0 ? ' Due' : ' Adv.'}`] : [])].join(br);
+const balEnd = (st, k, rs, br) => [balTxt(st[k], rs), ...(st.curs || []).filter(x => Math.abs(x[k + 'Q']) > 0.005).map(x => `${fmtQ(x.cur, x[k + 'Q'])} ${x[k + 'Q'] > 0 ? 'Due' : 'Adv.'}`)].join(br);
+// o.base = the statement before this one; o.view = an issued statement opened again
+function clientStatement(c, from, to, o = {}) {
+  const last = siLast(c), view = o.view, base = view ? o.base : o.base || (last && from && from === nextDay(last.to) ? last : null);
   const inP = d => (!from || d >= from) && (!to || d <= to);
+  // after an issued statement: what is new since then, also when its date is earlier (added late)
+  const isIn = (d, x) => view ? x.si === view.id && (!!base || inP(d)) : base ? (!to || d <= to) && (d > base.to || !x.si) : inP(d);
+  const late = d => base && d <= base.to ? 'not in the last statement' : '';
   const E = acctEntries().filter(e => e.client === c), M = money.filter(m => m.kind === 'in' && verified(m) && m.party === c);
-  const open = acBook(E, 'c', d => from && d < from, () => false).find(x => x.p === c)?.close || 0;
+  const open = view ? view.open : base ? base.close : acBook(E, 'c', d => from && d < from, () => false).find(x => x.p === c)?.close || 0;
   const cm = settings.clientComm?.[c], lines = [];
   const payTo = r => payModeOf(r) === 'upi' ? `UPI ${r.upi || ''}` : payModeOf(r) === 'cash' ? 'Cash' : last4(r.accountNumber);
   // every currency the client deals in (e.g. CAD and USD): each line in its own currency (qc), each payment at its own rate
   const qOf = e => e.cur && e.rate ? e.cur : '';
-  E.filter(e => inP(e.day)).forEach(e => {
+  E.filter(e => isIn(e.day, e.ev)).forEach(e => {
     const r = e.r, qc = qOf(e), rateTxt = qc ? `rate ${fmtNum(e.rate)}` : (!e.part && isFxEntry(r) ? entryFx(r) : '');
-    const sub = [payTo(r), r.orderNumber && 'Order ' + r.orderNumber, rateTxt, e.ev.ref && 'UTR ' + e.ev.ref].filter(Boolean).join(' · ');
+    const sub = [payTo(r), r.orderNumber && 'Order ' + r.orderNumber, rateTxt, e.ev.ref && 'UTR ' + e.ev.ref, late(e.day)].filter(Boolean).join(' · ');
     // the commission sits on the entry's own line (amount, then "+ Comm", like the currency amount); the line counts amount + commission
     const cmm = r2(e.cComm || 0);
     if (!e.rev) lines.push({ day: e.day, on: e.ev.on, note: `Paid to ${r.name}${e.part ? ' (part payment)' : ''}`, sub, chg: r2(e.amount + cmm), amt: e.amount, comm: cmm, chgQ: qc ? e.cad + e.cadComm : 0, amtQ: qc ? e.cad : 0, qc, work: true, e });
     else lines.push({ day: e.day, on: e.ev.on, note: `Returned by bank – ${r.name} (amount${cmm ? ' and commission' : ''} added back)`, sub: [sub, e.ev.note].filter(Boolean).join(' · '), pay: r2(-e.amount - cmm), amt: -e.amount, comm: -cmm, payQ: qc ? -e.cad - e.cadComm : 0, amtQ: qc ? -e.cad : 0, qc, work: true, e });
   });
-  M.filter(m => inP(m.on)).forEach(m => {
+  M.filter(m => isIn(m.on, m)).forEach(m => {
     const f = fxOf(m), qc = f ? f.cur : '';
-    lines.push({ day: m.on, on: m.on + 'T23:59', note: `Payment received – ${m.mode === 'Other currency' ? (m.cur || 'foreign currency') : m.mode || 'E-Transfer'}`, sub: [fxText(m), m.ref, m.note].filter(Boolean).join(' · '), pay: m.amount, payQ: f ? +f.qty : 0, qc, recd: true });
+    lines.push({ day: m.on, on: m.on + 'T23:59', note: `Payment received – ${m.mode === 'Other currency' ? (m.cur || 'foreign currency') : m.mode || 'E-Transfer'}`, sub: [fxText(m), m.ref, m.note, late(m.on)].filter(Boolean).join(' · '), pay: m.amount, payQ: f ? +f.qty : 0, qc, recd: true });
     if (m.cComm) lines.push({ day: m.on, on: m.on + 'T23:59~', note: 'Commission on this payment', sub: m.cc?.type === 'pct' ? `${fmtNum(m.cc.rate)}%` : '', chg: m.cComm, chgQ: f && +f.rate ? m.cComm / f.rate : 0, qc });
   });
-  const back = money.filter(m => m.kind === 'ret' && m.party === c && inP(m.on)), ret = r2(back.reduce((s, m) => s + m.amount, 0)); // balance the client collected
+  const back = money.filter(m => m.kind === 'ret' && m.party === c && isIn(m.on, m)), ret = r2(back.reduce((s, m) => s + m.amount, 0)); // balance the client collected
   back.forEach(m => { const f = fxOf(m); lines.push({ day: m.on, on: m.on + 'T23:59~~', note: `Balance paid back to you – ${m.mode}`, sub: [m.ref, m.note].filter(Boolean).join(' · '), chg: m.amount, chgQ: f ? +f.qty : 0, qc: f ? f.cur : '' }); });
   lines.sort((a, b) => a.day.localeCompare(b.day) || String(a.on).localeCompare(String(b.on))); // lower date to higher date
   const T = k => r2(lines.reduce((s, l) => s + (l[k] || 0), 0));
+  // entries already sent that were changed or deleted since: the balance brought down stays as sent, the difference is a line of its own
+  let adj = 0;
+  if (base || view) {
+    const end = view ? view.close : acBook(E, 'c', d => !to || d <= to, () => false).find(x => x.p === c)?.close || 0, endQ = view ? siQB(view.q) : clientCurBal(c, to), openQ = siQB(view ? view.oq : base.q);
+    adj = r2(end - open - T('chg') + T('pay')); if (Math.abs(adj) < 0.005) adj = 0;
+    const dq = [...new Set([...endQ, ...openQ].map(x => x.cur).concat(lines.map(l => l.qc).filter(Boolean)))].map(K => ({ K, v: r2((endQ.find(x => x.cur === K)?.q || 0) - (openQ.find(x => x.cur === K)?.q || 0) - lines.reduce((s, l) => s + (l.qc === K ? (l.chgQ || 0) - (l.payQ || 0) : 0), 0)) })).filter(x => Math.abs(x.v) > 0.015);
+    const ch = view ? [] : siItems(c, to).filter(i => i.x.si && i.day <= base.to && Math.abs(i.v - (i.x.sv ?? i.v)) > 0.005).map(i => i.t), sub = ch.length > 3 ? `${ch.length} entries changed` : ch.join(', ');
+    if (adj || dq.length) lines.unshift(...(dq.length ? dq : [{ K: '', v: 0 }]).map((q, i) => ({ day: from || base?.to || to, on: '', note: view ? 'Correction to earlier entries' : 'Added or corrected after the last statement', sub, adj: true, qc: q.K, ...(!i && adj > 0 ? { chg: adj } : !i && adj < 0 ? { pay: -adj } : {}), ...(q.v > 0 ? { chgQ: q.v } : q.v < 0 ? { payQ: -q.v } : {}) })));
+  }
   const paid = T('pay'), chg = T('chg'), period = r2(chg - paid), close = r2(open + period);
-  const work = stWork(E.filter(e => inP(e.day)), e => e.amount);
+  const work = stWork(E.filter(e => isIn(e.day, e.ev)), e => e.amount);
   // summary in plain words: everything paid out (gross), commission, returns added back, money received
-  const payouts = E.filter(e => inP(e.day) && !e.rev), backs = E.filter(e => inP(e.day) && e.rev);
-  const comm = r2(payouts.reduce((s, e) => s + e.cComm, 0) + M.filter(m => inP(m.on)).reduce((s, m) => s + (m.cComm || 0), 0));
+  const payouts = E.filter(e => isIn(e.day, e.ev) && !e.rev), backs = E.filter(e => isIn(e.day, e.ev) && e.rev);
+  const comm = r2(payouts.reduce((s, e) => s + e.cComm, 0) + M.filter(m => isIn(m.on, m)).reduce((s, m) => s + (m.cComm || 0), 0));
   // the same in each currency (main currency first)
-  const curs = clientCurSummary(c, from, to, lines, payouts);
-  const k0 = curs[0] || {};
-  return { side: 'c', c, who: c, from, to, open, lines, paid, chg, period, close, work, pw: clientPendingWork(c, to, close, curs), nPay: lines.filter(l => l.pay).length, nChg: lines.filter(l => l.chg).length,
+  const curs = clientCurSummary(c, from, to, lines, payouts, view ? siQB(view.oq) : base ? siQB(base.q) : null);
+  const k0 = curs[0] || {}, bq = Object.fromEntries(curs.map(x => [x.cur, x.openQ])); let bal = open;
+  lines.forEach(l => { l.bal = bal = r2(bal + (l.chg || 0) - (l.pay || 0)); if (l.qc) l.balQ = bq[l.qc] = r2((bq[l.qc] || 0) + (l.chgQ || 0) - (l.payQ || 0)); }); // running balance
+  return { side: 'c', c, who: c, from, to, base, view, adj, no: view ? view.no : base ? base.no + 1 : 0, open, lines, paid, chg, period, close, work, pw: view ? null : clientPendingWork(c, to, close, curs), nPay: lines.filter(l => l.pay && !l.adj).length, nChg: lines.filter(l => l.chg && !l.adj).length,
     curs, cur: k0.cur || '', openQ: k0.openQ || 0, paidQ: k0.paidQ || 0, chgQ: k0.chgQ || 0, periodQ: k0.periodQ || 0, closeQ: k0.closeQ || 0, payoutsQ: k0.payoutsQ || 0, recdQ: k0.recdQ || 0,
-    ninr: curs.length ? M.filter(m => inP(m.on) && !fxOf(m)).length : 0,
+    ninr: curs.length ? M.filter(m => isIn(m.on, m) && !fxOf(m)).length : 0,
     nOut: payouts.length, out: r2(payouts.reduce((s, e) => s + e.amount, 0)), comm,
-    nBack: backs.length, back: r2(-backs.reduce((s, e) => s + e.amount + e.cComm, 0)), ret, recd: r2(M.filter(m => inP(m.on)).reduce((s, m) => s + m.amount, 0) - ret) };
+    nBack: backs.length, back: r2(-backs.reduce((s, e) => s + e.amount + e.cComm, 0)), ret, recd: r2(M.filter(m => isIn(m.on, m)).reduce((s, m) => s + m.amount, 0) - ret) };
 }
 // ---------- Vendor statement: the work a vendor did (+ their commission), money paid to them, what they collected for you ----------
 // shows only the vendor's own figures: no client names, client rates, your commission or margin
@@ -4431,7 +4487,7 @@ const workCurTxt = (w, c) => c === 'INR' ? `INR ${fmtINR(w.by[c].amt)}` : `${fmt
 // labels: a client statement, or a vendor statement (the vendor sees only their own figures)
 const stL = st => st.side === 'v'
   ? { title: 'Vendor Statement', who: 'Vendor', pay: 'Paid to you', chg: 'Work done + commission', due: 'payable to you', adv: 'advance with you', paidOut: 'Work done by you', recd: 'Paid to you', phone: vendorBy(st.c)?.phone || '' }
-  : { title: 'Client Statement', who: 'Client', pay: 'You paid', chg: 'Paid for you / charges', due: 'will pay', adv: 'has paid in advance', paidOut: 'Paid out for you', recd: st.ret ? 'Received from you, less paid back' : 'Received from you', phone: settings.clientPhone?.[st.c] || '' };
+  : { title: 'Client Statement' + (st.no ? ` No. ${st.no}` : ''), who: 'Client', pay: 'You paid', chg: 'Paid for you / charges', due: 'will pay', adv: 'has paid in advance', paidOut: 'Paid out for you', recd: st.ret ? 'Received from you, less paid back' : 'Received from you', phone: settings.clientPhone?.[st.c] || '' };
 // what a line shows in the charges column: the amount, then "+ Comm", then the currency amount
 const lineChg = (l, rs, br) => !(l.chg || l.pay) ? '' : (l.amt !== undefined ? rs(l.amt) + (l.comm ? `${br}${l.comm < 0 ? '−' : '+'} Comm ${rs(Math.abs(l.comm))}` : '') + (l.qc && l.amtQ ? `${br}${fmtQ(l.qc, l.amtQ)}` : '')
   : rs(l.chg || l.pay) + (l.qc && (l.chgQ || l.payQ) ? `${br}${fmtQ(l.qc, l.chgQ || l.payQ)}` : ''));
@@ -4441,30 +4497,30 @@ function coStmt(st) { // balance: + = held for the client, − = due from the cl
   const K = coOf(st.c), x = (st.curs || []).find(k => k.cur === K) || { openQ: 0 }, fxT = new RegExp(`^[\\d,.]+ ${K}( @.*)?$|^rate `); let b = -x.openQ;
   const rows = st.lines.filter(l => l.qc === K).map(l => { const inn = r2(l.payQ || 0), out = r2(l.chgQ || 0); b = r2(b + inn - out);
     return { day: l.day, note: l.note, sub: String(l.sub || '').split(' · ').filter(t => t && !fxT.test(t)).join(' · '), inn, out, bal: b }; });
-  const S = k => r2(rows.reduce((s, r) => s + r[k], 0)); return { K, open: r2(-x.openQ), rows, inn: S('inn'), out: S('out'), close: r2(b), other: st.lines.filter(l => l.qc !== K).length };
+  const S = k => r2(rows.reduce((s, r) => s + r[k], 0)); return { K, open: r2(-x.openQ), rows, inn: S('inn'), out: S('out'), close: r2(b), other: st.lines.filter(l => l.qc !== K && !l.adj).length };
 }
 const coBal = (v, K) => Math.abs(v) < 0.005 ? 'Settled' : `${pdfNum(Math.abs(v))} ${K} ${v > 0 ? 'held for you' : 'due from you'}`;
 function coHtml(st) {
   const x = coStmt(st), n = v => v ? pdfNum(v) : '', sg = v => v < -0.005 ? `(${pdfNum(-v)})` : pdfNum(Math.abs(v)), ph = stL(st).phone;
   return `<div class="cs"><div class="cs-head"><div><div class="biz">${esc(settings.bizName || settings.me || 'Statement')}</div>${settings.bizPhone ? `<div class="note">Mobile: ${esc(settings.bizPhone)}</div>` : ''}</div>
       <div class="r">Created on: ${esc(fmtDateTime(new Date().toISOString()))}<br>Client: <b>${esc(st.c)}</b><br>Mobile: ${esc(ph)}</div></div>
-    <h3>Client Statement</h3><div class="per">${csPeriodTxt(st)} · amounts in ${esc(x.K)}</div>
+    <h3>${stL(st).title}</h3><div class="per">${csPeriodTxt(st)} · amounts in ${esc(x.K)}</div>
     <div class="cs-cards"><div class="cs-card net${x.close > 0.005 ? ' adv' : ''}" style="grid-column:1 / -1"><div class="k">Balance</div><div class="v">${esc(coBal(x.close, x.K))}</div><div class="s">As of ${dLong(st.to || todayISO())}</div></div></div>
     <table><thead><tr><th style="width:110px">Date</th><th>Details</th><th class="n">In ${esc(x.K)}</th><th class="n">Out ${esc(x.K)}</th><th class="n">Balance ${esc(x.K)}</th></tr></thead><tbody>
-      <tr><td></td><td><i>Opening balance</i></td><td></td><td></td><td class="n">${sg(x.open)}</td></tr>
+      <tr class="bd"><td>${st.from ? dLong(st.from) : ''}</td><td>${esc(obLbl(st))}</td><td></td><td></td><td class="n">${sg(x.open)}</td></tr>
       ${x.rows.map(l => `<tr><td>${dLong(l.day)}</td><td>${esc(l.note)}${l.sub ? `<div class="sub">${esc(l.sub)}</div>` : ''}</td><td class="n">${n(l.inn)}</td><td class="n">${n(l.out)}</td><td class="n">${sg(l.bal)}</td></tr>`).join('')}
-      <tr style="font-weight:700"><td></td><td>Closing balance</td><td class="n">${n(x.inn)}</td><td class="n">${n(x.out)}</td><td class="n">${sg(x.close)}</td></tr></tbody></table></div>
+      <tr class="bd"><td></td><td>Balance carried down</td><td class="n">${n(x.inn)}</td><td class="n">${n(x.out)}</td><td class="n">${sg(x.close)}</td></tr></tbody></table></div>
     ${x.other ? `<p class="note" style="color:var(--warn)">${x.other} line(s) of ${esc(st.c)} in another currency are not in this ${esc(x.K)} statement. (Only you see this note.)</p>` : ''}`;
 }
 function coSpec(st) {
   const x = coStmt(st), [from, to] = csSpan(st), n = v => v ? pdfNum(v) : '', sg = v => v < -0.005 ? `(${pdfNum(-v)})` : pdfNum(Math.abs(v));
-  return { title: 'Client Statement', client: st.c, from, to, sub: `Amounts in ${x.K}`, file: csName(st), right: [2, 3, 4], head: ['Date', 'Details', `In ${x.K}`, `Out ${x.K}`, `Balance ${x.K}`],
-    body: [['', 'Opening balance', '', '', sg(x.open)], ...x.rows.map(l => [ymdToDmy(l.day), [l.note, l.sub].filter(Boolean).join(' · '), n(l.inn), n(l.out), sg(l.bal)])],
-    foot: ['', `Closing balance – ${coBal(x.close, x.K)}`, n(x.inn), n(x.out), sg(x.close)] };
+  return { title: stL(st).title, client: st.c, from, to, sub: `Amounts in ${x.K}`, file: csName(st), right: [2, 3, 4], head: ['Date', 'Details', `In ${x.K}`, `Out ${x.K}`, `Balance ${x.K}`],
+    body: [[st.from ? ymdToDmy(st.from) : '', obLbl(st), '', '', sg(x.open)], ...x.rows.map(l => [ymdToDmy(l.day), [l.note, l.sub].filter(Boolean).join(' · '), n(l.inn), n(l.out), sg(l.bal)])],
+    foot: ['', `Balance carried down – ${coBal(x.close, x.K)}`, n(x.inn), n(x.out), sg(x.close)] };
 }
 function coMessage(st, full) {
   const x = coStmt(st);
-  return [`*Statement – ${st.c}* (${x.K})`, csPeriodTxt(st), '', ...(Math.abs(x.open) > 0.005 ? [`Opening balance: ${coBal(x.open, x.K)}`] : []), `In: ${pdfNum(x.inn)} ${x.K}`, `Out: ${pdfNum(x.out)} ${x.K}`, `*Balance: ${coBal(x.close, x.K)}*`,
+  return [`*Statement${st.no ? ` No. ${st.no}` : ''} – ${st.c}* (${x.K})`, csPeriodTxt(st), '', ...(Math.abs(x.open) > 0.005 ? [`${obLbl(st)}: ${coBal(x.open, x.K)}`] : []), `In: ${pdfNum(x.inn)} ${x.K}`, `Out: ${pdfNum(x.out)} ${x.K}`, `*Balance: ${coBal(x.close, x.K)}*`,
     ...(full && x.rows.length ? ['', ...x.rows.map(l => `${ymdToDmy(l.day)} · ${[l.note, l.sub].filter(Boolean).join(' · ')} · ${l.inn ? 'in ' + pdfNum(l.inn) : 'out ' + pdfNum(l.out)} · balance ${pdfNum(l.bal)}`)] : []), '', 'Thank you.'].join('\n');
 }
 function statementHtml(st) {
@@ -4473,6 +4529,7 @@ function statementHtml(st) {
   const C = st.curs || [], W = st.work || { n: 0, amt: 0, curs: [] };
   const kq = k => C.filter(x => Math.abs(x[k]) > 0.005).map(x => `<div class="q">${fmtQ(x.cur, x[k])}</div>`).join('');
   const kb = k => C.map(x => `<div class="qv">${fmtQ(x.cur, x[k])} <small>${dueTxt(x[k])}</small></div>`).join('');
+  const bt = st.side === 'c', bd = (t, k, d) => bt ? `<tr class="bd"><td>${d ? dLong(d) : ''}</td><td>${esc(t)}</td><td></td><td></td><td class="n bal">${esc(balEnd(st, k, fmtINR, '\n')).replace(/\n/g, '<br>')}</td></tr>` : ''; // clients: a running balance column
   const lc = l => { const parts = lineChg(l, fmtINR, '\n').split('\n'); return parts[0] + parts.slice(1).map(p => `<div class="q">${esc(p)}</div>`).join(''); };
   return `<div class="cs">
     <div class="cs-head"><div><div class="biz">${esc(settings.bizName || settings.me || 'Statement')}</div>${settings.bizPhone ? `<div class="note">Mobile: ${esc(settings.bizPhone)}</div>` : ''}</div>
@@ -4489,21 +4546,24 @@ function statementHtml(st) {
         ${P.comm > 0.005 ? `<span>Commission on pending work: <b>${fmtINR(P.comm)}</b></span>` : ''}
         <span style="font-size:16px">${pwAfterLbl(P.after)}: <b class="${cls(P.after)}">${fmtINR(Math.abs(P.after))}</b>${fq.map(x => ` <span class="q" style="display:inline">· ${fmtQ(x.cur, x.afterQ)} ${dueTxt(x.afterQ)}</span>`).join('')}</span></div>`; })() : ''}
     </div>
-    <table><thead><tr><th style="width:110px">Date</th><th>Details</th><th class="n pay">${L.pay} (${st.nPay})<br>${fmtINR(st.paid)}${kq('paidQ')}</th><th class="n cr">${L.chg} (${st.nChg})<br>${fmtINR(st.chg)}${kq('chgQ')}</th></tr></thead><tbody>
-      ${st.lines.map(l => `<tr><td>${dLong(l.day)}</td><td>${esc(l.note)}${l.sub ? `<div class="sub">${esc(l.sub)}</div>` : ''}</td><td class="n pay">${l.pay ? lc(l) : ''}</td><td class="n cr">${l.chg ? lc(l) : ''}</td></tr>`).join('')
-      || '<tr><td colspan="4" class="note" style="text-align:center">Nothing in this period</td></tr>'}
-      ${st.pw?.lines?.length ? `<tr><td colspan="4" style="background:#f3f4f6; text-align:center; font-weight:700; color:#555">Pending entries (not paid yet)</td></tr>` +
-        st.pw.lines.map(l => `<tr style="color:#777; font-style:italic"><td>${dLong(l.day)}</td><td>${esc(l.note)}${l.sub ? `<div class="sub">${esc(l.sub)}</div>` : ''}</td><td class="n"></td><td class="n">${pwCell(l, fmtINR, '<br>')}</td></tr>`).join('') +
-        `<tr style="color:#555; font-style:italic"><td></td><td><b>Pending total (${st.pw.n} entr${st.pw.n === 1 ? 'y' : 'ies'})</b></td><td></td><td class="n"><b>${pwTotTxt(st.pw, fmtINR)}</b></td></tr>` : ''}
+    <table><thead><tr><th style="width:110px">Date</th><th>Details</th><th class="n pay">${L.pay} (${st.nPay})<br>${fmtINR(st.paid)}${kq('paidQ')}</th><th class="n cr">${L.chg} (${st.nChg})<br>${fmtINR(st.chg)}${kq('chgQ')}</th>${bt ? '<th class="n">Balance</th>' : ''}</tr></thead><tbody>
+      ${bd(obLbl(st), 'open', st.from)}
+      ${st.lines.map(l => `<tr><td>${dLong(l.day)}</td><td>${esc(l.note)}${l.sub ? `<div class="sub">${esc(l.sub)}</div>` : ''}</td><td class="n pay">${l.pay ? lc(l) : ''}</td><td class="n cr">${l.chg ? lc(l) : ''}</td>${bt ? `<td class="n bal">${esc(balCell(st, l, fmtINR, '\n')).replace(/\n/g, '<br>')}</td>` : ''}</tr>`).join('')
+      || `<tr><td colspan="${bt ? 5 : 4}" class="note" style="text-align:center">Nothing in this period</td></tr>`}
+      ${bd('Balance carried down', 'close')}
+      ${st.pw?.lines?.length ? `<tr><td colspan="${bt ? 5 : 4}" style="background:#f3f4f6; text-align:center; font-weight:700; color:#555">Pending entries (not paid yet)</td></tr>` +
+        st.pw.lines.map(l => `<tr style="color:#777; font-style:italic"><td>${dLong(l.day)}</td><td>${esc(l.note)}${l.sub ? `<div class="sub">${esc(l.sub)}</div>` : ''}</td><td class="n"></td><td class="n">${pwCell(l, fmtINR, '<br>')}</td>${bt ? '<td></td>' : ''}</tr>`).join('') +
+        `<tr style="color:#555; font-style:italic"><td></td><td><b>Pending total (${st.pw.n} entr${st.pw.n === 1 ? 'y' : 'ies'})</b></td><td></td><td class="n"><b>${pwTotTxt(st.pw, fmtINR)}</b></td>${bt ? '<td></td>' : ''}</tr>` : ''}
     </tbody></table>
-    <div class="sum"><span>Opening balance: <b>${fmtINR(Math.abs(st.open))} ${dueTxt(st.open)}</b></span><span>${L.paidOut}: <b>${st.nOut} payment${st.nOut === 1 ? '' : 's'} · ${fmtINR(st.out)}</b></span><span>Commission: <b>${fmtINR(st.comm)}</b></span>${st.nBack ? `<span>Returned by bank (added back, with commission): <b>${fmtINR(st.back)}</b></span>` : ''}<span>${L.recd}: <b>${fmtINR(st.recd)}</b></span>${st.coll ? `<span>Collected by you for us: <b>${fmtINR(st.coll)}</b></span>` : ''}<span>Closing balance: <b>${fmtINR(Math.abs(st.close))} ${dueTxt(st.close)}</b></span></div>
+    <div class="sum"><span>${st.base ? 'Balance brought down' : 'Opening balance'}: <b>${fmtINR(Math.abs(st.open))} ${dueTxt(st.open)}</b></span>${st.adj ? `<span>Added or corrected: <b>${st.adj < 0 ? '−' : '+'} ${fmtINR(Math.abs(st.adj))}</b></span>` : ''}<span>${L.paidOut}: <b>${st.nOut} payment${st.nOut === 1 ? '' : 's'} · ${fmtINR(st.out)}</b></span><span>Commission: <b>${fmtINR(st.comm)}</b></span>${st.nBack ? `<span>Returned by bank (added back, with commission): <b>${fmtINR(st.back)}</b></span>` : ''}<span>${L.recd}: <b>${fmtINR(st.recd)}</b></span>${st.coll ? `<span>Collected by you for us: <b>${fmtINR(st.coll)}</b></span>` : ''}<span>Closing balance: <b>${fmtINR(Math.abs(st.close))} ${dueTxt(st.close)}</b></span></div>
     ${C.map(x => { const K = x.cur; return `<div class="sum"><span><b>In ${esc(K)}</b> (each payment at its own rate):</span><span>Opening: <b>${fmtQ(K, x.openQ)} ${dueTxt(x.openQ)}</b></span><span>Paid out + commission: <b>${fmtQ(K, x.chgQ)}</b></span>${x.recdQ ? `<span>Received in ${esc(K)}: <b>${fmtQ(K, x.recdQ)}</b></span>` : ''}<span>Closing: <b>${fmtQ(K, x.closeQ)} ${dueTxt(x.closeQ)}</b></span></div>`; }).join('')}
     ${C.length && st.ninr ? `<div class="sum"><span class="note">${st.ninr} payment(s) received in ₹ are in the ₹ balance only</span></div>` : ''}
   </div>`;
 }
 function csDates() {
   settings.csPeriod ||= 'month';
-  if (settings.csPeriod !== 'custom') [$('#csFrom').value, $('#csTo').value] = periodDates(settings.csPeriod);
+  if (settings.csPeriod === 'since') [$('#csFrom').value, $('#csTo').value] = csSideNow() === 'v' ? periodDates('month') : siDates($('#csClient').value);
+  else if (settings.csPeriod !== 'custom') [$('#csFrom').value, $('#csTo').value] = periodDates(settings.csPeriod);
   document.querySelectorAll('#csQuick button').forEach(b => b.classList.toggle('on', b.dataset.q === settings.csPeriod));
   return [$('#csFrom').value, $('#csTo').value];
 }
@@ -4519,10 +4579,103 @@ function renderStatement() {
   $('#csClient').value = cs.includes(want) ? want : (cs[0] || ''); $('#csClient').dataset.side = side;
   $('#csHint').textContent = vs ? 'A statement for the vendor: the work they did with their commission on each entry, money paid to them, what they collected for you, and the balance. Client names, client rates, your commission and margin are never shown. Leave From and To blank for all dates.'
     : 'A simple statement for the client: what you paid out for them with your commission on each entry, what they paid you, and what is due. Vendor names and vendor rates are never shown. Leave From and To blank for all dates.';
-  const [from, to] = csDates(), c = $('#csClient').value;
-  $('#csView').innerHTML = c ? statementHtml(vs ? vendorStatement(c, from, to) : clientStatement(c, from, to)) : '';
+  const c = $('#csClient').value, st = csCurrent();
+  $('#csQuick [data-q=since]').style.display = vs ? 'none' : '';
+  $('#csView').innerHTML = st ? statementHtml(st) : '';
   renderCurReport();
+  if (st?.view) [$('#csFrom').value, $('#csTo').value] = [st.from, st.to];
+  siLog(vs ? '' : c, st);
 }
+// the box above the statement: how many were issued to this client, the dates of the next one, and the list
+const siSpan = x => `${dLong(x.from)} to ${dLong(x.to)}`;
+const siBal = x => [balTxt(x.close, fmtINR), ...siQB(x.q).filter(b => Math.abs(b.q) > 0.005).map(b => `${fmtQ(b.cur, b.q)} ${b.q > 0 ? 'Due' : 'Adv.'}`)];
+function siWarn(st) {
+  const L = siLast(st.c); if (!L || st.view || st.base) return '';
+  if (st.to && st.to <= L.to) return `These dates are already inside the statements you issued (up to ${dLong(L.to)}).`;
+  if (!st.from || st.from <= L.to) return `These dates overlap Statement ${L.no} (${siSpan(L)}): entries already sent would be repeated.`;
+  return `${dLong(nextDay(L.to))}${prevDay(st.from) > nextDay(L.to) ? ' to ' + dLong(prevDay(st.from)) : ''} would be in no statement. Statement ${L.no} ended on ${dLong(L.to)}.`;
+}
+function siLog(c, st) {
+  if (!c || !st) { $('#csLog').innerHTML = ''; return; }
+  const A = siList(c), L = A.at(-1), w = siWarn(st), v = st.view, co = coOf(c);
+  const open = $('#csLog details')?.open && $('#csLog').dataset.c === c; $('#csLog').dataset.c = c;
+  $('#csLog').innerHTML = `<div class="box">${v ? `<b>Statement ${v.no}</b> as issued on ${esc(fmtDateTime(v.at))}. Pending entries are not shown in an issued statement. <button class="siBack primary" style="padding:3px 10px; font-size:12px">Back to the next statement</button>`
+    : L ? `<b>${esc(c)}: ${A.length} statement${A.length === 1 ? '' : 's'} issued</b>, last one ${siSpan(L)}. The next one starts ${L.to >= todayISO() ? 'with anything new from today' : dLong(nextDay(L.to))}.`
+    : `<b>${esc(c)}: no statement recorded yet.</b> If you already sent one, record it so that the next one starts with its balance.`}
+    ${v ? '' : '<button class="siPast" style="padding:3px 10px; font-size:12px">Already issued…</button>'}${w ? `<div class="warn">⚠ ${esc(w)}</div>` : ''}
+    ${A.length ? `<details${open || v ? ' open' : ''}><summary style="cursor:pointer; margin-top:6px">Statements issued to ${esc(c)}</summary><div class="tablewrap"><table><thead><tr><th>No.</th><th>From</th><th>To</th><th>Issued on</th><th class="num">Closing balance</th><th>Sent as</th><th>By</th><th></th></tr></thead><tbody>${[...A].reverse().map((x, i) =>
+      `<tr data-id="${esc(x.id)}"${v?.id === x.id ? ' style="background:#eef6ff"' : ''}><td><b>${x.no}</b></td><td>${ymdToDmy(x.from)}</td><td>${ymdToDmy(x.to)}</td><td>${esc(fmtDateTime(x.at))}</td><td class="num">${siBal(x).filter((t, n, a) => !co || n || a.length === 1).map(esc).join('<br>')}</td><td>${esc((x.how || []).join(', '))}</td><td>${esc(x.by || '')}</td><td style="white-space:nowrap"><button class="siOpen" style="padding:3px 10px; font-size:12px">Open</button>${i ? '' : ' <button class="siDel danger" style="padding:3px 10px; font-size:12px">Remove</button>'}</td></tr>`).join('')}</tbody></table></div></details>` : ''}</div>`;
+}
+let siOpen = null; // {c, id}: an issued statement opened again
+$('#csLog').addEventListener('click', e => {
+  const c = $('#csClient').value, id = e.target.closest('tr')?.dataset.id, k = e.target.classList;
+  if (k.contains('siOpen')) { siOpen = { c, id }; renderStatement(); }
+  else if (k.contains('siBack')) { siOpen = null; settings.csPeriod = 'since'; save(); renderStatement(); }
+  else if (k.contains('siPast')) siAskPast(c);
+  else if (k.contains('siDel')) {
+    const x = siList(c).find(y => y.id === id); if (!x || !confirm(`Remove Statement ${x.no} (${siSpan(x)}) from the record?\n\nNo entry is deleted. The next statement will start from the one before it.`)) return;
+    siClear(new Set([id]));
+    settings.stmts[c] = siList(c).filter(y => y.id !== id); if (!settings.stmts[c].length) delete settings.stmts[c];
+    siOpen = null; save(); renderStatement(); toast(`Statement ${x.no} removed from the record`);
+  }
+});
+// the entries of these statements count as not sent
+function siClear(ids) {
+  data.forEach(r => (r.history || []).forEach(ev => { if (ids.has(ev.si)) { delete ev.si; delete ev.sv; } }));
+  money.forEach(m => { if (ids.has(m.si)) { delete m.si; delete m.sv; } });
+}
+// record a statement as sent: its closing balance, and a mark on everything it covers
+function siIssue(st, how, over) {
+  const c = st.c, t = todayISO(), to = st.to && st.to < t ? st.to : t, id = 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+  const days = st.lines.map(l => l.day).filter(Boolean).sort(), Q = k => Object.fromEntries((st.curs || []).map(x => [x.cur, x[k]]));
+  const x = { id, no: (siLast(c)?.no || 0) + 1, from: st.from || days[0] || to, to, at: new Date().toISOString(), by: settings.me || '', how: [how], base: st.base?.id || '', open: r2(st.open), close: r2(over ? over.close : st.close), oq: Q('openQ'), q: over ? over.q : Q('closeQ'), n: st.nOut };
+  siItems(c, to).forEach(i => { i.x.si ||= id; i.x.sv = i.v; });
+  ((settings.stmts ||= {})[c] ||= []).push(x); return x;
+}
+// after a PDF, Excel or WhatsApp: was it sent, or only checked?
+let siWait = null;
+function siAsk(sts, how) {
+  const A = sts.filter(st => st.side === 'c'), seen = A.filter(st => st.view);
+  if (seen.length) { seen.forEach(st => { const x = siList(st.c).find(y => y.id === st.view.id); if (x && !x.how.includes(how)) x.how.push(how); }); save(); renderStatement(); return; }
+  const ok = A.filter(st => { const L = siLast(st.c); return st.base || !L || !st.to || st.to > L.to; });
+  if (!ok.length) { if (A.length) toast('These dates are inside a statement already issued – not recorded again'); return; }
+  siWait = { sts: ok, how }; $('#siPast').style.display = 'none'; $('#siNo').textContent = 'No, only checking';
+  const one = ok.length === 1 && ok[0];
+  $('#siTitle').textContent = one ? `Are you sending this to ${one.c}?` : `Are you sending these to ${ok.length} clients?`;
+  $('#siText').innerHTML = (one ? `Statement ${(siLast(one.c)?.no || 0) + 1}, ${esc(csPeriodTxt(one).replace(' · ', ' '))}.<br>` : '') + 'If yes, it is recorded, and the next statement starts with this closing balance. If you were only checking, nothing is recorded.';
+  $('#siWarn').textContent = one ? siWarn(one) : (n => n ? `${n} of them overlap, or leave a gap after, the last statement issued.` : '')(ok.filter(siWarn).length);
+  $('#siDlg').showModal();
+}
+// a statement sent before this record existed
+function siAskPast(c) {
+  const L = siLast(c); siWait = { past: c }; $('#siPast').style.display = ''; $('#siNo').textContent = 'Cancel';
+  $('#siTitle').textContent = `Statement already sent to ${c}`; $('#siText').textContent = 'Enter the dates printed on it. The next statement then starts with its closing balance.';
+  $('#siFrom').value = L ? nextDay(L.to) : ''; $('#siTo').value = ''; siPastSync(); $('#siDlg').showModal();
+}
+function siPastSync() {
+  const c = siWait.past, from = $('#siFrom').value, to = $('#siTo').value, L = siLast(c), co = coOf(c); siWait.st = null; $('#siBals').innerHTML = ''; $('#siWarn').textContent = '';
+  if (!from || !to) return;
+  if (from > to) { $('#siWarn').textContent = 'The From date is after the To date.'; return; }
+  if (to > todayISO()) { $('#siWarn').textContent = 'The To date is in the future.'; return; }
+  if (L && to <= L.to) { $('#siWarn').textContent = `Statement ${L.no} already goes up to ${dLong(L.to)}.`; return; }
+  const st = siWait.st = clientStatement(c, from, to); $('#siWarn').textContent = siWarn(st);
+  const row = (k, v) => `<div style="display:flex; gap:8px; align-items:center; margin-top:8px"><span style="width:110px">Closing ${esc(k === 'INR' ? '₹' : k)}</span><input class="siB" data-k="${esc(k)}" type="number" step="any" min="0" value="${r2(Math.abs(v))}" style="flex:1; min-width:0"><select class="siS" style="width:140px"><option value="1">Due</option><option value="-1"${v < -0.005 ? ' selected' : ''}>Advance / held</option></select></div>`;
+  $('#siBals').innerHTML = (co && st.curs.length ? '' : row('INR', st.close)) + st.curs.map(x => row(x.cur, x.closeQ)).join('');
+}
+['#siFrom', '#siTo'].forEach(s => $(s).addEventListener('change', siPastSync));
+$('#siNo').addEventListener('click', () => $('#siDlg').close());
+$('#siYes').addEventListener('click', () => {
+  const w = siWait; if (!w) return;
+  if (w.past) {
+    if (!w.st) return toast($('#siWarn').textContent || 'Enter the dates printed on the statement');
+    const o = { close: w.st.close, q: {} }; document.querySelectorAll('#siBals .siB').forEach(i => { const v = r2((parseFloat(i.value) || 0) * +i.parentNode.querySelector('.siS').value); if (i.dataset.k === 'INR') o.close = v; else o.q[i.dataset.k] = v; });
+    const x = siIssue(w.st, 'Sent earlier', o); siOpen = null; settings.csPeriod = 'since'; toast(`${w.past}: Statement ${x.no} recorded. The next one starts ${dLong(siDates(w.past)[0])}`);
+  } else {
+    const xs = w.sts.map(st => [st.c, siIssue(st, w.how)]), me = xs.find(([c]) => c === $('#csClient').value);
+    if (me) siOpen = { c: me[0], id: me[1].id }; toast(xs.length === 1 ? `Statement ${xs[0][1].no} to ${xs[0][0]} recorded` : `${xs.length} statements recorded`);
+  }
+  siWait = null; save(); $('#siDlg').close(); renderStatement();
+});
 // ---------- Client-wise currency report: each client in ₹ and in every currency, for the statement period ----------
 function curReport(from, to) {
   const inP = d => (!from || d >= from) && (!to || d <= to);
@@ -4736,7 +4889,7 @@ $('#plXlsx').addEventListener('click', () => exportAs('xlsx', applyCopy(plSpec()
 $('#plCsv').addEventListener('click', () => exportAs('csv', applyCopy(plSpec(), 'internal')));
 // first and last day of the statement: the period, or the first entry when the period has no start
 const csSpan = st => [st.from || spanOf((st.lines || []).map(l => l.day))[0], st.to || todayISO()];
-const csName = st => exportName(st.side === 'v' ? st.who : st.c, ...csSpan(st), st.side === 'v' ? 'Vendor Statement' : 'Statement');
+const csName = st => exportName(st.side === 'v' ? st.who : st.c, ...csSpan(st), st.side === 'v' ? 'Vendor Statement' : 'Statement' + (st.no ? ' ' + st.no : ''));
 function statementPdf(st) {
   if (st.side === 'c' && coOf(st.c)) return exportAs('pdf', coSpec(st));
   if (!(window.jspdf?.jsPDF && window.jspdf.jsPDF.API?.autoTable)) { // PDF tool not loaded: print page – choose "Save as PDF"
@@ -4755,6 +4908,7 @@ function statementPdf(st) {
   doc.setFontSize(15); doc.setFont(undefined, 'bold'); doc.text(SL.title, W / 2, 100, { align: 'center' });
   doc.setFont(undefined, 'normal'); doc.setFontSize(9); doc.setTextColor(100); doc.text(csPeriodTxt(st), W / 2, 114, { align: 'center' });
   const C = st.curs || [], n = Math.max(C.length, Wk.curs.length), H = 66 + 16 * n;
+  const bt = st.side === 'c', nc = bt ? 5 : 4, bb = (t, k, d) => bt ? [[d ? dLong(d) : '', t, '', '', balEnd(st, k, rs, '\n')].map(x => ({ content: x, styles: { fontStyle: 'bold', fillColor: [243, 246, 251] } }))] : [];
   const kq = k => C.filter(x => Math.abs(x[k]) > 0.005).map(x => '\n' + fmtQ(x.cur, x[k])).join('');
   const rsS = v => (v < 0 ? '−' : '') + rs(v); // signed, for the lines
   const box = (x, fill) => { doc.setDrawColor(221, 225, 229); if (fill) { doc.setFillColor(...fill); doc.roundedRect(x, 128, (W - 90) / 2, H, 6, 6, 'FD'); } else doc.roundedRect(x, 128, (W - 90) / 2, H, 6, 6, 'S'); };
@@ -4786,23 +4940,25 @@ function statementPdf(st) {
     doc.setFont(undefined, 'normal'); tY = by + bh + 14;
   }
   doc.autoTable({ startY: tY, margin: { left: 36, right: 36 },
-    head: [['Date', 'Details', `${SL.pay} (${st.nPay})\n${rs(st.paid)}${kq('paidQ')}`, `${SL.chg} (${st.nChg})\n${rs(st.chg)}${kq('chgQ')}`]],
-    body: [...(st.lines.length ? st.lines.map(l => [dLong(l.day), l.note + (l.sub ? '\n' + l.sub : ''), l.pay ? lineChg(l, rsS, '\n') : '', l.chg ? lineChg(l, rsS, '\n') : '']) : [['', 'Nothing in this period', '', '']]),
+    head: [['Date', 'Details', `${SL.pay} (${st.nPay})\n${rs(st.paid)}${kq('paidQ')}`, `${SL.chg} (${st.nChg})\n${rs(st.chg)}${kq('chgQ')}`, ...(bt ? ['Balance'] : [])]],
+    body: [...bb(obLbl(st), 'open', st.from), ...(st.lines.length ? st.lines.map(l => [dLong(l.day), (l.note + (l.sub ? '\n' + l.sub : '')).replace(/₹/g, 'Rs. '), l.pay ? lineChg(l, rsS, '\n') : '', l.chg ? lineChg(l, rsS, '\n') : '', ...(bt ? [balCell(st, l, rs, '\n')] : [])]) : [['', 'Nothing in this period', '', '']]), ...bb('Balance carried down', 'close'),
       // pending entries (not paid yet): grey, under their own heading
-      ...(st.pw?.lines?.length ? [[{ content: 'Pending entries (not paid yet)', colSpan: 4, styles: { halign: 'center', fontStyle: 'bold', fillColor: [243, 244, 246], textColor: 80 } }],
+      ...(st.pw?.lines?.length ? [[{ content: 'Pending entries (not paid yet)', colSpan: nc, styles: { halign: 'center', fontStyle: 'bold', fillColor: [243, 244, 246], textColor: 80 } }],
         ...st.pw.lines.map(l => [dLong(l.day), l.note + (l.sub ? '\n' + l.sub : ''), '', pwCell(l, rs, '\n')]),
         ['', `Pending total (${st.pw.n} entr${st.pw.n === 1 ? 'y' : 'ies'})`, '', pwTotTxt(st.pw, rs)]] : [])],
-    theme: 'grid', styles: { fontSize: 8.5, cellPadding: 6, textColor: 50, lineColor: [170, 170, 170], lineWidth: 0.5 }, headStyles: { fillColor: [238, 242, 243], textColor: 30, fontStyle: 'bold' },
-    columnStyles: { 0: { cellWidth: 72 }, 2: { halign: 'right', textColor: [30, 142, 62], cellWidth: 95 }, 3: { halign: 'right', textColor: [228, 87, 46], cellWidth: 110 } },
-    didParseCell: d => { if (d.section === 'head' && d.column.index >= 2) { d.cell.styles.halign = 'right'; d.cell.styles.textColor = d.column.index === 2 ? [30, 142, 62] : [228, 87, 46]; }
+    theme: 'grid', rowPageBreak: 'avoid', styles: { fontSize: 8.5, cellPadding: 6, textColor: 50, lineColor: [170, 170, 170], lineWidth: 0.5 }, headStyles: { fillColor: [238, 242, 243], textColor: 30, fontStyle: 'bold' },
+    columnStyles: { 0: { cellWidth: bt ? 64 : 72 }, 2: { halign: 'right', textColor: [30, 142, 62], cellWidth: bt ? 86 : 95 }, 3: { halign: 'right', textColor: [228, 87, 46], cellWidth: bt ? 92 : 110 }, ...(bt ? { 4: { halign: 'right', cellWidth: 104 } } : {}) },
+    didParseCell: d => { if (d.section === 'head' && d.column.index >= 2) { d.cell.styles.halign = 'right'; d.cell.styles.textColor = d.column.index === 2 ? [30, 142, 62] : d.column.index === 3 ? [228, 87, 46] : 30; }
       // pending rows (after the paid lines and the "Pending entries" heading): grey italic, the total in bold
-      const base = st.lines.length || 1;
+      const base = (st.lines.length || 1) + (bt ? 2 : 0);
       if (d.section === 'body' && st.pw?.lines?.length && d.row.index > base) { d.cell.styles.textColor = 120; d.cell.styles.fontStyle = d.row.index === base + st.pw.lines.length + 1 ? 'bolditalic' : 'italic'; } } });
-  const y = doc.lastAutoTable.finalY + 18; doc.setFontSize(9); doc.setTextColor(60);
-  doc.text(`Opening balance: ${rs(st.open)} ${dueTxt(st.open)}   ·   ${SL.paidOut}: ${st.nOut} · ${rs(st.out)}   ·   Commission: ${rs(st.comm)}`, 36, y);
-  doc.text(`${st.nBack ? `Returned by bank (added back): ${rs(st.back)}   ·   ` : ''}${SL.recd}: ${rs(st.recd)}${st.coll ? `   ·   Collected by you: ${rs(st.coll)}` : ''}   ·   Closing balance: ${rs(st.close)} ${dueTxt(st.close)}`, 36, y + 14);
+  let y = doc.lastAutoTable.finalY + 18; doc.setFontSize(9); doc.setTextColor(60);
+  if (y + 40 + 26 * C.length > doc.internal.pageSize.getHeight() - 20) { doc.addPage(); y = 40; } // no room under the table
+  const put = t => { const p = doc.splitTextToSize(t, W - 72); doc.text(p, 36, y); y += 12 * p.length + 2; };
+  put(`${st.base ? 'Balance brought down' : 'Opening balance'}: ${rs(st.open)} ${dueTxt(st.open)}${st.adj ? `   ·   Added or corrected: ${st.adj < 0 ? '-' : '+'} ${rs(st.adj)}` : ''}   ·   ${SL.paidOut}: ${st.nOut} · ${rs(st.out)}   ·   Commission: ${rs(st.comm)}`);
+  put(`${st.nBack ? `Returned by bank (added back): ${rs(st.back)}   ·   ` : ''}${SL.recd}: ${rs(st.recd)}${st.coll ? `   ·   Collected by you: ${rs(st.coll)}` : ''}   ·   Closing balance: ${rs(st.close)} ${dueTxt(st.close)}`);
   doc.setTextColor(31, 95, 168);
-  C.forEach((x, i) => { const K = x.cur; doc.text(`In ${K} (each payment at its own rate): opening ${fmtQ(K, x.openQ)} ${dueTxt(x.openQ)}  ·  paid out + commission ${fmtQ(K, x.chgQ)}  ·  received ${fmtQ(K, x.recdQ)}  ·  closing ${fmtQ(K, x.closeQ)} ${dueTxt(x.closeQ)}`, 36, y + 28 + 14 * i); });
+  C.forEach(x => { const K = x.cur; put(`In ${K} (each payment at its own rate): opening ${fmtQ(K, x.openQ)} ${dueTxt(x.openQ)}  ·  paid out + commission ${fmtQ(K, x.chgQ)}  ·  received ${fmtQ(K, x.recdQ)}  ·  closing ${fmtQ(K, x.closeQ)} ${dueTxt(x.closeQ)}`); });
   doc.save(csName(st) + '.pdf');
 }
 function statementXlsx(st, kind = 'xlsx') {
@@ -4814,6 +4970,7 @@ function statementXlsx(st, kind = 'xlsx') {
   const anyQ = any || st.lines.some(l => l.qc);
   // each line: amount and its commission side by side (the commission is not a line of its own)
   const amtOf = l => l.amt !== undefined ? l.amt : (l.chg || l.pay || 0);
+  const bt = st.side === 'c', bc = (v, K) => [r2(Math.abs(v)), dueTxt(v), ...K], bl = (t, k, d) => bt ? [[d ? dLong(d) : '', t, '', '', '', '', ...(anyQ ? ['', ''] : []), ...bc(st[k], C.flatMap(x => [x.cur, r2(Math.abs(x[k + 'Q'])), dueTxt(x[k + 'Q'])]))]] : [];
   const aoa = [
     [SL.title, '', '', '', csPeriodTxt(st)],
     ['Total work'], ...Wk.curs.map(c => [`  ${c}`, `${Wk.by[c].n} entr${Wk.by[c].n === 1 ? 'y' : 'ies'}`, Wk.by[c].amt, ...(c === 'INR' ? [] : [c, Wk.by[c].q])]), ['Total entries', Wk.n, Wk.amt],
@@ -4821,19 +4978,20 @@ function statementXlsx(st, kind = 'xlsx') {
     ...(st.pw ? [[`Work pending (${st.pw.n} entr${st.pw.n === 1 ? 'y' : 'ies'})`, '', st.pw.amt, '', ...st.pw.curs.filter(x => x.pendQ > 0.005).flatMap(x => [`${x.cur} ${x.pendQ}`, ''])],
       ...(st.pw.comm > 0.005 ? [['Commission on pending work', '', st.pw.comm]] : []),
       [pwAfterLbl(st.pw.after), '', Math.abs(st.pw.after), dueTxt(st.pw.after), ...st.pw.curs.filter(x => Math.abs(x.afterQ) > 0.005).flatMap(x => [`${x.cur} ${Math.abs(x.afterQ)}`, dueTxt(x.afterQ)])]] : []), [],
-    ['Date', 'Details', `${SL.pay} ₹`, `${SL.chg.replace(' + commission', '')} ₹`, 'Commission ₹', 'Line total ₹', ...(anyQ ? ['Currency', 'Amount (currency)'] : [])],
-    ...st.lines.map(l => [dLong(l.day), l.note + (l.sub ? ' – ' + l.sub : ''), l.pay ? amtOf(l) : '', l.chg ? amtOf(l) : '', l.comm || '', l.chg || (l.work ? l.pay : '') || '', ...(anyQ ? [l.qc || '', q(l.amtQ ?? (l.chgQ || l.payQ))] : [])]),
+    ['Date', 'Details', `${SL.pay} ₹`, `${SL.chg.replace(' + commission', '')} ₹`, 'Commission ₹', 'Line total ₹', ...(anyQ ? ['Currency', 'Amount (currency)'] : []), ...(bt ? ['Balance ₹', '', ...(anyQ ? ['Currency', 'Balance (currency)', ''] : [])] : [])],
+    ...bl(obLbl(st), 'open', st.from),
+    ...st.lines.map(l => [dLong(l.day), l.note + (l.sub ? ' – ' + l.sub : ''), l.pay ? amtOf(l) : '', l.chg ? amtOf(l) : '', l.comm || '', l.chg || (l.work ? l.pay : '') || '', ...(anyQ ? [l.qc || '', q(l.amtQ ?? (l.chgQ || l.payQ))] : []), ...(bt ? bc(l.bal, l.qc ? [l.qc, r2(Math.abs(l.balQ)), dueTxt(l.balQ)] : []) : [])]), ...bl('Balance carried down', 'close'),
     ['', 'TOTAL', st.paid, '', r2(st.lines.reduce((s, l) => s + (l.comm || 0), 0)), st.chg], ...C.map(x => ['', `TOTAL ${x.cur}`, '', '', '', '', x.cur, r2(x.chgQ - x.paidQ)]), [],
     // pending entries (not paid yet) – not in the balance above; they make up "after pending work"
     ...(st.pw?.lines?.length ? [['Pending entries (not paid yet)'],
       ...st.pw.lines.map(l => [dLong(l.day), l.note + (l.sub ? ' – ' + l.sub : ''), '', l.amt, l.comm || '', r2(l.amt + l.comm), ...(anyQ || l.qc ? [l.qc || '', l.q || ''] : [])]),
       ['', `PENDING TOTAL (${st.pw.n})`, '', st.pw.amt, st.pw.comm || '', r2(st.pw.amt + st.pw.comm)], ...st.pw.curs.filter(x => x.pendQ > 0.005).map(x => ['', `PENDING TOTAL ${x.cur}`, '', '', '', '', x.cur, x.pendQ]), []] : []),
-    ['Opening balance', Math.abs(st.open), dueTxt(st.open)], [SL.paidOut, st.out, `${st.nOut} payments`], ['Commission', st.comm], ...(st.nBack ? [['Returned by bank (added back, with commission)', st.back]] : []), [SL.recd, st.recd], ...(st.coll ? [['Collected by you for us', st.coll]] : []), ['Closing balance', Math.abs(st.close), dueTxt(st.close)],
+    [obLbl(st), Math.abs(st.open), dueTxt(st.open)], ...(st.adj ? [['Added or corrected after the last statement', st.adj]] : []), [SL.paidOut, st.out, `${st.nOut} payments`], ['Commission', st.comm], ...(st.nBack ? [['Returned by bank (added back, with commission)', st.back]] : []), [SL.recd, st.recd], ...(st.coll ? [['Collected by you for us', st.coll]] : []), ['Closing balance', Math.abs(st.close), dueTxt(st.close)],
     ...C.flatMap(x => { const K = x.cur; return [[], [`In ${K} – each payment at its own rate`], [`Opening (${K})`, r2(Math.abs(x.openQ)), dueTxt(x.openQ)], [`Paid out + commission (${K})`, r2(x.chgQ)], [`Received (${K})`, r2(x.recdQ)], [`Closing (${K})`, r2(Math.abs(x.closeQ)), dueTxt(x.closeQ)]]; }),
     // name and work dates at the end
     [], ...listDetails({ title: SL.title, client: st.who || st.c, from: sFrom, to: sTo, sub: csPeriodTxt(st), whoLbl: SL.who }).map(t => [t])];
   if (kind === 'csv') return saveCsv(aoa, csName(st) + '.csv');
-  const ws = XLSX.utils.aoa_to_sheet(aoa); ws['!cols'] = [{ wch: 30 }, { wch: 60 }, { wch: 14 }, { wch: 20 }, { wch: 14 }, { wch: 14 }, { wch: 10 }, { wch: 18 }];
+  const ws = XLSX.utils.aoa_to_sheet(aoa); ws['!cols'] = [{ wch: 30 }, { wch: 60 }, { wch: 14 }, { wch: 20 }, { wch: 14 }, { wch: 14 }, { wch: 10 }, { wch: 18 }, { wch: 14 }, { wch: 10 }, { wch: 10 }, { wch: 18 }, { wch: 10 }];
   const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Statement'); saveXlsx(wb, csName(st) + '.xlsx');
 }
 function statementMessage(st, full) {
@@ -4841,7 +4999,7 @@ function statementMessage(st, full) {
   const SL = stL(st), Wk = st.work || { n: 0, amt: 0, curs: [] };
   const out = [`*${SL.title} – ${st.who || st.c}*`, csPeriodTxt(st), '',
     '*Total work*', ...Wk.curs.map(c => `  ${workCurTxt(Wk, c)} · ${Wk.by[c].n} entr${Wk.by[c].n === 1 ? 'y' : 'ies'}`), `*Total entries: ${Wk.n} · ${fmtINR(Wk.amt)}*`, '',
-    `Opening balance: ${fmtINR(Math.abs(st.open))} ${dueTxt(st.open)}`,
+    `${obLbl(st)}: ${fmtINR(Math.abs(st.open))} ${dueTxt(st.open)}`, ...(st.adj ? [`Added or corrected after the last statement: ${st.adj < 0 ? '−' : '+'} ${fmtINR(Math.abs(st.adj))}`] : []),
     `${SL.paidOut}: ${st.nOut} payment${st.nOut === 1 ? '' : 's'} – ${fmtINR(st.out)}`];
   if (st.comm) out.push(`Commission: ${fmtINR(st.comm)}`);
   if (st.recd) out.push(`${SL.recd}: − ${fmtINR(st.recd)}`);
@@ -4862,19 +5020,20 @@ function statementMessage(st, full) {
   return out.join('\n');
 }
 let csLastSt = null;
-const csCurrent = () => { const [from, to] = csDates(), c = $('#csClient').value; return !c ? null : csSideNow() === 'v' ? vendorStatement(c, from, to) : clientStatement(c, from, to); };
-$('#csSide').addEventListener('click', e => { if (e.target.dataset.s) { settings.csSide = e.target.dataset.s; save(); renderStatement(); } });
-$('#csQuick').addEventListener('click', e => { if (e.target.dataset.q) { settings.csPeriod = e.target.dataset.q; save(); renderStatement(); } });
-['#csFrom', '#csTo'].forEach(s => $(s).addEventListener('change', () => { settings.csPeriod = 'custom'; save(); renderStatement(); }));
-$('#csClient').addEventListener('change', e => { if (csSideNow() === 'v') settings.csLastV = e.target.value; else settings.csLast = e.target.value; save(); renderStatement(); });
-$('#csPdf').addEventListener('click', () => { const st = csCurrent(); if (st) statementPdf(st); });
-$('#csXlsx').addEventListener('click', () => { const st = csCurrent(); if (st) statementXlsx(st); });
-$('#csCsv').addEventListener('click', () => { const st = csCurrent(); if (st) statementXlsx(st, 'csv'); });
+const csFor = (c, from, to) => settings.csPeriod === 'since' ? clientStatement(c, ...siDates(c), { base: siLast(c) }) : clientStatement(c, from, to);
+const csCurrent = () => { const [from, to] = csDates(), c = $('#csClient').value, v = csSideNow() === 'c' && siOpen?.c === c && siList(c).find(x => x.id === siOpen.id); return !c ? null : csSideNow() === 'v' ? vendorStatement(c, from, to) : v ? siView(c, v) : csFor(c, from, to); };
+$('#csSide').addEventListener('click', e => { if (e.target.dataset.s) { siOpen = null; settings.csSide = e.target.dataset.s; save(); renderStatement(); } });
+$('#csQuick').addEventListener('click', e => { if (e.target.dataset.q) { siOpen = null; settings.csPeriod = e.target.dataset.q; save(); renderStatement(); } });
+['#csFrom', '#csTo'].forEach(s => $(s).addEventListener('change', () => { siOpen = null; settings.csPeriod = 'custom'; save(); renderStatement(); }));
+$('#csClient').addEventListener('change', e => { siOpen = null; if (csSideNow() === 'v') settings.csLastV = e.target.value; else settings.csLast = e.target.value; save(); renderStatement(); });
+$('#csPdf').addEventListener('click', () => { const st = csCurrent(); if (st) { statementPdf(st); siAsk([st], 'PDF'); } });
+$('#csXlsx').addEventListener('click', () => { const st = csCurrent(); if (st) { statementXlsx(st); siAsk([st], 'Excel'); } });
+$('#csCsv').addEventListener('click', () => { const st = csCurrent(); if (st) { statementXlsx(st, 'csv'); siAsk([st], 'CSV'); } });
 $('#csAll').addEventListener('click', () => {
   const [from, to] = csDates(), vs = csSideNow() === 'v';
-  const sts = (vs ? csVendors().map(v => vendorStatement(v, from, to)) : csClients().map(c => clientStatement(c, from, to))).filter(st => st.lines.length || Math.abs(st.close) > 0.005);
+  const sts = (vs ? csVendors().map(v => vendorStatement(v, from, to)) : csClients().map(c => csFor(c, from, to))).filter(st => st.lines.length || Math.abs(st.close) > 0.005);
   if (!sts.length) return toast(`No ${vs ? 'vendor' : 'client'} has entries or a balance in this period`);
-  sts.forEach((st, i) => setTimeout(() => statementPdf(st), i * 400));
+  sts.forEach((st, i) => setTimeout(() => statementPdf(st), i * 400)); siOpen = null; siAsk(sts, 'PDF');
   toast(`${sts.length} statement PDF(s) – allow multiple downloads if the browser asks`);
 });
 $('#csWa').addEventListener('click', () => {
@@ -6059,7 +6218,7 @@ $('#mnSave').addEventListener('click', () => {
   }
   if (!(amount > 0)) { (fxCur ? $('#mnQty') : $('#mnAmt')).focus(); return toast(fxCur ? `Enter the ${cur} amount and rate` : 'Enter the amount'); }
   const m = { id: mnEdit?.id || 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), kind: mnKind, party, on, amount, mode, ref: $('#mnRef').value.trim(), note: $('#mnNote').value.trim(), by: mnEdit?.by ?? settings.me };
-  if (mnEdit) { m.at = mnEdit.at; m.editedAt = new Date().toISOString(); m.editedBy = settings.me || ''; ['unverified', 'verifiedAt', 'verifiedBy', 'entryId', 'cb', 'source'].forEach(k => { if (mnEdit[k] !== undefined) m[k] = mnEdit[k]; }); }
+  if (mnEdit) { m.at = mnEdit.at; m.editedAt = new Date().toISOString(); m.editedBy = settings.me || ''; ['unverified', 'verifiedAt', 'verifiedBy', 'entryId', 'cb', 'source', 'si', 'sv'].forEach(k => { if (mnEdit[k] !== undefined) m[k] = mnEdit[k]; }); }
   else { m.at = new Date().toISOString(); if (mnKind === 'in') m.unverified = true; } // a new receipt counts once it is verified in Accounts Receivable
   if (mode === 'USDT') { m.usdt = parseFloat($('#mnQty').value) || 0; m.usdtRate = parseFloat($('#mnRate').value) || 0; if (!ccOn() || !ccSaved(cur)) settings.lastUsdtRate = m.usdtRate; }
   else if (fxCur) { m.cur = cur; m.fxQty = parseFloat($('#mnQty').value) || 0; m.fxRate = parseFloat($('#mnRate').value) || 0; if (!ccOn() || !ccSaved(cur)) (settings.fxRates ||= {})[cur] = m.fxRate; }
@@ -7785,7 +7944,7 @@ $('#rtSave').addEventListener('click', () => {
   if (!on) return toast('Choose the date'); if (on > todayISO()) return toast('The date is in the future – please check');
   if (left < -0.005 && !confirm(`This is ${bkAmt(-left, cur)} more than you hold for ${rtFor}. ${rtFor} will then owe you that amount.\n\nSave it anyway?`)) return;
   const m = { id: rtEd?.id || 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), kind: 'ret', party: rtFor, on, mode: $('#rtMode').value, ref: $('#rtRef').value.trim(), note: $('#rtNote').value.trim(), by: rtEd ? rtEd.by : settings.me || '', at: rtEd?.at || new Date().toISOString(), amount: cur === 'INR' ? r2(q) : r2(q * (ccSaved(cur) || 0)), ...(cur === 'INR' ? {} : { cur, fxQty: q, fxRate: ccSaved(cur) || 0 }), ...(bank ? { bank } : {}) };
-  if (rtEd) { m.editedAt = new Date().toISOString(); m.editedBy = settings.me || ''; money[money.indexOf(rtEd)] = m; } else money.push(m);
+  if (rtEd) { if (rtEd.si) { m.si = rtEd.si; m.sv = rtEd.sv; } m.editedAt = new Date().toISOString(); m.editedBy = settings.me || ''; money[money.indexOf(rtEd)] = m; } else money.push(m);
   save(); $('#rtDlg').close(); renderAll(); toast(`${bkAmt(q, cur)} paid back to ${rtFor} · ${left > 0.005 ? bkAmt(left, cur) + ' still to return' : left < -0.005 ? bkAmt(-left, cur) + ' due from ' + rtFor : cur + ' settled'}`);
 });
 $('#rtDel').addEventListener('click', () => { if (!rtEd || !confirm(`Delete this payment back to ${rtFor}? You will show as still holding the money.`)) return; money = money.filter(m => m !== rtEd); save(); $('#rtDlg').close(); renderAll(); toast('Deleted'); });

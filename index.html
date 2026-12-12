@@ -3276,16 +3276,18 @@ function renderDashboardIn() {
   const cQ = {}; cancelled.forEach(r => { const k = K(r.client); if (k) qAdd(cQ, k, isFxEntry(r) && r.cur === k.cur ? +r.fxAmt : r.amount / k.rate); });
   const tw = data.filter(r => statusOf(r) === 'twice'), twSum = tw.reduce((s, r) => s + r.amount, 0), xQ = {};
   if (twSum > 0.005) tw.forEach(r => { const k = K(r.client); if (k) qAdd(xQ, k, r.amount * (all.closeEx / twSum) / k.rate); });
-  // currency in hand (all clients only): verified receipts in a currency + Cash Book money received in it − Cash Book money given / expenses in it
-  // (a receipt made from a Cash Book entry is counted once, through the Cash Book)
-  const inv = {}, invAdd = (c, q) => { if (c && c !== 'INR' && q) inv[c] = r2((inv[c] || 0) + q); };
+  // currency in hand (all clients only): the balance of the Inventory page (receipts + buys, sells, swaps and fees that are settled)
+  // Cash Book money in a currency that is not also a client receipt is not part of the Inventory: named on its own line
+  const inv = {}, cbX = {};
   if (!settings.dbClient) {
-    money.forEach(m => { if (m.kind !== 'in' || !verified(m) || m.cb) return; const f = fxOf(m); if (f) invAdd(f.cur, +f.qty); });
-    cash.forEach(e => { if (e.status !== 'done' || !cbCounts(e)) return; const q = +e.qty || 0; if (e.type === 'in') invAdd(e.cur, q); else if (e.type === 'out' || e.type === 'exp') invAdd(e.cur, -q); });
+    Object.entries(invRun({ upTo: todayISO() }).H).forEach(([c, s]) => inv[c] = r2(s.q));
+    cash.forEach(e => { if (e.status !== 'done' || !cbCounts(e) || !e.cur || e.cur === 'INR' || !['in', 'out', 'exp'].includes(e.type)) return;
+      if (e.type === 'in' && money.some(m => m.id === e.moneyId && m.kind === 'in' && verified(m) && fxOf(m))) return;
+      cbX[e.cur] = r2((cbX[e.cur] || 0) + (e.type === 'in' ? 1 : -1) * (+e.qty || 0)); });
   }
-  const invCurs = Object.keys(inv).filter(c => Math.abs(inv[c]) > 0.005).sort(), invInr = r2(invCurs.reduce((s, c) => s + inv[c] * lastRateOf(c), 0));
+  const curs = o => Object.keys(o).filter(c => Math.abs(o[c]) > 0.005).sort(ivCurSort), invCurs = curs(inv), invInr = r2(invCurs.reduce((s, c) => s + inv[c] * (ivValRate(c) || lastRateOf(c)), 0));
   const invCard = settings.dbClient ? '' : `<div class="stat"><div class="k">Currency in hand</div><div class="v mono" style="font-size:18px">${invCurs.length ? invCurs.map(c => `<div${inv[c] < 0 ? ' style="color:var(--bad)"' : ''}>${esc(c)} ${fmtNum(inv[c])}</div>`).join('') : '–'}</div>
-    <div class="s">${invCurs.length ? `≈ ${fmtINR(invInr)} at the last rates · ` : ''}receipts + Cash Book in − Cash Book out / expenses</div></div>`;
+    <div class="s">${invCurs.length ? `≈ ${fmtINR(invInr)} at your latest rates · ` : ''}from <a href="#inventory">Inventory</a></div>${curs(cbX).length ? `<div class="s" style="color:var(--warn)">Not in Inventory, from the Cash Book: ${curs(cbX).map(c => `${cbX[c] > 0 ? '+' : '−'}${fmtNum(Math.abs(cbX[c]))} ${esc(c)}`).join(', ')}</div>` : ''}</div>`;
   $('#stats').innerHTML = invCard + `
     <div class="stat"><div class="k">To transfer now</div><div class="v">${fmtINR(sum(pend))}</div><div class="s">${pend.length} payment${pend.length === 1 ? '' : 's'} (pending, part paid, returned)</div>${curNote(qP)}</div>
     <div class="stat"><div class="k">Transferred</div><div class="v">${fmtINR(sum(done) + pend.reduce((s, r) => s + paidSoFar(r), 0))}</div><div class="s">${done.length} payment${done.length === 1 ? '' : 's'}${pend.some(r => paidSoFar(r)) ? ` + parts of ${pend.filter(r => paidSoFar(r)).length}` : ''}</div>${curNote(qD)}</div>

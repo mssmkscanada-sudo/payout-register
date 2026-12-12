@@ -162,6 +162,10 @@
   .ivSum { display: grid; grid-template-columns: repeat(auto-fit, minmax(440px, 1fr)); gap: 14px; } .ivSum > div { min-width: 0; } .ivSum .tablewrap { max-height: 50vh; } .ivSum h3 { margin: 0; font-size: 14px; line-height: 36px; } .ivSum th, .ivSum td { padding-left: 7px; padding-right: 7px; font-size: 12.5px; white-space: nowrap; } .ivSum th { font-size: 11px; letter-spacing: 0; }
   #ivRateNew::placeholder { text-transform: none; }
   @media (max-width: 599.98px) { .ivSum { grid-template-columns: minmax(0, 1fr); } .ivGrid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .ivPrev { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+  /* my bank accounts */
+  .bkInfo { margin-top: 6px; padding: 8px 12px; border: 1px solid #dbe5fd; border-radius: 8px; background: #f1f5ff; font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
+  .bpCard { text-align: left; font: inherit; cursor: pointer; display: flex; flex-direction: column; justify-content: flex-start; } .bpCard > span { display: block; } .bpCard .ivKv { display: flex; } .bpCard .s { margin-bottom: 4px; overflow-wrap: anywhere; }
+  .bpCard.on, .bpCard.on:hover { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
   #dzRows tr.tick { background: #fdecec; }
   section[data-page="summary"].nxOn > :not(#exTabs):not(#nxView) { display: none !important; }
   section[data-page="summary"]:not(.nxOn) > #nxView { display: none; }
@@ -333,6 +337,7 @@
         <a href="#payable" data-nav="payable">Accounts Payable</a>
         <a href="#receivable" data-nav="receivable">Accounts Receivable</a>
         <a href="#accounts" data-nav="accounts">Accounts</a>
+        <a href="#bankbook" data-nav="bankbook">Bank accounts</a>
       </div>
     </div>
     <div class="navHead">More</div>
@@ -502,6 +507,8 @@
           <div><label class="f">Value in ₹</label><input type="number" id="cbInr" readonly></div>
           <div><label class="f" id="cbAcctLbl">Into account</label><select id="cbAcct"><option value="cash">Cash in hand</option><option value="bank">Bank account</option></select></div>
           <div id="cbToWrap" style="display:none"><label class="f">To account</label><select id="cbTo"><option value="bank">Bank account</option><option value="cash">Cash in hand</option></select></div>
+          <div class="cbFull" id="cbBankWrap"><label class="f">Which bank</label><select id="cbBank" class="bkSel"></select><div class="bkInfo" id="cbBankInfo"></div></div>
+          <div class="cbFull" id="cbToBankWrap"><label class="f">To which bank</label><select id="cbToBank" class="bkSel"></select><div class="bkInfo" id="cbToBankInfo"></div></div>
           <div id="cbModeWrap"><label class="f">Mode</label><select id="cbMode"><option>Cash</option><option>Bank transfer</option><option>UPI</option><option>Cheque</option><option>USDT</option></select></div>
           <div><label class="f">Order / reference no.</label><input id="cbRef" placeholder="ORD-1042" autocomplete="off"></div>
           <div><label class="f">Handled by</label><select id="cbBy"></select></div>
@@ -986,6 +993,26 @@
   </section>
 
   <!-- ================= SETTINGS ================= -->
+  <section data-page="bankbook">
+    <div class="toolbar">
+      <h2 style="margin:0 12px 0 0">Bank accounts</h2>
+      <div class="seg" id="bpQuick"><button data-q="today">Today</button><button data-q="month">This month</button><button data-q="lastmonth">Last month</button><button data-q="all">All</button></div>
+      <label class="note">From <input type="date" id="bpFrom"></label>
+      <label class="note">To <input type="date" id="bpTo"></label>
+      <span class="grow" style="min-width:0"></span>
+      <button id="bpIn" class="primary">+ Receipt from client</button><button id="bpAdd">+ Bank account</button>
+    </div>
+    <div class="ivHold" id="bpCards"></div>
+    <div class="empty card" id="bpEmpty">Add your bank accounts with “+ Bank account”. Then choose one on each receipt, and every transaction adds up here under that bank.</div>
+    <div class="note" id="bpTotal" style="margin-bottom:12px; font-weight:600"></div>
+    <div id="bpView">
+      <div class="toolbar" style="margin:0 0 8px"><h3 style="margin:0 6px 0 0" id="bpTitle"></h3><input id="bpSearch" placeholder="Search party, reference, amount…" style="width:240px"><span class="grow" style="min-width:0"></span><button id="bpPdf">PDF</button><button id="bpXls">Excel</button></div>
+      <div class="toolbar" id="bpAssign" style="margin:0 0 8px"><span class="note">Tick the entries, choose the bank and set it for all of them.</span><select id="bpTo2" aria-label="Bank"></select><button id="bpDo" class="primary">Set bank</button></div>
+      <div class="tablewrap tall"><table><thead id="bpHead"></thead><tbody id="bpRows"></tbody><tfoot id="bpFoot"></tfoot></table><div class="empty" id="bpRowsEmpty"></div></div>
+    </div>
+    <p class="note"><b>For your own use only.</b> Counted: verified receipts, payments to and from vendors, and Cash Book entries that used a bank. Payouts your vendors make to beneficiaries are not here, because they do not leave your bank.</p>
+  </section>
+
   <section data-page="settings">
     <div class="subtabs" id="setTabs">
       <a href="#settings/general" data-stab="general">General</a>
@@ -993,6 +1020,7 @@
       <a href="#settings/clients" data-stab="clients">Clients</a>
       <a href="#settings/vendors" data-stab="vendors">Vendors</a>
       <a href="#settings/banks" data-stab="banks">Banks</a>
+      <a href="#settings/mybanks" data-stab="mybanks">My bank accounts</a>
       <a href="#settings/cashbook" data-stab="cashbook">Cash Book</a>
       <a href="#settings/danger" data-stab="danger" class="dz">Danger</a>
     </div>
@@ -1140,6 +1168,12 @@
         </div>
         <p class="note">Edit a bank name and it is used everywhere. “Look up branches online” checks each IFSC code with the free Razorpay IFSC service (only the IFSC codes are sent) and fills in branch &amp; city.</p>
       </div>
+    </div>
+    <div class="card stab" data-stab="mybanks">
+      <div class="toolbar" style="margin:0 0 6px"><h2 style="margin:0" class="grow">My bank accounts</h2><button id="bkAdd" class="primary">+ Bank account</button></div>
+      <div class="note" style="margin-bottom:10px">Your own accounts, where money comes in and goes out. Choose one on each receipt and payment; its statement is under Accounts → Bank accounts. A USDT wallet can be added too, with currency USDT.</div>
+      <div class="tablewrap"><table><thead><tr><th>Bank</th><th>Account holder</th><th>Account no.</th><th>IFSC / e-transfer email</th><th>Currency</th><th class="num">Opening balance</th><th class="num">Balance now</th><th></th></tr></thead><tbody id="bkRows"></tbody></table>
+        <div class="empty" id="bkRowsEmpty">No accounts yet. Add the first one with “+ Bank account”.</div></div>
     </div>
     <div class="card stab" data-stab="cashbook">
       <h2 style="margin-top:0">Cash Book</h2>
@@ -1299,6 +1333,7 @@
     <div id="mnAmtWrap"><label class="f" id="mnAmtLbl">Total ₹</label><input id="mnAmt" type="number" step="0.01" min="0"></div>
   </div>
   <div class="note" id="mnAmtNote" style="margin-top:2px"></div>
+  <div id="mnBankWrap"><label class="f" id="mnBankLbl">Received in bank</label><select id="mnBank" class="bkSel" style="width:100%"></select><div class="bkInfo" id="mnBankInfo"></div></div>
   <label class="f" id="mnRefLbl">Reference (optional)</label><input id="mnRef">
   <div id="mnInOnly">
     <label class="f">Collected by</label><select id="mnBy"></select>
@@ -1312,6 +1347,22 @@
 </dialog>
 
 <!-- Add a client / vendor without leaving the receipt -->
+<dialog id="bkDlg" style="max-width:520px">
+  <h3 id="bkTitle">New bank account</h3>
+  <div class="grid2" style="grid-template-columns:1fr 1fr; gap:0 12px">
+    <div><label class="f">Bank name</label><input id="bkBank" placeholder="HDFC Bank" autocomplete="off" style="width:100%"></div>
+    <div><label class="f">Account holder</label><input id="bkHolder" autocomplete="off" style="width:100%"></div>
+    <div><label class="f">Account number</label><input id="bkNo" class="mono" autocomplete="off" style="width:100%"></div>
+    <div><label class="f">IFSC / e-transfer email</label><input id="bkCode" autocomplete="off" style="width:100%"></div>
+    <div><label class="f">Currency</label><input id="bkCur" list="neCurList" maxlength="6" autocomplete="off" style="width:100%; text-transform:uppercase"></div>
+    <div><label class="f">Opening balance</label><input id="bkOpenAmt" type="number" step="0.01" placeholder="0" style="width:100%"></div>
+    <div style="grid-column:1 / -1"><label class="f">Opening balance is at the start of <span class="note">(entries before this date are not counted; empty = count all)</span></label><input id="bkOpenOn" type="date"></div>
+  </div>
+  <label style="display:block; margin-top:12px"><input type="checkbox" id="bkDef" style="width:auto"> Default for this currency – filled in by itself on receipts</label>
+  <label style="display:block; margin-top:6px" id="bkOffWrap"><input type="checkbox" id="bkOff" style="width:auto"> Closed – do not offer it any more (its statement stays)</label>
+  <div class="note" id="bkNote" style="margin-top:6px"></div>
+  <div class="actions"><button id="bkDel" class="danger" style="margin-right:auto">Remove</button><button id="bkCancel">Cancel</button><button id="bkSave" class="ok">Save</button></div>
+</dialog>
 <dialog id="qaDlg" style="max-width:420px">
   <h3 id="qaTitle">New client</h3>
   <div id="qaCodeWrap"><label class="f">Vendor code</label><input id="qaCode" placeholder="e.g. V01" autocomplete="off"></div>
@@ -1376,6 +1427,7 @@
       <div class="neRcFx"><label class="f" id="neRcRateLbl">Rate ₹</label><input id="neRcRate" type="number" step="0.0001" min="0"></div>
       <div><label class="f">Amount ₹ <span class="note" id="neRcAmtNote"></span></label><input id="neRcAmt" type="number" step="0.01" min="0"></div>
       <div style="grid-column:span 2"><label class="f" id="neRcRefLbl">Reference (optional)</label><input id="neRcRef" autocomplete="off"></div>
+      <div id="neRcBankWrap" style="grid-column:1 / -1"><label class="f">Received in bank</label><select id="neRcBank" class="bkSel" style="width:100%"></select><div class="bkInfo" id="neRcBankInfo"></div></div>
       <div class="note" id="neRcSum" style="grid-column:1 / -1"></div>
     </div>
   </div>
@@ -1691,14 +1743,14 @@ function route() {
     document.querySelectorAll('#exTabs a').forEach(a => a.classList.toggle('active', a.dataset.xt === (nx ? 'client' : 'main')));
   }
   if (page === 'settings') {
-    const tabs = ['general', 'companies', 'clients', 'vendors', 'banks', 'cashbook', 'danger'];
+    const tabs = ['general', 'companies', 'clients', 'vendors', 'banks', 'mybanks', 'cashbook', 'danger'];
     // Danger opens only when asked for by its own tab – never as the remembered tab
     const t = tabs.includes(sub) ? sub : (tabs.includes(settingsTab) && settingsTab !== 'danger' ? settingsTab : 'general');
     settingsTab = t;
     document.querySelectorAll('.stab').forEach(s => s.classList.toggle('show', s.dataset.stab === t));
     document.querySelectorAll('#setTabs a').forEach(a => a.classList.toggle('active', a.dataset.stab === t));
   }
-  const valid = ['summary','dashboard','daybook','cashbook','inventory','payable','receivable','ledger','accounts','reports','settings'].includes(page) ? page : 'summary';
+  const valid = ['summary','dashboard','daybook','cashbook','inventory','payable','receivable','ledger','accounts','bankbook','reports','settings'].includes(page) ? page : 'summary';
   const section = ['daybook','payable','ledger'].includes(valid) ? 'register' : valid;
   if (section === 'register' && mode !== valid) { // switching Day Book <-> Ledger: start with clear filters
     mode = valid;
@@ -3407,6 +3459,7 @@ $('#agingTable').addEventListener('click', e => {
 
 // ---------- Settings ----------
 function renderSettings() {
+  bkSettings();
   $('#setMe').value = settings.me;
   $('#setBiz').value = settings.bizName || ''; $('#setBizPhone').value = settings.bizPhone || '';
   $('#setDefCur').value = settings.defCur || '';
@@ -4888,10 +4941,10 @@ $('#exportBtn').addEventListener('click', () => {
   if (money.length) XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(money.map(m => ({
     'Date': ymdToDmy(m.on), 'Type': m.kind === 'in' ? 'Received from client' : m.dir === 'from' ? 'Received from vendor' : 'Paid to vendor', 'Client / Vendor': m.party, 'Amount': m.amount,
     'Mode': m.mode || '', 'USDT': m.usdt || '', 'USDT rate': m.usdtRate || '', 'Ref': m.ref, 'Collected by': m.kind === 'in' ? (m.collector || 'You') : '',
-    'Comm earned': m.cComm || 0, 'Comm to vendor': m.vComm || 0, 'Note': m.note, 'By': m.by }))), 'Receipts & Payments');
+    'Comm earned': m.cComm || 0, 'Comm to vendor': m.vComm || 0, 'Bank': bkName(m.bank), 'Note': m.note, 'By': m.by }))), 'Receipts & Payments');
   if (cash.length) XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet([...cash].sort(cbSort).map(e => ({
     'Date': ymdToDmy(e.on), 'Time': e.time || '', 'Type': CB_TYPES[e.type], 'Party / category': e.type === 'exp' ? e.cat : e.type === 'xfer' ? '' : cbPartyText(e),
-    'Account': e.type === 'xfer' ? `${CB_ACCT[e.acct]} -> ${CB_ACCT[e.to]}` : CB_ACCT[e.acct], 'Amount': e.qty, 'Currency': e.cur, 'Rate': e.rate, 'Value ₹': e.inr,
+    'Account': e.type === 'xfer' ? `${cbAcctName(e.acct, e.bankId)} -> ${cbAcctName(e.to, e.toBank)}` : cbAcctName(e.acct, e.bankId), 'Amount': e.qty, 'Currency': e.cur, 'Rate': e.rate, 'Value ₹': e.inr,
     'Mode': e.mode || '', 'Ref': e.ref || '', 'Handled by': e.handled || '', 'Status': cbStatusTxt(e), 'Linked': cbLinkLabel(e), 'Notes': e.note || '' }))), 'Cash Book');
   const d = new Date();
   saveXlsx(wb, `Payout-Register-${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}.xlsx`);
@@ -4916,11 +4969,11 @@ const FORMATS = {
       ['Company', 'Company it was paid from (optional)', ''], ['Remarks', 'Note (optional; counts instead of a UTR, e.g. "paid cash")', '']],
     how: 'Upload it in Accounts Payable with "Upload paid entries…". An entry already in the Day Book (same account, amount and order no.) is marked Done; any other row is added as a paid entry.' },
   receivable: { file: 'Accounts-Receivable-Format.xlsx', sheet: 'Receipts', text: ['Ref'],
-    head: ['Date', 'Client', 'Mode', 'Currency', 'Foreign amount', 'Rate', 'Amount', 'Ref', 'Collected by', 'Note'],
+    head: ['Date', 'Client', 'Mode', 'Currency', 'Foreign amount', 'Rate', 'Amount', 'Ref', 'Collected by', 'Note', 'Received in bank'],
     help: [['Date', 'Date received, DD-MM-YYYY', '06-12-2026'], ['Client', 'Client name', 'HMM'], ['Mode', AR_MODES_TEXT(), 'E-Transfer'],
       ['Currency', 'CAD, USD, USDT … (empty or INR = rupees)', 'CAD'], ['Foreign amount', 'Amount in that currency', '1000'], ['Rate', '₹ per 1 unit of the currency', '68.50'],
       ['Amount', 'Amount in ₹ – leave empty to work it out (foreign amount × rate)', ''], ['Ref', 'Reference / cheque no. / TxID (optional)', ''],
-      ['Collected by', 'Vendor code or name if a vendor collected it; empty = you', ''], ['Note', 'Anything else (optional)', '']],
+      ['Collected by', 'Vendor code or name if a vendor collected it; empty = you', ''], ['Note', 'Anything else (optional)', ''], ['Received in bank', 'Name or last 4 digits of your account in Settings → My bank accounts; empty = your default account for that currency', '']],
     how: 'Upload it in Accounts Receivable with "Upload receipts…". Commission on collections is taken from the last rate you used for that client and mode.' },
 };
 function AR_MODES_TEXT() { return 'E-Transfer, Cash, Cheque, USDT or Other currency'; }
@@ -5056,8 +5109,8 @@ function regFilterText(copy) {
 //  client copy: no vendor, no vendor commission, no margin       vendor copy: no client commission, no client rate, no margin; amounts at the vendor's rate
 //  internal: every column (for you / your accountant only – marked INTERNAL)
 const COPY_HIDE = {
-  client: ['Vendor', 'Comm payable', 'Comm paid', 'Comm to vendor', 'Margin', 'Collected by'],
-  vendor: ['Vendor', 'Comm earned', 'Margin', 'Rate', 'In currency', 'Comm on collections'] };
+  client: ['Vendor', 'Comm payable', 'Comm paid', 'Comm to vendor', 'Margin', 'Collected by', 'Received in bank'],
+  vendor: ['Vendor', 'Comm earned', 'Margin', 'Rate', 'In currency', 'Comm on collections', 'Received in bank'] };
 const COPY_TAG = { client: 'client copy', vendor: 'vendor copy', internal: 'INTERNAL' };
 const copyOf = sel => $(sel)?.value || 'client';
 function applyCopy(s, copy, extraHide = []) { // extraHide: more columns to leave out of this one report's copy
@@ -5123,9 +5176,9 @@ function arSpec(copy = copyOf('#arCopy')) {
   const sel = s => { const o = $(s).selectedOptions?.[0]; return $(s).value && o ? o.text : ''; };
   const client = clientOf(ms.map(m => m.party), $('#arClient').value), [from, to] = spanOf(ms.map(m => m.on));
   return applyCopy({ title: 'Accounts Receivable – receipts', client, from, to, sub: [sel('#arCur'), sel('#arMode'), copy === 'client' ? '' : sel('#arBy'), `${ms.length} receipt${ms.length === 1 ? '' : 's'}`].filter(Boolean).join(' · '), file: exportName(copy === 'vendor' ? vendorLabel(vend) : client, from, to, 'Accounts Receivable'), right: [4, 5, 6, 9, 10],
-    head: ['Date', 'Client', 'Mode', 'Currency', 'Foreign amount', 'Rate', 'Amount Rs.', 'Ref', 'Collected by', 'Comm earned', 'Comm to vendor', 'Note', 'Verified'],
-    body: ms.map(m => { const f = fxOf(m); return [ymdToDmy(m.on), m.party, m.mode || 'E-Transfer', f?.cur || 'INR', f ? fmtNum(+f.qty) : '', f ? fmtNum(+f.rate) : '', pdfNum(m.amount), m.ref || '', m.collector ? vendorLabel(m.collector) : 'You', m.cComm ? pdfNum(m.cComm) : '', m.vComm ? pdfNum(m.vComm) : '', m.note || '', verified(m) ? 'Yes' : 'To verify']; }),
-    foot: ['Total', '', '', '', curTotals(cur), '', pdfNum(ms.reduce((s, m) => s + m.amount, 0)), '', '', pdfNum(ms.reduce((s, m) => s + (m.cComm || 0), 0)), pdfNum(ms.reduce((s, m) => s + (m.vComm || 0), 0)), '', ms.some(m => !verified(m)) ? `${ms.filter(m => !verified(m)).length} to verify` : ''] }, copy);
+    head: ['Date', 'Client', 'Mode', 'Currency', 'Foreign amount', 'Rate', 'Amount Rs.', 'Ref', 'Collected by', 'Comm earned', 'Comm to vendor', 'Note', 'Verified', 'Received in bank'],
+    body: ms.map(m => { const f = fxOf(m); return [ymdToDmy(m.on), m.party, m.mode || 'E-Transfer', f?.cur || 'INR', f ? fmtNum(+f.qty) : '', f ? fmtNum(+f.rate) : '', pdfNum(m.amount), m.ref || '', m.collector ? vendorLabel(m.collector) : 'You', m.cComm ? pdfNum(m.cComm) : '', m.vComm ? pdfNum(m.vComm) : '', m.note || '', verified(m) ? 'Yes' : 'To verify', bkName(m.bank)]; }),
+    foot: ['Total', '', '', '', curTotals(cur), '', pdfNum(ms.reduce((s, m) => s + m.amount, 0)), '', '', pdfNum(ms.reduce((s, m) => s + (m.cComm || 0), 0)), pdfNum(ms.reduce((s, m) => s + (m.vComm || 0), 0)), '', ms.some(m => !verified(m)) ? `${ms.filter(m => !verified(m)).length} to verify` : '', ''] }, copy);
 }
 const arExport = kind => { if (kind === 'xlsx' && typeof XLSX === 'undefined') return toast('The Excel tool could not load – check the internet connection and reload');
   const s = arSpec(); if (s === false) return; if (!s) return toast('No receipts to export'); exportAs(kind, s); };
@@ -5135,7 +5188,7 @@ $('#arPrint').addEventListener('click', () => arExport('pdf'));
 const RC_ALIAS = { on: ['date', 'receivedon', 'receiptdate', 'dated'], party: ['client', 'clientname', 'customer', 'party'], mode: ['mode', 'paymentmode', 'type', 'via'],
   cur: ['currency', 'cur', 'ccy'], qty: ['foreignamount', 'quantity', 'qty', 'amountincurrency', 'fxamount', 'currencyamount'], rate: ['rate', 'fxrate', 'exchangerate', 'raters', 'rateinr', 'conversionrate'],
   amount: ['amount', 'amountrs', 'amountinr', 'rs', 'inramount', 'amountinrupees'], ref: ['ref', 'reference', 'refno', 'referenceno', 'chequeno', 'txid', 'utr'],
-  collector: ['collectedby', 'collector'], note: ['note', 'notes', 'remarks', 'remark'] };
+  collector: ['collectedby', 'collector'], note: ['note', 'notes', 'remarks', 'remark'], bank: ['receivedinbank', 'bank', 'bankaccount', 'mybank', 'receivedin'] };
 function rcMode(t, cur) {
   const n = norm(t);
   if (n === 'usdt' || cur === 'USDT') return 'USDT';
@@ -5174,10 +5227,16 @@ $('#arFile').addEventListener('change', async e => {
       if (fx && !(qty > 0 && rate > 0)) { bad.push(`${line}: ${cur} needs the foreign amount and the rate`); continue; }
       const colTxt = String(get('collector')).trim(), v = colTxt && !/^(you|me|self|own)$/i.test(colTxt) ? settings.vendors.find(x => x.code.toLowerCase() === colTxt.toLowerCase() || x.name.toLowerCase() === colTxt.toLowerCase()) : null;
       if (colTxt && !/^(you|me|self|own)$/i.test(colTxt) && !v) { bad.push(`${line}: vendor "${colTxt}" not in Settings`); continue; }
+      const bt = norm(get('bank')), fits = bkList().filter(b => !b.off && bkUnits(b, fx ? cur : 'INR', qty, amount) != null), own = !v && mode !== 'Cash';
+      const bh = bt ? fits.filter(b => norm(b.bank) === bt || norm(bkName(b.id)) === bt || (b.no && norm(b.no) === bt) || (/^\d{4}$/.test(bt) && norm(b.no).endsWith(bt))).sort((a, b) => (b.cur === cur) - (a.cur === cur)) : [];
+      if (bt && own && !bh.length) { bad.push(`${line}: bank "${get('bank')}" is not in Settings → My bank accounts for ${fx ? cur : 'INR'}`); continue; }
+      if (own && bh.length > 1 && bh[1].cur === bh[0].cur) { bad.push(`${line}: bank "${get('bank')}" matches more than one of your accounts – write its last 4 digits`); continue; }
+      const bankId = !own ? '' : bh[0]?.id || bkDefault(fx ? cur : 'INR');
       const ref = String(get('ref')).trim();
       if (money.some(m => m.kind === 'in' && m.party === party && m.on === on && Math.abs(m.amount - amount) < 0.01 && (m.ref || '') === ref) || add.some(m => m.party === party && m.on === on && Math.abs(m.amount - amount) < 0.01 && m.ref === ref)) { dup++; continue; }
       const m = { id: 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), kind: 'in', unverified: true, party, on, amount, mode, ref, note: String(get('note')).trim(), by: settings.me || '', at: new Date().toISOString(), source: file.name };
       if (mode === 'USDT') { m.usdt = qty; m.usdtRate = rate; } else if (fx) { m.cur = cur; m.fxQty = qty; m.fxRate = rate; }
+      if (bankId) m.bank = bankId;
       const cc = settings.collRates?.[party]?.[mode]; m.collector = v ? v.code : ''; m.cComm = commCalc(cc, amount); if (cc) m.cRate = cc;
       if (v) { const vc = settings.vendorCollRates?.[v.code]?.[mode]; m.vComm = commCalc(vc, amount); if (vc) m.vRate = vc; }
       add.push(m);
@@ -5687,6 +5746,7 @@ function openMoney(kind, edit) {
   $('#mnQty').value = ''; $('#mnRate').value = settings.lastUsdtRate || '';
   $('#mnMode').value = settings.lastMode?.[kind] || 'E-Transfer';
   $('#mnDir').value = 'to';
+  bkSet('#mnBank', edit?.bank, !edit);
   $('#mnDirWrap').style.display = kind === 'out' ? '' : 'none';
   $('#mnInOnly').style.display = kind === 'in' ? '' : 'none';
   $('#mnBy').innerHTML = '<option value="">You (into your account / hand)</option>' + settings.vendors.map(v => `<option value="${esc(v.code)}">Vendor ${esc(v.code + ' – ' + v.name)}</option>`).join('') + QA_NEW('vendor');
@@ -5701,8 +5761,8 @@ function openMoney(kind, edit) {
     $('#mnRef').value = edit.ref || ''; $('#mnNote').value = edit.note || ''; $('#mnAmt').value = edit.amount;
     const f = fxOf(edit); $('#mnQty').value = f ? f.qty : ''; $('#mnRate').value = f ? f.rate : ''; $('#mnCur').value = f ? f.cur : 'INR';
     if (kind === 'out') $('#mnDir').value = edit.dir || 'to'; else $('#mnBy').value = edit.collector || '';
-    mnSync(false);
     $('#mnCcm').innerHTML = commInputs(edit.cRate ?? null); $('#mnVcm').innerHTML = commInputs(edit.vRate ?? null);
+    mnSync(false);
     if (kind === 'in' && !f && edit.cRate?.type !== 'fixed' && +edit.cRate?.rate) $('#mnRate').value = +edit.cRate.rate; // INR receipt: rate box = commission %
     if (kind === 'in' && !f) $('#mnQty').value = edit.amount; // INR receipt: "Amount in INR" = the amount received
   }
@@ -5761,6 +5821,8 @@ function mnSync(prefill) {
     $('#mnAmtNote').innerHTML = a ? `Amount ₹ <b>${fmtINR(a)}</b> (kept)` + (p > 0 && p < 100 ? ` · commission ${fmtNum(p)}% = <b>${fmtINR(commCalc({ rate: p, type: 'pct' }, a))}</b>` : '') : 'Enter the amount received – the rate is the commission % (0.5 = 0.5%)';
   } else $('#mnAmtNote').textContent = '';
   $('#mnRefLbl').textContent = { 'E-Transfer': 'UTR / transaction ref (optional)', Cash: 'Receipt no. (optional)', USDT: 'Wallet / TxID (optional)', Cheque: 'Cheque no. and bank (optional)', 'Other currency': 'Transfer ref / exchange (optional)' }[mode];
+  { const d = $('#mnBank').dataset, out = !inK && $('#mnDir').value !== 'from', amt = parseFloat($('#mnAmt').value) || 0; $('#mnBankLbl').textContent = out ? 'Paid from bank' : 'Received in bank';
+    bkSync('#mnBank', { show: !(inK && by) && (mode !== 'Cash' || (!d.auto && !!d.val)), cur, qty: fx ? parseFloat($('#mnQty').value) || 0 : amt, inr: amt, sign: out ? -1 : 1, skip: mnEdit?.id, later: inK && !(mnEdit && verified(mnEdit)) ? 'once verified' : '' }); }
   if (!inK) return;
   $('#mnVWrap').style.display = by ? '' : 'none';
   if (prefill) {
@@ -5775,7 +5837,7 @@ function mnSync(prefill) {
     by ? `Vendor <b>${esc(by)}</b> holds the ${fmtINR(amt)} for you${vAmt ? ` and earns <b>${fmtINR(vAmt)}</b> commission` : ''} – shown in Accounts payable.` : 'The money is with you.',
     cAmt || vAmt ? `Net commission to you: <b>${fmtINR(cAmt - vAmt)}</b>.` : ''].filter(Boolean).join('<br>') : 'Enter the amount to see the commission.';
 }
-['#mnMode', '#mnBy'].forEach(s => $(s).addEventListener('change', () => mnSync(true)));
+['#mnMode', '#mnBy'].forEach(s => $(s).addEventListener('change', () => mnSync(true))); $('#mnDir').addEventListener('change', () => mnSync(false));
 // INR receipt: the rate typed is the commission % → put it in the commission box
 $('#mnRate').addEventListener('input', () => {
   if (mnKind !== 'in' || mnCurOf() !== 'INR') return;
@@ -5859,7 +5921,7 @@ $('#mnSave').addEventListener('click', () => {
   if (mode === 'Other currency' && !fxCur) { $('#mnCur').focus(); return toast('Enter the currency, e.g. CAD'); }
   if (!(amount > 0)) { (fxCur ? $('#mnQty') : $('#mnAmt')).focus(); return toast(fxCur ? `Enter the ${cur} amount and rate` : 'Enter the amount'); }
   const m = { id: mnEdit?.id || 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), kind: mnKind, party, on, amount, mode, ref: $('#mnRef').value.trim(), note: $('#mnNote').value.trim(), by: mnEdit?.by ?? settings.me };
-  if (mnEdit) { m.at = mnEdit.at; m.editedAt = new Date().toISOString(); m.editedBy = settings.me || ''; ['unverified', 'verifiedAt', 'verifiedBy'].forEach(k => { if (mnEdit[k] !== undefined) m[k] = mnEdit[k]; }); }
+  if (mnEdit) { m.at = mnEdit.at; m.editedAt = new Date().toISOString(); m.editedBy = settings.me || ''; ['unverified', 'verifiedAt', 'verifiedBy', 'entryId', 'cb', 'source'].forEach(k => { if (mnEdit[k] !== undefined) m[k] = mnEdit[k]; }); }
   else { m.at = new Date().toISOString(); if (mnKind === 'in') m.unverified = true; } // a new receipt counts once it is verified in Accounts Receivable
   if (mode === 'USDT') { m.usdt = parseFloat($('#mnQty').value) || 0; m.usdtRate = parseFloat($('#mnRate').value) || 0; settings.lastUsdtRate = m.usdtRate; }
   else if (fxCur) { m.cur = cur; m.fxQty = parseFloat($('#mnQty').value) || 0; m.fxRate = parseFloat($('#mnRate').value) || 0; (settings.fxRates ||= {})[cur] = m.fxRate; }
@@ -5875,6 +5937,7 @@ $('#mnSave').addEventListener('click', () => {
       ((settings.vendorCollRates ||= {})[by] ||= {})[mode] = vc;
     }
   }
+  { const bk = bkVal('#mnBank'), ce = cash.find(e => e.moneyId === m.id); if (bk) m.bank = bk; if (ce?.acct === 'bank') { if (bk) ce.bankId = bk; else delete ce.bankId; } } // a linked Cash Book entry follows
   if (mnEdit) money[money.indexOf(mnEdit)] = m; else money.push(m);
   save(); $('#mnDlg').close(); renderAll();
   toast(`${mnKind === 'in' ? 'Receipt' : m.dir === 'from' ? 'Money from vendor' : 'Payment'} of ${fmtINR(amount)} (${moneyMode(m).split(' · ')[0]}) ${mnEdit ? 'updated' : 'saved'}` + (m.cComm ? ` · comm earned ${fmtINR(m.cComm)}` : '') + (m.vComm ? ` · vendor comm ${fmtINR(m.vComm)}` : ''));
@@ -5923,7 +5986,7 @@ function renderReceivable() {
   $('#arRows').innerHTML = ms.map(m => `<tr data-id="${m.id}"${verified(m) ? '' : ' style="background:#fff8e6"'}><td>${ymdToDmy(m.on)}</td><td>${esc(m.party)}</td>
     <td><span class="pill done">${esc(m.mode === 'Other currency' ? (m.cur || 'Other') : m.mode || 'E-Transfer')}</span></td>
     <td class="mono">${esc(fxText(m))}</td><td class="num"><b>${fmtINR(m.amount)}</b></td><td class="mono">${esc(m.ref || '')}</td>
-    <td>${m.collector ? esc(vendorLabel(m.collector)) : 'You'}</td>
+    <td>${m.collector ? esc(vendorLabel(m.collector)) : 'You'}${m.bank ? `<div class="note">${esc(bkName(m.bank))}</div>` : ''}</td>
     <td class="note">${[m.cComm ? `+ ${fmtINR(m.cComm)} earned` : '', m.vComm ? `− ${fmtINR(m.vComm)} to vendor` : ''].filter(Boolean).join('<br>')}</td>
     <td>${esc(m.note || '')}</td><td>${esc(m.by || '')}${m.editedAt ? `<div class="note">edited ${esc(fmtDateTime(m.editedAt))}</div>` : ''}</td>
     <td>${verified(m) ? `<span class="pill done">Verified</span>${m.verifiedAt ? `<div class="note">${esc([m.verifiedBy, fmtDateTime(m.verifiedAt)].filter(Boolean).join(' · '))}</div><button class="link mnUnver" title="Back to To verify">undo</button>` : ''}`
@@ -6074,7 +6137,7 @@ function neSectInit(r) {
   $('#nePdComp').innerHTML = '<option value="">Choose company…</option>' + settings.companies.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
   $('#nePdComp').value = settings.companies.includes(settings.lastCompany) ? settings.lastCompany : '';
   ['#nePdRef', '#nePdNote', '#nePdRate', '#neRcRef', '#neRcQty', '#neRcAmt', '#neRcCur', '#neRcRate'].forEach(s => $(s).value = '');
-  $('#neRcOn').checked = false; $('#neRcDate').value = todayISO(); neRcFollow = true;
+  $('#neRcOn').checked = false; $('#neRcDate').value = todayISO(); neRcFollow = true; bkSet('#neRcBank', '', true);
   const got = r && money.filter(m => m.kind === 'in' && m.entryId === r.id);
   $('#neRcDone').style.display = got?.length ? '' : 'none';
   $('#neRcDone').innerHTML = got?.length ? 'Receipt already saved: ' + got.map(m => `<b>${fmtINR(m.amount)}</b> · ${esc(moneyMode(m))} · ${ymdToDmy(m.on)}`).join('; ') + ' – change it in Accounts Receivable. Tick to add another.' : '';
@@ -6130,6 +6193,7 @@ function neRcSync(prefill) {
   $('#neRcAmtNote').textContent = fx ? `= ${rcur} × rate` : '';
   $('#neRcRefLbl').textContent = { 'E-Transfer': 'UTR / transaction ref (optional)', Cash: 'Receipt no. (optional)', USDT: 'Wallet / TxID (optional)', Cheque: 'Cheque no. and bank (optional)', 'Other currency': 'Transfer ref / exchange (optional)' }[mode];
   if (!on) return;
+  { const amt = parseFloat($('#neRcAmt').value) || 0; bkSync('#neRcBank', { show: mode !== 'Cash', cur: fx ? rcur : 'INR', qty: fx ? parseFloat($('#neRcQty').value) || 0 : amt, inr: amt, sign: 1, later: 'once verified' }); }
   const c = $('#neClient').value, amt = parseFloat($('#neRcAmt').value) || 0, cAmt = commCalc(collRate('collRates', c, mode), amt);
   $('#neRcSum').innerHTML = amt ? `<span style="color:var(--ok)">${esc(c || 'Client')} is credited <b>${fmtINR(amt)}</b> in Accounts Receivable</span>${cAmt ? ` and charged ${fmtINR(cAmt)} collection commission (your last rate for ${esc(mode)})` : ''}.` : 'Enter the amount received.';
 }
@@ -6163,6 +6227,7 @@ function neSectRead(client) {
     const m = { id: 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), kind: 'in', unverified: true, party: client, on: d, amount, mode, ref: $('#neRcRef').value.trim(), note: '', by: settings.me || '', at: new Date().toISOString(), collector: '' };
     if (mode === 'USDT') { m.usdt = parseFloat($('#neRcQty').value) || 0; m.usdtRate = parseFloat($('#neRcRate').value) || 0; }
     if (mode === 'Other currency') { m.cur = cur; m.fxQty = parseFloat($('#neRcQty').value) || 0; m.fxRate = parseFloat($('#neRcRate').value) || 0; }
+    { const bk = bkVal('#neRcBank'); if (bk) m.bank = bk; }
     const cc = collRate('collRates', client, mode); m.cRate = cc || { rate: 0, type: 'pct' }; m.cComm = commCalc(cc, amount);
     out.rc = m;
   }
@@ -7108,6 +7173,7 @@ function cbSync(e) {
   if (old && !same) money = money.filter(x => x !== old);
   Object.assign(m, { kind: want.kind, party: want.party, on: e.on, amount: r2(e.inr), mode, ref: e.ref || '', note: ['Cash Book', e.note].filter(Boolean).join(' – '), cb: e.id });
   ['cur', 'fxQty', 'fxRate', 'usdt', 'usdtRate', 'dir'].forEach(k => delete m[k]);
+  if (e.acct === 'bank' && e.bankId) m.bank = e.bankId; else delete m.bank;
   if (mode === 'USDT') { m.usdt = +e.qty; m.usdtRate = +e.rate; } else if (e.cur && e.cur !== 'INR') { m.cur = e.cur; m.fxQty = +e.qty; m.fxRate = +e.rate; }
   if (want.kind === 'out') { m.dir = want.dir; delete m.cRate; delete m.cComm; delete m.collector; }
   else { if (!m.cRate) { m.cRate = collRate('collRates', want.party, mode) || { rate: 0, type: 'pct' }; m.collector = ''; } m.cComm = commCalc(m.cRate, m.amount); }
@@ -7130,13 +7196,14 @@ function cbSetType(t) {
   $('#cbModeWrap').style.display = t === 'xfer' ? 'none' : '';
   $('#cbPartyLbl').textContent = t === 'in' ? 'Received from (client / vendor)' : 'Given to (client / vendor)';
   $('#cbAcctLbl').textContent = t === 'in' ? 'Into account' : 'From account';
-  if (t === 'xfer' && $('#cbTo').value === $('#cbAcct').value) $('#cbTo').value = $('#cbAcct').value === 'cash' ? 'bank' : 'cash';
+  if (t === 'xfer' && $('#cbTo').value === $('#cbAcct').value && !cbTwoBanks()) $('#cbTo').value = $('#cbAcct').value === 'cash' ? 'bank' : 'cash';
   cbCalc();
 }
 function cbCalc() {
   const cur = $('#cbCur').value; if (cur === 'INR') $('#cbRate').value = 1; $('#cbRate').disabled = cur === 'INR';
   const q = parseFloat($('#cbQty').value) || 0, r = parseFloat($('#cbRate').value) || 0;
   $('#cbInr').value = q && r ? r2(q * r) : '';
+  cbBankSync();
   const p = cbPartyOf($('#cbParty').value), later = $('#cbStatus').value !== 'done' ? ' – once Completed' : '';
   $('#cbLinkNote').textContent = cbType === 'in' && p.kind === 'client' ? `Also saved as a receipt from ${p.key} in Accounts Receivable${later} (verify it there).`
     : cbType === 'in' && p.kind === 'vendor' ? `Also saved as money received from vendor ${vendorLabel(p.key)}${later}.`
@@ -7149,6 +7216,7 @@ function cbReset() {
   $('#cbOn').value = cbDay(); const d = new Date(); $('#cbTime').value = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
   ['#cbParty', '#cbQty', '#cbRef', '#cbNote'].forEach(s => $(s).value = '');
   $('#cbCur').value = 'INR'; $('#cbStatus').value = 'done'; $('#cbAcct').value = 'cash'; $('#cbMode').value = 'Cash'; $('#cbBy').value = 'Self';
+  bkSet('#cbBank', '', true); bkSet('#cbToBank', '', true);
   cbSetType(cbType); document.querySelectorAll('#cbRows tr').forEach(tr => tr.classList.remove('cbSel'));
 }
 function cbLoad(e) {
@@ -7157,13 +7225,13 @@ function cbLoad(e) {
   $('#cbAcct').value = e.acct; $('#cbTo').value = e.to || 'bank'; $('#cbMode').value = e.mode || 'Cash'; $('#cbRef').value = e.ref || ''; $('#cbStatus').value = e.status; $('#cbNote').value = e.note || '';
   if (e.cat && !cbCats().includes(e.cat)) $('#cbCat').insertAdjacentHTML('beforeend', `<option>${esc(e.cat)}</option>`); $('#cbCat').value = e.cat || cbCats()[0];
   if (!cbPeople().includes(e.handled)) $('#cbBy').insertAdjacentHTML('beforeend', `<option>${esc(e.handled || '')}</option>`); $('#cbBy').value = e.handled || 'Self';
-  cbSetType(e.type);
+  bkSet('#cbBank', e.bankId); bkSet('#cbToBank', e.toBank); cbSetType(e.type);
 }
 $('#cbTypes').addEventListener('click', e => { const t = e.target.closest('button')?.dataset.t; if (t) cbSetType(t); });
 ['#cbQty', '#cbRate', '#cbParty'].forEach(s => $(s).addEventListener('input', cbCalc));
 $('#cbStatus').addEventListener('change', cbCalc);
 $('#cbCur').addEventListener('change', () => { const c = $('#cbCur').value; if (c !== 'INR') $('#cbRate').value = (c === 'USDT' ? settings.lastUsdtRate : settings.fxRates?.[c]) || ''; if (c === 'USDT') $('#cbMode').value = 'USDT'; cbCalc(); });
-$('#cbAcct').addEventListener('change', () => { if (cbType !== 'xfer') $('#cbMode').value = $('#cbAcct').value === 'cash' ? 'Cash' : 'Bank transfer'; else if ($('#cbTo').value === $('#cbAcct').value) $('#cbTo').value = $('#cbAcct').value === 'cash' ? 'bank' : 'cash'; });
+$('#cbAcct').addEventListener('change', () => { if (cbType !== 'xfer') $('#cbMode').value = $('#cbAcct').value === 'cash' ? 'Cash' : 'Bank transfer'; else if ($('#cbTo').value === $('#cbAcct').value && !cbTwoBanks()) $('#cbTo').value = $('#cbAcct').value === 'cash' ? 'bank' : 'cash'; });
 $('#cbCancelEdit').addEventListener('click', cbReset);
 // ----- password for changing / deleting an entry (kept only as a salted SHA-256 hash) -----
 async function pwHash(pw, salt) {
@@ -7219,12 +7287,13 @@ $('#cbSave').addEventListener('click', async () => {
   if ((t === 'in' || t === 'out') && !party) { $('#cbParty').focus(); return toast(t === 'in' ? 'Who was it received from?' : 'Who was it given to?'); }
   if (!(q > 0)) { $('#cbQty').focus(); return toast('Enter the amount'); }
   if (!(rate > 0)) { $('#cbRate').focus(); return toast(`Enter the rate – ₹ per ${cur}`); }
-  if (t === 'xfer' && $('#cbAcct').value === $('#cbTo').value) return toast('Choose two different accounts');
+  if (t === 'xfer' && $('#cbAcct').value === $('#cbTo').value && !(bkVal('#cbBank') && bkVal('#cbToBank') && bkVal('#cbBank') !== bkVal('#cbToBank'))) return toast('Choose two different accounts');
   if (cbEdit && !(await cbPwOk('save the changes'))) return; // changing a saved entry: password (after the checks above)
   const was = !!cbEdit, e = cbEdit || { id: 'cb' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), at: new Date().toISOString(), by: settings.me || '' };
   Object.assign(e, { type: t, on, time: $('#cbTime').value, party: t === 'in' || t === 'out' ? party : '', cat: t === 'exp' ? $('#cbCat').value : '', qty: q, cur, rate, inr: r2(q * rate),
     acct: $('#cbAcct').value, mode: t === 'xfer' ? '' : $('#cbMode').value, ref: $('#cbRef').value.trim(), handled: $('#cbBy').value, status: $('#cbStatus').value, note: $('#cbNote').value.trim() });
   if (t === 'xfer') e.to = $('#cbTo').value; else delete e.to;
+  ['#cbBank:bankId', '#cbToBank:toBank'].forEach(k => { const [s, f] = k.split(':'), v = bkVal(s); if (v) e[f] = v; else delete e[f]; });
   if (was) { e.editedAt = new Date().toISOString(); e.editedBy = settings.me || ''; } else cash.push(e);
   if (cur === 'USDT') settings.lastUsdtRate = rate; else if (cur !== 'INR') (settings.fxRates ||= {})[cur] = rate;
   const link = cbSync(e), m = money.find(x => x.id === e.moneyId);
@@ -7256,8 +7325,8 @@ function cbDayCalc(d) {
   all.forEach(e => { const f = cbEffect(e); run += f.cash + f.bank; bal.set(e.id, run); });
   return { d, op, cl: cbClosing(d), all, bal, inn: S('in'), out: S('out'), exp: S('exp') };
 }
-const cbDetail = e => [e.type === 'exp' ? e.cat || 'Expense' : e.type === 'xfer' ? `${CB_ACCT[e.acct]} → ${CB_ACCT[e.to]}` : cbPartyText(e),
-  e.type === 'xfer' ? '' : CB_ACCT[e.acct], e.mode, e.cur !== 'INR' ? `${fmtNum(e.qty)} ${e.cur} @ ₹${fmtNum(e.rate)}` : '', e.ref, e.handled && e.handled !== 'Self' ? 'by ' + e.handled : '', e.note].filter(Boolean).join(' · ');
+const cbDetail = e => [e.type === 'exp' ? e.cat || 'Expense' : e.type === 'xfer' ? `${cbAcctName(e.acct, e.bankId)} → ${cbAcctName(e.to, e.toBank)}` : cbPartyText(e),
+  e.type === 'xfer' ? '' : cbAcctName(e.acct, e.bankId), e.mode, e.cur !== 'INR' ? `${fmtNum(e.qty)} ${e.cur} @ ₹${fmtNum(e.rate)}` : '', e.ref, e.handled && e.handled !== 'Self' ? 'by ' + e.handled : '', e.note].filter(Boolean).join(' · ');
 const cbStatusTxt = e => e.status === 'pending' ? 'Pending' : e.status === 'cancelled' ? 'Cancelled' : 'Completed';
 function renderCash() {
   if (!$('#cbDate').value) $('#cbDate').value = todayISO();
@@ -7308,7 +7377,7 @@ function cbDaySpec() {
     head: ['Time', 'Type', 'Party / details', 'Account', 'Mode / ref', 'Status', 'In (Rs.)', 'Out (Rs.)', 'Balance (Rs.)'],
     body: [['', 'Opening balance', '', '', '', '', '', '', n(X.op.cash + X.op.bank)], ...X.all.map(e => { const off = e.status !== 'done' || !cbCounts(e);
       return [e.time || '', CB_TYPES[e.type], [e.type === 'exp' ? e.cat : e.type === 'xfer' ? '' : cbPartyText(e), e.cur !== 'INR' ? `${fmtNum(e.qty)} ${e.cur} @ Rs. ${fmtNum(e.rate)}` : '', e.handled && e.handled !== 'Self' ? 'by ' + e.handled : '', e.note].filter(Boolean).join(' · '),
-        e.type === 'xfer' ? `${CB_ACCT[e.acct]} -> ${CB_ACCT[e.to]}` : CB_ACCT[e.acct], [e.mode, e.ref].filter(Boolean).join(' · '), cbStatusTxt(e),
+        e.type === 'xfer' ? `${cbAcctName(e.acct, e.bankId)} -> ${cbAcctName(e.to, e.toBank)}` : cbAcctName(e.acct, e.bankId), [e.mode, e.ref].filter(Boolean).join(' · '), cbStatusTxt(e),
         e.type === 'in' ? n(e.inr) : '', e.type === 'out' || e.type === 'exp' ? n(e.inr) : '', off ? '' : n(X.bal.get(e.id))]; })],
     foot: ['', 'Total', '', '', '', '', n(X.inn), n(X.out + X.exp), n(X.cl.cash + X.cl.bank)], bold: [0],
     notes: [`Money received Rs. ${n(X.inn)} · Money given Rs. ${n(X.out)} · Business expenses Rs. ${n(X.exp)}`, 'Pending and cancelled entries are listed but not counted in the balance.'] };
@@ -7342,6 +7411,174 @@ $('#cbsSave').addEventListener('click', () => {
   settings.cbCats = lines($('#cbsCats').value); settings.cbPeople = lines($('#cbsPeople').value).filter(p => p !== 'Self');
   save(); cbsRender(); toast('Cash Book settings saved');
 });
+// ---------- My bank accounts: which of your own accounts the money came into or went out of ----------
+// settings.myBanks: [{id, bank, holder, no, code, cur, open, openOn, def, off}] – one currency each (a USDT wallet can be one too)
+// a receipt / vendor payment keeps it as m.bank; a Cash Book entry as e.bankId (and e.toBank for a transfer). Never in client or vendor files.
+function bkList() { return settings.myBanks || []; }
+function bkOf(id) { return id ? bkList().find(b => b.id === id) : undefined; }
+function bkName(id) { const b = bkOf(id); return b ? b.bank + (b.no ? ' ••' + String(b.no).replace(/\s/g, '').slice(-4) : '') : ''; }
+function bkAmt(v, cur) { return cur === 'INR' ? ivRs(r2(v)) : `${ivMoney(r2(v))} ${cur}`; }
+function bkDetail(b) { return [b.holder, b.no && 'A/c ' + b.no, b.code].filter(Boolean).join(' · '); }
+function cbAcctName(acct, id) { return acct === 'bank' && bkName(id) || CB_ACCT[acct]; }
+// the account used when none is chosen: the default of that currency, or the only one in it
+function bkDefault(cur, not) { const L = bkList().filter(b => b.cur === cur && !b.off && b.id !== not); return (L.find(b => b.def) || (L.length === 1 ? L[0] : null))?.id || ''; }
+// what an amount adds to an account: in its own currency, or the ₹ value for a ₹ account; null = does not fit
+function bkUnits(b, cur, qty, inr) { return b.cur === cur ? +qty || 0 : b.cur === 'INR' ? +inr || 0 : null; }
+// every movement of bank money: {src, id, leg, on, at, type, party, ref, sign, cur, qty, inr, bank, wait}
+function bkLegs() {
+  const L = [], linked = new Map(); cash.forEach(e => { if (e.moneyId) linked.set(e.moneyId, e); });
+  money.forEach(m => {
+    if (m.kind === 'in' && m.collector) return; // a vendor holds it
+    const e = linked.get(m.id); if (!m.bank && (e ? e.acct === 'cash' : m.mode === 'Cash')) return; // cash in hand
+    const f = fxOf(m), inn = m.kind === 'in' || m.dir === 'from';
+    L.push({ src: 'm', id: m.id, leg: 'bank', on: m.on, at: m.at || '', type: m.kind === 'in' ? 'Received' : m.dir === 'from' ? 'From vendor' : 'Paid to vendor', party: m.kind === 'in' ? m.party : vendorLabel(m.party), ref: [m.ref, m.note].filter(Boolean).join(' · '),
+      sign: inn ? 1 : -1, cur: f?.cur || 'INR', qty: f ? +f.qty : m.amount, inr: m.amount, bank: bkOf(m.bank) ? m.bank : '', wait: verified(m) ? '' : 'To verify' });
+  });
+  cash.forEach(e => {
+    if (e.status === 'cancelled' || (e.type !== 'xfer' && e.moneyId && money.some(m => m.id === e.moneyId))) return; // counted once, as the linked receipt / payment
+    const base = { src: 'c', id: e.id, on: e.on, at: e.at || '', ref: [e.ref, e.note].filter(Boolean).join(' · '), cur: e.cur || 'INR', qty: +e.qty || 0, inr: +e.inr || 0, wait: e.status === 'pending' ? 'Pending' : '' };
+    if (e.acct === 'bank') L.push({ ...base, leg: 'bankId', type: CB_TYPES[e.type], party: e.type === 'xfer' ? 'to ' + cbAcctName(e.to, e.toBank) : e.type === 'exp' ? e.cat || '' : cbPartyText(e), sign: e.type === 'in' ? 1 : -1, bank: bkOf(e.bankId) ? e.bankId : '' });
+    if (e.type === 'xfer' && e.to === 'bank') L.push({ ...base, leg: 'toBank', type: 'Transfer', party: 'from ' + cbAcctName(e.acct, e.bankId), sign: 1, bank: bkOf(e.toBank) ? e.toBank : '' });
+  });
+  return L.sort((a, b) => a.on.localeCompare(b.on) || a.at.localeCompare(b.at));
+}
+// one account worked through: opening, rows with the running balance, totals for the period
+function bkCalc(b, from = '', to = '', legs = bkLegs(), skip = '') {
+  let bal = +b.open || 0, open = bal, inn = 0, out = 0, wait = 0; const rows = [];
+  legs.forEach(l => { if (l.bank !== b.id || l.id === skip) return;
+    const v = l.sign * (bkUnits(b, l.cur, l.qty, l.inr) || 0), early = !!b.openOn && l.on < b.openOn, counts = !l.wait && !early;
+    if (to && l.on > to) return;
+    if (counts) bal = r2(bal + v);
+    if (from && l.on < from) { if (counts) open = bal; return; }
+    if (counts) { if (v > 0) inn = r2(inn + v); else out = r2(out - v); } else if (l.wait) wait = r2(wait + v);
+    rows.push({ ...l, v, bal: counts ? bal : null, state: l.wait || (early ? 'Before opening date' : '') }); });
+  return { open, rows, inn, out, wait, close: bal };
+}
+
+// ----- the bank box on a form. The wrapper is <select id> + "Wrap", the details <select id> + "Info" -----
+const bkCtx = {};
+function bkSet(sel, val, auto) { const d = $(sel).dataset; d.val = val || ''; d.auto = auto ? '1' : ''; }
+function bkVal(sel) { return $(sel + 'Wrap').style.display === 'none' || !bkOf($(sel).value) ? '' : $(sel).value; }
+function bkSync(sel, c) {
+  bkCtx[sel] = c; const el = $(sel), d = el.dataset; $(sel + 'Wrap').style.display = c.show ? '' : 'none'; if (!c.show) return;
+  const val = d.auto ? bkDefault(c.cur, c.not) : d.val || '';
+  const L = bkList().filter(b => b.id !== c.not && (b.cur === c.cur || b.cur === 'INR') && (!b.off || b.id === val)).sort((a, b) => (b.cur === c.cur) - (a.cur === c.cur) || a.bank.localeCompare(b.bank));
+  el.innerHTML = `<option value="">${L.length ? 'Not set – choose the bank…' : `No ${esc(c.cur)} account yet`}</option>` + L.map(b => `<option value="${esc(b.id)}">${esc(bkName(b.id))} · ${esc(b.cur)}${b.holder ? ' · ' + esc(b.holder) : ''}</option>`).join('') + '<option value="__new">+ New bank account…</option>';
+  el.value = L.some(b => b.id === val) ? val : '';
+  const b = bkOf(el.value), box = $(sel + 'Info'); box.style.display = b ? '' : 'none'; if (!b) return;
+  const now = bkCalc(b, '', '', bkLegs(), c.skip).close, v = c.sign * (bkUnits(b, c.cur, c.qty, c.inr) || 0);
+  box.innerHTML = `<b>${esc(b.bank)}</b>${bkDetail(b) ? `<div>${esc(bkDetail(b))}</div>` : ''}<div>Balance ${c.skip ? 'without this entry' : 'now'} <b>${esc(bkAmt(now, b.cur))}</b>${v ? ` → <b class="${now + v < -0.005 ? 'ivNeg' : ''}">${esc(bkAmt(now + v, b.cur))}</b> ${c.later || 'after this'}` : ''}</div>`;
+}
+document.addEventListener('change', e => { const s = e.target; if (!s.matches?.('select.bkSel')) return; e.stopPropagation();
+  const sel = '#' + s.id, again = () => s.id.startsWith('cb') ? cbBankSync() : bkSync(sel, bkCtx[sel]);
+  if (s.value === '__new') { again(); return bkOpen(null, bkCtx[sel]?.cur, id => { bkSet(sel, id); again(); }); }
+  bkSet(sel, s.value); again(); }, true);
+function cbBankSync() {
+  const cur = $('#cbCur').value, t = cbType, qty = parseFloat($('#cbQty').value) || 0, inr = parseFloat($('#cbInr').value) || 0, later = $('#cbStatus').value === 'done' ? (t === 'in' && cbPartyOf($('#cbParty').value).kind === 'client' ? 'once verified' : '') : 'once Completed', skip = cbEdit ? cbEdit.moneyId && money.some(m => m.id === cbEdit.moneyId) ? cbEdit.moneyId : cbEdit.id : '';
+  bkSync('#cbBank', { show: $('#cbAcct').value === 'bank', cur, qty, inr, sign: t === 'in' ? 1 : -1, later, skip });
+  bkSync('#cbToBank', { show: t === 'xfer' && $('#cbTo').value === 'bank', cur, qty, inr, sign: 1, later, skip, not: bkVal('#cbBank') });
+}
+// Cash Book transfer: bank to bank is fine when there are two accounts to choose from
+function cbTwoBanks() { return $('#cbAcct').value === 'bank' && bkList().filter(b => !b.off).length > 1; }
+$('#cbTo').addEventListener('change', () => cbBankSync()); $('#cbAcct').addEventListener('change', () => cbBankSync());
+
+// ----- add / change an account -----
+let bkEdit = null, bkThen = null;
+function bkOpen(b, cur, then) {
+  bkEdit = b || null; bkThen = then || null; const used = b && bkLegs().some(l => l.bank === b.id);
+  $('#bkTitle').textContent = b ? 'Change bank account' : 'New bank account';
+  $('#bkBank').value = b?.bank || ''; $('#bkHolder').value = b?.holder || ''; $('#bkNo').value = b?.no || ''; $('#bkCode').value = b?.code || ''; $('#bkCur').value = b?.cur || cur || 'INR'; $('#bkCur').disabled = !!used;
+  $('#bkOpenAmt').value = b?.open || ''; $('#bkOpenOn').value = b ? b.openOn || '' : ''; $('#bkDef').checked = b ? !!b.def : !bkList().some(x => x.cur === (cur || 'INR') && !x.off); $('#bkOff').checked = !!b?.off; $('#bkOffWrap').style.display = b ? '' : 'none';
+  $('#bkDel').style.display = b && !used ? '' : 'none'; $('#bkNote').textContent = used ? 'The currency cannot be changed – this account already has entries.' : '';
+  $('#bkDlg').showModal(); $('#bkBank').focus();
+}
+$('#bkCancel').addEventListener('click', () => $('#bkDlg').close());
+$('#bkSave').addEventListener('click', () => {
+  const bank = $('#bkBank').value.trim(), cur = cNorm($('#bkCur').value) || 'INR', no = $('#bkNo').value.trim();
+  if (!bank) { $('#bkBank').focus(); return toast('Type the bank name'); }
+  if (!/^[A-Z]{2,6}$/.test(cur)) { $('#bkCur').focus(); return toast('Type the currency, e.g. INR or CAD'); }
+  if (no && bkList().some(x => x !== bkEdit && x.no === no && x.cur === cur)) return toast('That account number is already in the list');
+  const b = bkEdit || { id: 'bk' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6) };
+  Object.assign(b, { bank, holder: $('#bkHolder').value.trim(), no, code: $('#bkCode').value.trim(), cur, open: r2(parseFloat($('#bkOpenAmt').value) || 0), openOn: $('#bkOpenOn').value, off: $('#bkOff').checked, def: $('#bkDef').checked && !$('#bkOff').checked });
+  if (!bkEdit) { (settings.myBanks ||= []).push(b); if (!bkThen) settings.bpSel = b.id; }
+  if (b.def) bkList().forEach(x => { if (x !== b && x.cur === cur) x.def = false; });
+  const then = bkThen; save(); $('#bkDlg').close(); toast(`${bkName(b.id)} ${bkEdit ? 'updated' : 'added'}`); renderAll(); then?.(b.id);
+});
+$('#bkDel').addEventListener('click', () => { const b = bkEdit; if (!b || !confirm(`Remove ${bkName(b.id)}? No entry uses it.`)) return; settings.myBanks = bkList().filter(x => x !== b); save(); $('#bkDlg').close(); renderAll(); toast('Bank account removed'); });
+function bkSettings() {
+  const L = bkList(), legs = bkLegs();
+  $('#bkRows').innerHTML = L.map(b => `<tr data-id="${esc(b.id)}" style="cursor:pointer${b.off ? ';opacity:.55' : ''}"><td><b>${esc(b.bank)}</b>${b.def ? ' <span class="pill done">Default</span>' : ''}${b.off ? ' <span class="pill cancel">Closed</span>' : ''}</td><td>${esc(b.holder || '')}</td><td class="mono">${esc(b.no || '')}</td><td>${esc(b.code || '')}</td><td>${esc(b.cur)}</td><td class="num">${esc(bkAmt(+b.open || 0, b.cur))}${b.openOn ? `<div class="note">on ${ymdToDmy(b.openOn)}</div>` : ''}</td><td class="num"><b>${esc(bkAmt(bkCalc(b, '', '', legs).close, b.cur))}</b></td><td><button>Change</button></td></tr>`).join('');
+  $('#bkRowsEmpty').style.display = L.length ? 'none' : 'block';
+}
+$('#bkRows').addEventListener('click', e => { const b = bkOf(e.target.closest('tr')?.dataset.id); if (b) bkOpen(b); });
+['#bkAdd', '#bpAdd'].forEach(s => $(s).addEventListener('click', () => bkOpen()));
+
+// ----- Bank accounts page: balances, statement of one account, entries without a bank -----
+let bpLast = null, bpPick = new Set();
+$('#bpQuick').addEventListener('click', e => { if (e.target.dataset.q) { settings.bpPeriod = e.target.dataset.q; save(); renderBanks(); } });
+['#bpFrom', '#bpTo'].forEach(s => $(s).addEventListener('change', () => { settings.bpPeriod = 'custom'; save(); renderBanks(); }));
+$('#bpSearch').addEventListener('input', () => renderBanks());
+$('#bpIn').addEventListener('click', () => { openMoney('in'); const b = bkOf(settings.bpSel); if (b && !b.off) { if (b.cur !== mnCurOf() && b.cur !== 'USDT' && $('#mnMode').value !== 'USDT') { $('#mnCur').value = b.cur; $('#mnCur').dispatchEvent(new Event('input')); } bkSet('#mnBank', b.id); mnSync(false); } });
+$('#bpCards').addEventListener('click', e => { const id = e.target.closest('[data-b]')?.dataset.b; if (id) { settings.bpSel = id; bpPick.clear(); save(); renderBanks(); } });
+function renderBanks() {
+  settings.bpPeriod ||= 'month'; if (settings.bpPeriod !== 'custom') [$('#bpFrom').value, $('#bpTo').value] = periodDates(settings.bpPeriod);
+  document.querySelectorAll('#bpQuick button').forEach(b => b.classList.toggle('on', b.dataset.q === settings.bpPeriod));
+  const from = $('#bpFrom').value, to = $('#bpTo').value, legs = bkLegs(), L = bkList(), none = legs.filter(l => !l.bank), T = {};
+  const shown = L.filter(b => !b.off || b.id === settings.bpSel);
+  if (settings.bpSel !== 'none' ? !bkOf(settings.bpSel) : !none.length) settings.bpSel = (L.find(b => !b.off) || L[0])?.id || (none.length ? 'none' : '');
+  const kv = (k, v, c) => `<span class="ivKv"><span>${k}</span><b class="${c || ''}">${esc(v)}</b></span>`;
+  $('#bpCards').innerHTML = shown.map(b => { const now = bkCalc(b, '', '', legs), p = bkCalc(b, from, to, legs); T[b.cur] = r2((T[b.cur] || 0) + now.close);
+    return `<button type="button" class="stat bpCard${settings.bpSel === b.id ? ' on' : ''}" data-b="${esc(b.id)}" aria-pressed="${settings.bpSel === b.id}"><span class="k">${esc(b.bank)} · ${esc(b.cur)}${b.off ? ' · closed' : ''}</span><span class="v${now.close < -0.005 ? ' ivNeg' : ''}">${esc(bkAmt(now.close, b.cur))}</span><span class="s">${esc(bkDetail(b)) || '&nbsp;'}</span>
+      ${kv('Money in (period)', '+' + bkAmt(p.inn, b.cur), 'ivPos')}${kv('Money out (period)', (p.out ? '−' : '') + bkAmt(p.out, b.cur), p.out ? 'ivNeg' : '')}${now.wait ? kv('Waiting', bkAmt(now.wait, b.cur)) : ''}</button>`; }).join('') +
+    (none.length ? `<button type="button" class="stat bpCard${settings.bpSel === 'none' ? ' on' : ''}" data-b="none" aria-pressed="${settings.bpSel === 'none'}"><span class="k">Bank not set</span><span class="v" style="color:var(--warn)">${none.length} entr${none.length === 1 ? 'y' : 'ies'}</span><span class="s">Receipts and payments without a bank. Open to choose one for them.</span></button>` : '');
+  $('#bpEmpty').style.display = L.length ? 'none' : 'block';
+  $('#bpTotal').textContent = shown.length > 1 ? 'All accounts now: ' + Object.entries(T).map(([c, v]) => bkAmt(v, c)).join('   ·   ') : '';
+  const q = norm($('#bpSearch').value), hit = l => !q || norm([l.type, l.party, l.ref, l.inr, l.qty].join(' ')).includes(q), b = bkOf(settings.bpSel), un = settings.bpSel === 'none';
+  $('#bpView').style.display = b || un ? '' : 'none'; $('#bpAssign').style.display = un ? '' : 'none'; $('#bpPdf').style.display = $('#bpXls').style.display = b ? '' : 'none';
+  bpLast = null; if (un) return bpNone(none.filter(l => (!from || l.on >= from) && (!to || l.on <= to) && hit(l)), none.length); if (!b) return;
+  const X = bkCalc(b, from, to, legs), rows = X.rows.filter(hit), C = b.cur === 'INR' ? '₹' : b.cur, amt = (v, s) => `<span class="${s > 0 ? 'ivPos' : 'ivNeg'}">${ivMoney(Math.abs(v))}</span>`;
+  $('#bpTitle').textContent = `${bkName(b.id)} statement`;
+  $('#bpHead').innerHTML = `<tr><th>Date</th><th>Type</th><th>Party</th><th>Reference / notes</th><th class="num">Money in ${esc(C)}</th><th class="num">Money out ${esc(C)}</th><th class="num">Balance ${esc(C)}</th><th>Status</th></tr>`;
+  $('#bpRows').innerHTML = (q ? '' : `<tr class="note"><td>${esc(ymdToDmy(from || b.openOn || ''))}</td><td colspan="5"><i>Opening balance</i></td><td class="num">${ivMoney(X.open)}</td><td></td></tr>`) +
+    [...rows].map(l => `<tr data-src="${l.src}" data-id="${esc(l.id)}" style="cursor:pointer${l.state ? ';background:#fff8e6' : ''}" title="Click to open"><td style="white-space:nowrap">${ymdToDmy(l.on)}</td><td>${esc(l.type)}</td><td>${esc(l.party)}</td><td class="note">${esc(l.ref)}${l.cur !== b.cur ? `${l.ref ? ' · ' : ''}${esc(bkAmt(l.qty, l.cur))}` : ''}</td>
+      <td class="num">${l.v > 0 ? amt(l.v, 1) : ''}</td><td class="num">${l.v < 0 ? amt(l.v, -1) : ''}</td><td class="num">${l.bal == null ? '<span class="note">not counted</span>' : ivMoney(l.bal)}</td><td>${l.state ? `<span class="pill pending">${esc(l.state)}</span>` : ''}</td></tr>`).join('');
+  $('#bpFoot').innerHTML = q ? '' : `<tr class="total"><td colspan="4">Closing balance – ${X.rows.length} entr${X.rows.length === 1 ? 'y' : 'ies'}</td><td class="num">${ivMoney(X.inn)}</td><td class="num">${ivMoney(X.out)}</td><td class="num">${ivMoney(X.close)}</td><td></td></tr>`;
+  $('#bpRowsEmpty').style.display = rows.length ? 'none' : 'block'; $('#bpRowsEmpty').textContent = q ? 'No entries match the search.' : 'No entries in this period.';
+  bpLast = { b, from, to, X };
+}
+function bpNone(rows, all) {
+  bpPick.forEach(k => { if (!rows.some(l => l.id + '|' + l.leg === k)) bpPick.delete(k); });
+  $('#bpTitle').textContent = 'Bank not set'; $('#bpHead').innerHTML = `<tr><th><input type="checkbox" id="bpAll" aria-label="Tick all"${rows.length && bpPick.size === rows.length ? ' checked' : ''}></th><th>Date</th><th>Type</th><th>Party</th><th>Reference / notes</th><th class="num">Amount</th><th class="num">Value ₹</th><th>Status</th></tr>`;
+  $('#bpRows').innerHTML = rows.map(l => { const k = l.id + '|' + l.leg; return `<tr data-src="${l.src}" data-id="${esc(l.id)}" data-k="${esc(k)}" style="cursor:pointer"><td><input type="checkbox" class="bpTick" aria-label="Tick"${bpPick.has(k) ? ' checked' : ''}></td><td style="white-space:nowrap">${ymdToDmy(l.on)}</td><td>${esc(l.type)}</td><td>${esc(l.party)}</td><td class="note">${esc(l.ref)}</td><td class="num"><span class="${l.sign > 0 ? 'ivPos' : 'ivNeg'}">${l.sign > 0 ? '+' : '−'}${esc(bkAmt(l.qty, l.cur))}</span></td><td class="num">${ivMoney(l.inr)}</td><td>${l.wait ? `<span class="pill pending">${esc(l.wait)}</span>` : ''}</td></tr>`; }).join('');
+  $('#bpFoot').innerHTML = ''; $('#bpRowsEmpty').style.display = rows.length ? 'none' : 'block'; $('#bpRowsEmpty').textContent = `None in this period – ${all} in all. Click “All” above to see them.`;
+  const v = $('#bpTo2').value; $('#bpTo2').innerHTML = '<option value="">Choose the bank…</option>' + bkList().filter(b => !b.off).map(b => `<option value="${esc(b.id)}">${esc(bkName(b.id))} · ${esc(b.cur)}</option>`).join(''); $('#bpTo2').value = bkOf(v) ? v : '';
+  $('#bpDo').textContent = `Set bank for ${bpPick.size} ticked`; $('#bpDo').disabled = !bpPick.size;
+}
+$('#bpHead').addEventListener('change', e => { if (e.target.id !== 'bpAll') return; bpPick = new Set(e.target.checked ? [...document.querySelectorAll('#bpRows tr[data-k]')].map(t => t.dataset.k) : []); renderBanks(); });
+$('#bpDo').addEventListener('click', () => {
+  const b = bkOf($('#bpTo2').value); if (!b) return toast(bkList().length ? 'Choose the bank first' : 'Add your bank account first');
+  const pick = bkLegs().filter(l => !l.bank && bpPick.has(l.id + '|' + l.leg)), fit = pick.filter(l => bkUnits(b, l.cur, l.qty, l.inr) != null); let n = 0, same = 0;
+  fit.forEach(l => { if (l.src === 'm') { const m = money.find(x => x.id === l.id), e = cash.find(x => x.moneyId === l.id); m.bank = b.id; if (e?.acct === 'bank') e.bankId = b.id; }
+    else { const e = cash.find(x => x.id === l.id); if (e.type === 'xfer' && e[l.leg === 'toBank' ? 'bankId' : 'toBank'] === b.id) { same++; return; } e[l.leg] = b.id; } n++; });
+  bpPick.clear(); if (n) save(); renderBanks();
+  toast(`${n} entr${n === 1 ? 'y' : 'ies'} set to ${bkName(b.id)}` + (pick.length > fit.length ? ` · ${pick.length - fit.length} in another currency left as they are` : '') + (same ? ` · ${same} transfer(s) need a different bank` : ''));
+});
+$('#bpRows').addEventListener('click', e => {
+  const tr = e.target.closest('tr[data-id]'); if (!tr) return;
+  if (e.target.closest('td')?.querySelector('.bpTick')) { const k = tr.dataset.k; if (bpPick.has(k)) bpPick.delete(k); else bpPick.add(k); return renderBanks(); }
+  if (tr.dataset.src === 'm') { const m = money.find(x => x.id === tr.dataset.id); return m && openMoney(m.kind, m); }
+  const c = cash.find(x => x.id === tr.dataset.id); if (!c) return; $('#cbDate').value = c.on; location.hash = '#cashbook'; setTimeout(() => { cbLoad(c); renderCash(); $('#cbForm').scrollIntoView({ block: 'nearest' }); }, 60);
+});
+function bpSpec() {
+  const x = bpLast; if (!x) return null; const { b, X } = x, n = pdfNum, from = x.from || b.openOn || X.rows[0]?.on || '', to = x.to || todayISO(), C = b.cur === 'INR' ? 'Rs.' : b.cur;
+  return { title: `${bkName(b.id)} statement`, whoLbl: 'Account', client: [b.bank, bkDetail(b), b.cur].filter(Boolean).join(' · '), from, to, sub: 'Your own use only', file: exportName(bkName(b.id).replace(/•/g, ''), from, to, 'Bank statement') + ' (INTERNAL)', right: [4, 5, 6],
+    head: ['Date', 'Type', 'Party', 'Reference / notes', `Money in ${C}`, `Money out ${C}`, `Balance ${C}`, 'Status'],
+    body: [[ymdToDmy(from), 'Opening balance', '', '', '', '', n(X.open), ''], ...X.rows.map(l => [ymdToDmy(l.on), l.type, l.party, [l.ref, l.cur !== b.cur ? `${n(l.qty)} ${l.cur}` : ''].filter(Boolean).join(' · '), l.v > 0 ? n(l.v) : '', l.v < 0 ? n(-l.v) : '', l.bal == null ? 'not counted' : n(l.bal), l.state])],
+    foot: ['Closing balance', '', '', '', n(X.inn), n(X.out), n(X.close), ''], notes: X.rows.some(l => l.state) ? ['Entries marked To verify, Pending or Before opening date are listed but not counted.'] : [] };
+}
+$('#bpPdf').addEventListener('click', () => exportAs('pdf', bpSpec()));
+$('#bpXls').addEventListener('click', () => exportAs('xlsx', bpSpec()));
+
 // ---------- Floating calculator: currency chain (AED → CAD → INR …) and a keypad. Saves nothing into the books. ----------
 // Rates are written "1 FROM = rate TO". A rate typed is remembered for that pair; otherwise it comes from the reverse pair,
 // else from your ₹ rates (₹ per FROM ÷ ₹ per TO). "DT" is read as USDT.
@@ -7795,6 +8032,7 @@ function renderAll() {
   if (page === 'dashboard') renderDashboard();
   if (page === 'register') { renderRegister(); if (mode === 'ledger') renderLedger(); }
   if (page === 'accounts') renderAccounts();
+  if (page === 'bankbook') renderBanks();
   if (page === 'receivable') renderReceivable();
   if (page === 'reports') renderReports();
   if (page === 'settings') renderSettings();

@@ -145,6 +145,23 @@
     #calcBox input { font-size: 16px; height: 42px; } .cRow button { height: 42px; } #calcBox .cKeys button { height: 48px; }
   }
   @media (prefers-reduced-motion: reduce) { #calcBtn, #calcBox, #calcBox.open { transition: none; } }
+  /* inventory: holdings, rates, deals */
+  .ivHold { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px; margin-bottom: 12px; }
+  .ivHold .stat .v { margin-bottom: 6px; }
+  .ivKv { display: flex; justify-content: space-between; gap: 10px; padding: 3px 0; font-size: 13px; font-variant-numeric: tabular-nums; } .ivKv span { color: var(--muted); } .ivKv b { font-weight: 600; text-align: right; }
+  .ivPos { color: var(--ok); } .ivNeg { color: var(--bad) !important; }
+  .ivRates { display: flex; flex-wrap: wrap; gap: 10px; align-items: stretch; }
+  .ivRate1 { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; } .ivRate1 > div:first-child { display: flex; gap: 6px; align-items: center; } .ivRate1 b { min-width: 44px; } .ivRate1 input { width: 92px; }
+  .ivRate1 label { font-size: 12px; color: var(--muted); } .ivRate1 .note { margin-top: 4px; } .ivRate1.old .note { color: var(--warn); }
+  .ivGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px 12px; align-items: end; }
+  .ivGrid label { font-size: 12px; color: var(--muted); display: block; min-width: 0; } .ivGrid input, .ivGrid select { display: block; width: 100%; margin-top: 4px; color: var(--ink); font-size: 14px; }
+  .ivGrid .two { display: grid; grid-template-columns: minmax(0, 1fr) 72px; gap: 6px; } .ivGrid .up { text-transform: uppercase; } .ivGrid .wide { grid-column: span 2; }
+  .ivPrev { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px 16px; margin-top: 12px; padding: 12px 14px; border: 1px solid #dbe5fd; border-radius: 8px; background: #f1f5ff; }
+  .ivPrev .k { font-size: 12px; color: var(--muted); } .ivPrev .v { font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums; } .ivPrev .s { font-size: 12px; color: var(--muted); }
+  .ivWarn { margin-top: 8px; padding: 8px 12px; border-radius: 6px; background: var(--badbg); color: var(--bad); font-weight: 600; font-size: 13px; }
+  .ivSum { display: grid; grid-template-columns: repeat(auto-fit, minmax(440px, 1fr)); gap: 14px; } .ivSum > div { min-width: 0; } .ivSum .tablewrap { max-height: 50vh; } .ivSum h3 { margin: 0; font-size: 14px; line-height: 36px; } .ivSum th, .ivSum td { padding-left: 7px; padding-right: 7px; font-size: 12.5px; white-space: nowrap; } .ivSum th { font-size: 11px; letter-spacing: 0; }
+  #ivRateNew::placeholder { text-transform: none; }
+  @media (max-width: 599.98px) { .ivSum { grid-template-columns: minmax(0, 1fr); } .ivGrid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .ivPrev { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
   #dzRows tr.tick { background: #fdecec; }
   section[data-page="summary"].nxOn > :not(#exTabs):not(#nxView) { display: none !important; }
   section[data-page="summary"]:not(.nxOn) > #nxView { display: none; }
@@ -397,41 +414,60 @@
   <!-- Daily cash book: money received, given, expenses and transfers – cash in hand and bank -->
   <!-- ================= INVENTORY (CAD etc. held, average cost, sales, profit) ================= -->
   <section data-page="inventory">
-    <div class="toolbar" style="margin:0 0 6px">
-      <h2 style="margin:0 12px 0 0">Currency inventory</h2>
-      <div class="seg" id="ivCurs"></div>
-      <div class="seg" id="ivQuick"><button data-q="month">This month</button><button data-q="lastmonth">Last month</button><button data-q="all">All</button></div>
+    <h2 style="margin:0 0 4px">Currency inventory</h2>
+    <div class="note" style="margin-bottom:10px">CAD (or USD, USDT…) received from clients comes in by itself at the receipt's rate. Cost is the weighted average. <b>For your own use only</b> – shows your cost and margin, never part of a client or vendor report.</div>
+    <div class="ivHold" id="ivHold"></div>
+    <div class="card" style="padding:12px; margin:0 0 12px">
+      <div class="toolbar" style="margin:0 0 8px"><h3 style="margin:0">Today's rates</h3><span class="note grow">Your own rates, ₹ per unit. They fill in the deal form and value what you hold.</span>
+        <input id="ivRateNew" list="neCurList" maxlength="6" placeholder="Currency" aria-label="Add a currency" style="width:100px; text-transform:uppercase" autocomplete="off"><button id="ivRateAdd">+ Add</button></div>
+      <div class="ivRates" id="ivRates"></div>
+    </div>
+    <div class="card" id="ivForm" style="padding:12px; margin:0 0 16px">
+      <div class="toolbar" style="margin:0 0 10px">
+        <h3 style="margin:0 10px 0 0" id="ivFormTitle">New deal</h3>
+        <div class="seg" id="ivType"><button data-t="buy">Buy</button><button data-t="sell" class="on">Sell</button><button data-t="swap">Swap</button></div>
+      </div>
+      <div class="ivGrid">
+        <label>Date<input type="date" id="ivOn"></label>
+        <label><span id="ivPartyLbl">Sold to</span><input id="ivParty" list="ivPartyList" autocomplete="off" placeholder="Name"></label><datalist id="ivPartyList"></datalist>
+        <label><span id="ivCurLbl">Currency</span><input id="ivCur" class="up" list="neCurList" maxlength="6" autocomplete="off"></label>
+        <label><span id="ivQtyLbl">Amount</span><input type="number" id="ivQty" step="any" min="0" placeholder="1000"></label>
+        <label id="ivCur2Wrap">I get<input id="ivCur2" class="up" list="neCurList" maxlength="6" autocomplete="off"></label>
+        <label><span id="ivRateLbl">My rate (₹ per unit)</span><input type="number" id="ivRate" step="any" min="0" placeholder="63.20"></label>
+        <label>Fee I pay <span class="two"><input type="number" id="ivFee" step="any" min="0" placeholder="0" aria-label="Fee amount"><input id="ivFeeCur" class="up" list="neCurList" maxlength="6" autocomplete="off" aria-label="Fee currency"></span></label>
+        <label>Status<select id="ivStatus"><option value="settled">Settled</option><option value="pending">Pending</option></select></label>
+        <label class="wide">Reference / notes<input id="ivRef" autocomplete="off" placeholder="TXID, bank ref…"></label>
+      </div>
+      <div class="ivPrev" id="ivPrev"></div>
+      <div class="ivWarn" id="ivWarn" style="display:none" role="status"></div>
+      <div class="note" id="ivHint" style="margin-top:8px"></div>
+      <div class="toolbar" style="margin:10px 0 0"><button id="ivSave" class="primary">Save deal</button><button id="ivCancel" style="display:none">Cancel edit</button><button id="ivDel" class="danger" style="display:none">Delete</button></div>
+    </div>
+    <div class="toolbar" style="margin:0 0 8px">
+      <h3 style="margin:0 6px 0 0">Deals</h3>
+      <div class="seg" id="ivQuick"><button data-q="today">Today</button><button data-q="month">This month</button><button data-q="lastmonth">Last month</button><button data-q="all">All</button></div>
       <label class="note">From <input type="date" id="ivFrom"></label>
       <label class="note">To <input type="date" id="ivTo"></label>
-      <span class="grow"></span>
+      <select id="ivFCur" aria-label="Currency"></select><select id="ivFParty" aria-label="Party" style="max-width:180px"></select>
+      <select id="ivFStatus" aria-label="Status"><option value="">All statuses</option><option value="settled">Settled</option><option value="pending">Pending</option></select>
+      <span class="grow" style="min-width:0"></span>
       <button id="ivPdf">PDF</button><button id="ivXls">Excel</button>
-    </div>
-    <div class="note" style="margin-bottom:8px">CAD (or USD, USDT…) received from clients comes in by itself at the receipt's rate · add other purchases with <b>Buy</b> · record sales with <b>Sell</b>. Cost is the weighted average. <b>For your own use only</b> – shows your cost and margin, never part of a client or vendor report.</div>
-    <div class="stats" id="ivKpi"></div>
-    <div class="card" id="ivForm" style="padding:12px; margin:10px 0">
-      <div class="toolbar" style="margin:0 0 8px">
-        <h3 style="margin:0 10px 0 0" id="ivFormTitle">New entry</h3>
-        <div class="seg" id="ivType"><button data-t="sell" class="on">Sell</button><button data-t="buy">Buy</button></div>
-      </div>
-      <div class="toolbar" style="margin:0; align-items:flex-end">
-        <label class="note">Date<br><input type="date" id="ivOn"></label>
-        <label class="note"><span id="ivPartyLbl">Sold to</span><br><input id="ivParty" list="ivPartyList" autocomplete="off" placeholder="Name" style="width:170px"><datalist id="ivPartyList"></datalist></label>
-        <label class="note">Currency<br><input id="ivCur" list="neCurList" maxlength="6" style="width:70px; text-transform:uppercase" autocomplete="off"></label>
-        <label class="note">Amount<br><input type="number" id="ivQty" step="0.01" min="0" placeholder="1000" style="width:110px"></label>
-        <label class="note">Rate (₹ per unit)<br><input type="number" id="ivRate" step="0.0001" min="0" placeholder="63.20" style="width:110px"></label>
-        <label class="note">Value ₹<br><input id="ivVal" readonly style="width:130px"></label>
-        <label class="note">Reference / notes<br><input id="ivRef" autocomplete="off" style="width:200px"></label>
-        <button id="ivSave" class="primary">Save</button><button id="ivCancel" style="display:none">Cancel edit</button><button id="ivDel" class="danger" style="display:none">Delete</button>
-      </div>
-      <div class="note" id="ivHint" style="margin-top:6px"></div>
     </div>
     <div class="tablewrap tall">
       <table>
-        <thead><tr><th>Date</th><th>Type</th><th>From / to</th><th class="num">In</th><th class="num">Out</th><th class="num">Rate ₹</th><th class="num">Value ₹</th><th class="num">Avg cost ₹</th><th class="num">Profit / loss ₹</th><th class="num">Margin</th><th class="num">Stock after</th><th class="num">Avg after ₹</th><th>Reference / notes</th></tr></thead>
+        <thead><tr><th>Date</th><th>Type</th><th>Party</th><th class="num">In</th><th class="num">Out</th><th class="num">Rate</th><th class="num">Fees</th><th class="num">Cost ₹</th><th class="num">Profit ₹</th><th class="num">Margin</th><th>Status</th><th class="num">Stock after</th><th>Reference / notes</th></tr></thead>
         <tbody id="ivRows"></tbody><tfoot id="ivFoot"></tfoot>
       </table>
-      <div class="empty" id="ivEmpty">No currency received or bought yet. Receipts from clients in CAD etc. appear here by themselves, or add a Buy above.</div>
+      <div class="empty" id="ivEmpty"></div>
     </div>
+    <div class="toolbar" style="margin:20px 0 8px"><h3 style="margin:0">Margin summary</h3><span class="note grow" id="ivSumNote"></span></div>
+    <div class="stats" id="ivSumKpi"></div>
+    <div class="ivSum">
+      <div><h3>By currency sold</h3><div class="tablewrap"><table id="ivByCur"></table></div></div>
+      <div><h3>By party</h3><div class="tablewrap"><table id="ivByParty"></table></div></div>
+      <div><div class="toolbar" style="margin:0; height:36px; flex-wrap:nowrap"><h3 class="grow">By <span id="ivByLbl">day</span></h3><div class="seg" id="ivBy"><button data-b="day">Day</button><button data-b="month">Month</button></div></div><div class="tablewrap"><table id="ivByDay"></table></div></div>
+    </div>
+    <div class="note" style="margin-top:8px">Profit = value of the sale − average cost − fees. Margin % = profit ÷ cost. A swap makes no profit by itself: its cost (and fees) move into the currency you get, so the profit shows when you sell that.</div>
   </section>
 
   <section data-page="cashbook">
@@ -7467,151 +7503,286 @@ $('#calcUse').addEventListener('click', () => { const v = calcKeyUpdate(); if (!
   calcS().amt = String(r2(v)); calcTab('chain', true); calcBuild(); calcSave(); });
 $('#calcCopyK').addEventListener('click', () => { const v = calcKeyUpdate(); if (!Number.isFinite(v)) return toast('Nothing to copy yet'); calcCopy(cFmt(v)); calcKeyDone(); });
 if (calcUi.open && !calcPhone.matches) setTimeout(() => calcOpen(true, false), 0);
-// ---------- Inventory: foreign currency held (received from clients or bought), sold later – weighted average cost ----------
+// ---------- Inventory: foreign currency held (received from clients, bought or swapped) and sold later – weighted average cost ----------
 // internal only: shows your cost and margin
+// settings.inv: {id, type: 'buy' | 'sell' | 'swap', on, party, cur, qty, rate, ref, at, by} and, since swaps: cur2, fee, feeCur, feeRate, status.
+// Older entries have none of the last five: no fee, settled. Rate = ₹ per unit; for a swap = units of cur2 per unit of cur.
+// settings.invRates: {'2026-12-11': {CAD: {b: buy, s: sell}}} – my own rates, one set per day
 const ivMoney = v => (v < 0 ? '−' : '') + Math.abs(v).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const ivQ = v => (v < 0 ? '−' : '') + Math.abs(v).toLocaleString('en-IN', { maximumFractionDigits: 2 });
+const ivQ = v => (v < -0.005 ? '−' : '') + Math.abs(v).toLocaleString('en-IN', { maximumFractionDigits: 2 });
 const ivPct = v => (v < 0 ? '−' : '') + Math.abs(v).toFixed(2) + '%';
-const ivR = v => v ?(+v).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 4 }) : '';
-// every movement: verified client receipts in a foreign currency (automatic) + Buy / Sell entries
-function invTx() {
+const ivR = v => v ? (+v).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 4 }) : '';
+const ivRs = v => `${v < 0 ? '−' : ''}₹${ivMoney(Math.abs(v))}`;
+const ivCurSort = (a, b) => (b === 'CAD') - (a === 'CAD') || a.localeCompare(b);
+const ivPend = x => x.status === 'pending';
+// every movement: verified client receipts in a foreign currency (automatic) + your deals; same day: stock in, then swaps, then sales
+function invTx(add) {
   const t = [];
   money.forEach(m => {
     if (m.kind !== 'in' || !verified(m)) return;
     const f = fxOf(m); if (!f || !(+f.qty > 0)) return;
     t.push({ id: 'm:' + m.id, auto: true, type: 'in', on: m.on, party: m.party || '', cur: f.cur, qty: +f.qty, rate: +f.rate || r2(m.amount / f.qty), ref: [m.ref, m.note].filter(Boolean).join(' · ') });
   });
-  (settings.inv || []).forEach(x => t.push({ ...x }));
-  // same day: stock in before sales
-  return t.sort((a, b) => a.on.localeCompare(b.on) || (a.type === 'sell') - (b.type === 'sell') || String(a.at || '').localeCompare(String(b.at || '')));
+  (settings.inv || []).forEach(x => t.push({ ...x })); if (add) t.push({ ...add });
+  const ord = x => x.type === 'sell' ? 2 : x.type === 'swap' ? 1 : 0;
+  return t.sort((a, b) => a.on.localeCompare(b.on) || ord(a) - ord(b) || String(a.at || '').localeCompare(String(b.at || '')));
 }
-const invCurs = () => { const s = new Set(invTx().map(x => x.cur)); return [...s].sort((a, b) => (b === 'CAD') - (a === 'CAD') || a.localeCompare(b)); };
-// running stock and average cost for one currency; each sale: cost at the average, profit, margin
-function invCalc(cur) {
-  let q = 0, cost = 0;
-  return invTx().filter(x => x.cur === cur).map(x => {
-    const row = { ...x, val: r2(x.qty * x.rate) };
-    if (x.type !== 'sell') { q += x.qty; cost += row.val; }
-    else {
-      const avg = q > 1e-9 ? cost / q : 0;
-      row.avg = avg; row.short = x.qty > q + 1e-6 ? q : null;
-      row.costOut = r2(x.qty * avg); row.profit = r2(row.val - row.costOut); row.margin = row.costOut ? row.profit / row.costOut * 100 : 0;
-      q -= x.qty; cost = q > 1e-9 ? cost - row.costOut : 0;
+// all deals worked through in order. H: what is held of each currency {q, cost, last: last average}.
+// A pending deal shows what it would make, but changes nothing held until it is settled.
+function invRun({ skip, add, upTo } = {}) {
+  const H = {}, h = c => H[c] ||= { q: 0, cost: 0, last: 0 }, avg = s => s.q > 1e-9 ? s.cost / s.q : s.last;
+  const putIn = (c, units, cost) => { const s = h(c);
+    if (s.q < -1e-9) { s.q += units; s.cost = s.q * cost / units; } else { s.q += units; s.cost += cost; } // more was sold than held before: what is left now is at this price
+    if (s.q > 1e-9) s.last = s.cost / s.q; };
+  const takeOut = (c, units) => { const s = h(c), a = avg(s), cost = r2(units * a); s.q -= units; s.last = a;
+    if (Math.abs(s.q) < 1e-6) s.q = s.cost = 0; else s.cost = s.q > 0 ? s.cost - cost : s.q * a; return cost; };
+  const feeElsewhere = x => { // fee in ₹ or in a third currency: from its stock at cost; not enough held → at the rate kept on the deal
+    if (x.feeCur === 'INR') return r2(x.fee); return h(x.feeCur).q >= x.fee - 1e-9 ? takeOut(x.feeCur, x.fee) : r2(x.fee * (+x.feeRate || 0)); };
+  const rows = invTx(add).filter(x => x.id !== skip && (!upTo || x.on <= upTo)).map(x => {
+    x.fee = +x.fee || 0; x.feeCur ||= 'INR'; const fee = x.fee, pend = ivPend(x), touch = [...new Set([x.cur, x.cur2, fee && x.feeCur].filter(c => c && c !== 'INR'))];
+    const keep = pend && touch.map(c => [c, H[c] && { ...H[c] }]), s = h(x.cur); x.have = s.q; x.avg = avg(s); x.feeCost = 0;
+    if (x.type === 'sell' || x.type === 'swap') {
+      const out = x.qty + (x.feeCur === x.cur ? fee : 0); x.short = out > s.q + 1e-6 ? s.q : null;
+      const base = r2(x.qty * x.avg), moved = takeOut(x.cur, out); if (fee) x.feeCost = x.feeCur === x.cur ? r2(moved - base) : x.feeCur === x.cur2 ? 0 : feeElsewhere(x);
+      if (x.type === 'sell') { x.val = r2(x.qty * x.rate); x.cost = base; x.profit = r2(x.val - base - x.feeCost); x.margin = base ? x.profit / base * 100 : 0; }
+      else { // the cost of what went out (and the fees) becomes the cost of what came in
+        x.qty2 = r2(x.qty * x.rate); x.got = x.qty2 - (x.feeCur === x.cur2 ? fee : 0); x.cost = r2(base + x.feeCost);
+        if (fee && x.feeCur === x.cur2) x.feeCost = r2(fee * x.cost / x.qty2); if (x.got > 0) putIn(x.cur2, x.got, x.cost); }
+    } else {
+      x.val = r2(x.qty * x.rate); x.got = x.qty - (fee && x.feeCur === x.cur ? fee : 0); x.cost = x.val;
+      if (fee) { if (x.feeCur === x.cur) x.feeCost = r2(fee * x.rate); else { x.feeCost = feeElsewhere(x); x.cost = r2(x.val + x.feeCost); } }
+      if (x.got > 0) putIn(x.cur, x.got, x.cost);
     }
-    row.stock = q; row.avgAfter = q > 1e-9 ? cost / q : 0;
-    return row;
+    x.after = touch.map(c => ({ c, q: h(c).q, avg: H[c].q > 1e-9 ? H[c].cost / H[c].q : 0 }));
+    if (pend) keep.forEach(([c, v]) => { if (v) H[c] = v; else delete H[c]; });
+    return x;
   });
+  return { rows, H };
 }
-// stock of a currency on a date (for the Sell check), leaving out one entry (being edited)
-const invStockOn = (cur, day, skip) => invTx().filter(x => x.cur === cur && x.on <= day && x.id !== skip).reduce((s, x) => s + (x.type === 'sell' ? -x.qty : x.qty), 0);
-let ivEdit = null, ivType = 'sell', ivLast = null;
-function ivReadForm() { const qty = +$('#ivQty').value || 0, rate = +$('#ivRate').value || 0; return { on: $('#ivOn').value, party: $('#ivParty').value.trim(), cur: ($('#ivCur').value || '').trim().toUpperCase(), qty, rate }; }
-function ivHint() {
-  const f = ivReadForm();
-  $('#ivVal').value = f.qty && f.rate ? fmtINR(r2(f.qty * f.rate)) : '';
-  if (ivType !== 'sell' || !f.cur) { $('#ivHint').textContent = ivType === 'buy' && f.cur ? `Adds ${ivQ(f.qty)} ${f.cur} to stock at ₹${ivR(f.rate)} – the average cost is worked out again.` : ''; return; }
-  const day = f.on || todayISO(), have = invStockOn(f.cur, day, ivEdit);
-  const rows = invCalc(f.cur).filter(x => x.on <= day && x.id !== ivEdit), last = rows[rows.length - 1], avg = last ? last.avgAfter : 0;
-  let t = `In stock on ${ymdToDmy(day)}: ${ivQ(have)} ${f.cur}${avg ? ` · average cost ₹${ivR(avg)}` : ''}`;
-  if (f.qty && f.rate && avg) { const p = r2(f.qty * (f.rate - avg)); t += ` · profit on this sale: ${p >= 0 ? '+' : '−'}${fmtINR(Math.abs(p))} (${ivPct(p / (f.qty * avg) * 100)})`; }
-  if (f.qty > have + 1e-6) t += ` · ⚠ more than you have`;
-  $('#ivHint').textContent = t;
+const ivHeld = day => { const { rows, H } = invRun({ upTo: day }), P = {}; // P: pending, in and out, per currency
+  rows.filter(ivPend).forEach(x => { if (x.type === 'buy') P[x.cur] = (P[x.cur] || 0) + x.got; else { P[x.cur] = (P[x.cur] || 0) - x.qty - (x.feeCur === x.cur ? x.fee : 0); if (x.type === 'swap') P[x.cur2] = (P[x.cur2] || 0) + x.got; } });
+  return { H, P }; };
+// my rates for a currency: the last ones set on or before a day
+function ivRateOn(c, day) { const R = settings.invRates || {}, d = Object.keys(R).filter(k => k <= day && R[k][c]).sort().pop(); return d ? { b: +R[d][c].b || 0, s: +R[d][c].s || 0, day: d } : null; }
+const ivValRate = (c, day = todayISO()) => { const r = ivRateOn(c, day); return r ? r.s || r.b : 0; }; // what it would sell for
+
+// ----- holdings and rates -----
+function ivHoldDraw() {
+  const day = todayISO(), { H, P } = ivHeld(day), list = [...new Set([...Object.keys(H).filter(c => Math.abs(H[c].q) > 0.005), ...Object.keys(P).filter(c => Math.abs(P[c]) > 0.005)])].sort(ivCurSort);
+  const pl = v => `<b class="${v < -0.005 ? 'ivNeg' : v > 0.005 ? 'ivPos' : ''}">${v > 0.005 ? '+' : ''}${ivRs(v)}</b>`, kv = (k, v) => `<div class="ivKv"><span>${k}</span>${v}</div>`;
+  let tc = 0, tv = 0, all = true;
+  const H2 = list.map(c => { const s = H[c] || { q: 0, cost: 0 }, q = s.q, r = ivRateOn(c, day), rate = ivValRate(c), cost = q > 1e-9 ? s.cost : 0, val = r2(Math.max(0, q) * rate);
+    if (q > 1e-9) { tc += cost; if (rate) tv += val; else all = false; }
+    return { c, q, avg: q > 1e-9 ? cost / q : 0, cost, rate, day: r?.day, val, pl: rate ? r2(val - cost) : null, pend: P[c] || 0 }; });
+  const cards = H2.map(x => `<div class="stat"><div class="k">${esc(x.c)}</div><div class="v${x.q < -0.005 ? ' ivNeg' : ''}">${ivQ(x.q)} ${esc(x.c)}</div>
+    ${kv('Average cost', `<b>${x.avg ? '₹' + ivR(x.avg) : '–'}</b>`)}${kv(x.day && x.day !== day ? `My rate (${ymdToDmy(x.day).slice(0, 5)})` : "Today's rate", `<b>${x.rate ? '₹' + ivR(x.rate) : 'not set'}</b>`)}
+    ${kv('Value at my rate', `<b>${x.rate ? ivRs(x.val) : '–'}</b>`)}${kv('Unrealised profit / loss', x.pl == null ? '<b>–</b>' : pl(x.pl))}${Math.abs(x.pend) > 0.005 ? kv('Pending deals', `<b>${x.pend > 0 ? '+' : ''}${ivQ(x.pend)} ${esc(x.c)}</b>`) : ''}</div>`);
+  if (H2.filter(x => x.q > 1e-9).length > 1) cards.push(`<div class="stat"><div class="k">All currencies</div><div class="v">${all ? ivRs(tv) : ivRs(tc)}</div>${kv('Cost', `<b>${ivRs(tc)}</b>`)}${all ? kv('Value at my rates', `<b>${ivRs(tv)}</b>`) + kv('Unrealised profit / loss', pl(r2(tv - tc))) : '<div class="note">At cost. Set a rate for every currency to see the value.</div>'}</div>`);
+  $('#ivHold').innerHTML = cards.join('') || '<div class="stat"><div class="k">Nothing held</div><div class="s">Receipts from clients in CAD etc. appear here by themselves, or add a Buy below.</div></div>';
+  return H2;
+}
+function ivRatesDraw() {
+  const day = todayISO(), R = settings.invRates || {}, curs = [...new Set(['CAD', 'USDT', ...invTx().flatMap(x => [x.cur, x.cur2]), ...Object.values(R).flatMap(o => Object.keys(o)), ...(settings.invRateCurs || [])].filter(c => c && c !== 'INR'))].sort(ivCurSort);
+  const box = $('#ivRates'), key = curs.join();
+  if (box.dataset.key !== key) { box.dataset.key = key; box.innerHTML = curs.map(c => `<div class="ivRate1" data-c="${esc(c)}"><div><b>${esc(c)}</b><label>Buy <input type="number" step="any" min="0" data-k="b" aria-label="${esc(c)} buy rate"></label><label>Sell <input type="number" step="any" min="0" data-k="s" aria-label="${esc(c)} sell rate"></label></div><div class="note"></div></div>`).join(''); }
+  box.querySelectorAll('.ivRate1').forEach(el => { const r = ivRateOn(el.dataset.c, day), old = r && r.day !== day;
+    el.querySelectorAll('input').forEach(i => { if (i !== document.activeElement) i.value = r?.[i.dataset.k] || ''; }); el.classList.toggle('old', !!old);
+    el.querySelector('.note').innerHTML = !r ? 'Not set yet' : old ? `Last set ${ymdToDmy(r.day)} · <button class="link" data-same>same today</button>` : `Set today, ${ymdToDmy(day)}`; });
+}
+function ivRateSave(el) {
+  const c = el.dataset.c, day = todayISO(), v = k => Math.max(0, +el.querySelector(`[data-k=${k}]`).value || 0), b = v('b'), s = v('s'), R = settings.invRates ||= {};
+  if (b || s) (R[day] ||= {})[c] = { b, s, at: new Date().toISOString() }; else if (R[day]) { delete R[day][c]; if (!Object.keys(R[day]).length) delete R[day]; }
+  save(); ivRatesDraw(); if (ivLast) ivLast.hold = ivHoldDraw(); ivAutoRate(); ivPreview();
+}
+$('#ivRates').addEventListener('change', e => { const el = e.target.closest('.ivRate1'); if (el) ivRateSave(el); });
+$('#ivRates').addEventListener('click', e => { if ('same' in e.target.dataset) ivRateSave(e.target.closest('.ivRate1')); });
+$('#ivRateAdd').addEventListener('click', () => { const c = cNorm($('#ivRateNew').value); if (!/^[A-Z]{2,6}$/.test(c) || c === 'INR') return toast('Type a currency, e.g. USD'); const L = settings.invRateCurs ||= []; if (!L.includes(c)) L.push(c); save(); $('#ivRateNew').value = ''; ivRatesDraw(); $(`#ivRates [data-c="${c}"] input`)?.focus(); });
+
+// ----- the deal form -----
+let ivEdit = null, ivType = 'sell', ivLast = null, ivRateTyped = false;
+function ivReadForm() {
+  const v = s => +$(s).value || 0, o = ivEdit && (settings.inv || []).find(y => y.id === ivEdit), swap = ivType === 'swap';
+  const f = { type: ivType, on: $('#ivOn').value, party: $('#ivParty').value.trim(), cur: cNorm($('#ivCur').value), qty: v('#ivQty'), rate: v('#ivRate'), ref: $('#ivRef').value.trim(), status: $('#ivStatus').value, fee: Math.max(0, v('#ivFee')), feeCur: cNorm($('#ivFeeCur').value) || 'INR', at: o ? o.at : new Date().toISOString() };
+  if (swap) f.cur2 = cNorm($('#ivCur2').value);
+  if (f.fee && f.feeCur !== 'INR') f.feeRate = ivValRate(f.feeCur, f.on || todayISO()) || (o?.feeCur === f.feeCur && o.feeRate) || lastRateOf(f.feeCur) || 0;
+  return f;
+}
+const ivReady = f => f.on && f.cur && f.cur !== 'INR' && f.qty > 0 && f.rate > 0 && (f.type !== 'swap' || (f.cur2 && f.cur2 !== 'INR' && f.cur2 !== f.cur));
+function ivAutoRate() { // my rate of the day, until one is typed
+  if (ivRateTyped) return; const f = ivReadForm(), day = f.on || todayISO(), a = ivRateOn(f.cur, day), b = f.cur2 && ivRateOn(f.cur2, day);
+  const r = f.type === 'buy' ? a?.b : f.type === 'sell' ? a?.s : a && b && (a.s || a.b) && (b.b || b.s) && f.cur !== f.cur2 ? +((a.s || a.b) / (b.b || b.s)).toFixed(4) : 0; $('#ivRate').value = r || '';
+}
+function ivCheck(f) { // the deal worked out with everything else in place, and what to warn about
+  const base = invRun({ skip: ivEdit }), run = invRun({ skip: ivEdit, add: { ...f, id: 'new', status: 'settled' } }), x = run.rows.find(y => y.id === 'new'), W = [], sellRate = c => ivValRate(c, f.on > todayISO() ? f.on : todayISO());
+  if (f.type !== 'buy' && x.short != null) W.push(`You hold only ${ivQ(Math.max(0, x.short))} ${f.cur} on ${ymdToDmy(f.on)} – this needs ${ivQ(f.qty + (f.feeCur === f.cur ? f.fee : 0))}.`);
+  const shorts = r => r.rows.filter(y => y.short != null && y.id !== 'new' && !ivPend(y)).length, was = ivEdit ? shorts(invRun()) : shorts(base);
+  if (shorts(run) > was) W.push('A later deal would then be more than you hold.');
+  if (f.type !== 'buy' && x.avg > 0) {
+    if (f.type === 'sell') { if (f.rate < x.avg - 1e-6) W.push(`Your rate ₹${ivR(f.rate)} is below your average cost ₹${ivR(x.avg)}.`); else if (x.profit < -0.005) W.push('After fees this deal makes a loss.'); }
+    else { const s = sellRate(f.cur2), worth = f.rate * s; if (s && worth < x.avg - 1e-6) W.push(`${f.cur2} at ₹${ivR(s)} makes this ₹${ivR(worth)} per ${f.cur} – below your average cost ₹${ivR(x.avg)}.`); }
+  }
+  if (f.fee && ![f.cur, f.cur2, 'INR'].includes(f.feeCur) && !f.feeRate && (base.H[f.feeCur]?.q || 0) < f.fee) W.push(`No rate is known for the ${f.feeCur} fee – set it under Today's rates.`);
+  return { x, W, sellRate };
+}
+function ivPreview() {
+  const f = ivReadForm(), day = f.on || todayISO(), P = $('#ivPrev'), W = $('#ivWarn'); W.style.display = 'none';
+  $('#ivRateLbl').textContent = f.type === 'swap' ? `My rate (${f.cur2 || '?'} per 1 ${f.cur || '?'})` : `My rate (₹ per ${f.cur || 'unit'})`;
+  { const { H, P: pd } = ivHeld(day), s = f.cur && H[f.cur], r = ivRateOn(f.cur, day), mine = ivEdit ? ' (with this deal as saved)' : '';
+    $('#ivHint').textContent = !f.cur ? '' : `In hand on ${ymdToDmy(day)}: ${ivQ(s?.q || 0)} ${f.cur}${s?.q > 1e-9 ? ` · average cost ₹${ivR(s.cost / s.q)}` : ''}${mine}${pd[f.cur] < -0.005 ? ` · ${ivQ(-pd[f.cur])} promised in pending deals` : ''}${r ? ` · my rates: buy ${r.b ? '₹' + ivR(r.b) : '–'}, sell ${r.s ? '₹' + ivR(r.s) : '–'} (${ymdToDmy(r.day)})` : ''}`; }
+  if (!ivReady(f)) { P.innerHTML = `<div class="s">${f.type === 'swap' && f.cur && f.cur === f.cur2 ? 'Pick two different currencies.' : 'Fill in the amount and the rate to see the deal before you save it.'}</div>`; return; }
+  const { x, W: warn, sellRate } = ivCheck(f), t = (k, v, s, c) => `<div><div class="k">${k}</div><div class="v ${c || ''}">${v}</div><div class="s">${s || ''}</div></div>`, cls = v => v < -0.005 ? 'ivNeg' : v > 0.005 ? 'ivPos' : '', sg = v => (v > 0.005 ? '+' : '') + ivRs(v);
+  const feeT = f.fee ? `fee ${ivQ(f.fee)} ${esc(f.feeCur)}${f.feeCur === 'INR' ? '' : ` = ${ivRs(x.feeCost)}`}` : 'no fee';
+  const C = esc(f.cur), C2 = esc(f.cur2 || '');
+  if (f.type === 'sell') P.innerHTML = t('They get', `${ivQ(f.qty)} ${C}`, `at ₹${ivR(f.rate)}`) + t('You get', ivRs(x.val), feeT) + t('My cost', ivRs(x.cost), `${ivQ(f.qty)} × ₹${ivR(x.avg) || '0'}`) + t('Profit after fees', sg(x.profit), '', cls(x.profit)) + t('Margin', ivPct(x.margin), 'of cost', cls(x.profit));
+  else {
+    const gC = f.type === 'swap' ? f.cur2 : f.cur, unit = x.got > 0 ? x.cost / x.got : 0, s = sellRate(gC), p = s ? r2(x.got * s - x.cost) : null;
+    P.innerHTML = (f.type === 'swap' ? t('They get', `${ivQ(f.qty)} ${C}`, feeT) + t('You get', `${ivQ(x.got)} ${C2}`, f.feeCur === f.cur2 && f.fee ? `${ivQ(x.qty2)} − ${ivQ(f.fee)} fee` : `at ${ivR(f.rate)} per ${C}`)
+      : t('They get', ivRs(x.val), feeT) + t('You get', `${ivQ(x.got)} ${C}`, f.feeCur === f.cur && f.fee ? `${ivQ(f.qty)} − ${ivQ(f.fee)} fee` : `at ₹${ivR(f.rate)}`)) +
+      t('My cost', ivRs(x.cost), `₹${ivR(unit)} per ${esc(gC)}, fees included`) +
+      t('Profit after fees', p == null ? '–' : sg(p), p == null ? `when you sell the ${esc(gC)}; set its rate to see it now` : `expected, if sold at ₹${ivR(s)}`, p == null ? '' : cls(p)) + t('Margin', p == null || !x.cost ? '–' : ivPct(p / x.cost * 100), p == null ? '' : 'expected, of cost', p == null ? '' : cls(p));
+  }
+  if (warn.length) { W.style.display = ''; W.textContent = '⚠ ' + warn.join(' '); }
 }
 function ivSetType(t) {
   ivType = t; document.querySelectorAll('#ivType button').forEach(b => b.classList.toggle('on', b.dataset.t === t));
-  $('#ivPartyLbl').textContent = t === 'sell' ? 'Sold to' : 'Bought from'; ivHint();
+  $('#ivPartyLbl').textContent = t === 'sell' ? 'Sold to' : t === 'buy' ? 'Bought from' : 'Swapped with'; $('#ivCur2Wrap').style.display = t === 'swap' ? '' : 'none'; $('#ivCurLbl').textContent = t === 'swap' ? 'I give' : 'Currency';
+  if (t === 'swap' && !$('#ivCur2').value) $('#ivCur2').value = cNorm($('#ivCur').value) === 'USDT' ? 'CAD' : 'USDT';
+  ivAutoRate(); ivPreview();
 }
 function ivClear() {
-  ivEdit = null; $('#ivFormTitle').textContent = 'New entry';
-  $('#ivOn').value = todayISO(); $('#ivParty').value = ''; $('#ivQty').value = ''; $('#ivRate').value = ''; $('#ivRef').value = '';
-  $('#ivCur').value = settings.ivCur || invCurs()[0] || 'CAD';
-  $('#ivCancel').style.display = $('#ivDel').style.display = 'none'; ivSetType(ivType);
+  ivEdit = null; ivRateTyped = false; $('#ivFormTitle').textContent = 'New deal'; $('#ivSave').textContent = 'Save deal';
+  ['#ivParty', '#ivQty', '#ivRate', '#ivRef', '#ivFee', '#ivCur2'].forEach(s => $(s).value = ''); $('#ivOn').value = todayISO(); $('#ivFeeCur').value = 'INR'; $('#ivStatus').value = 'settled';
+  $('#ivCur').value = settings.ivCur || 'CAD'; $('#ivCancel').style.display = $('#ivDel').style.display = 'none'; ivSetType(ivType);
 }
-$('#ivType').addEventListener('click', e => { if (e.target.dataset.t) ivSetType(e.target.dataset.t); });
-['#ivOn', '#ivCur', '#ivQty', '#ivRate'].forEach(s => $(s).addEventListener('input', ivHint));
+$('#ivType').addEventListener('click', e => { const t = e.target.dataset.t; if (!t) return; if ((t === 'swap') !== (ivType === 'swap')) ivRateTyped = false; ivSetType(t); });
+$('#ivForm').addEventListener('input', e => { if (e.target.id === 'ivRate') ivRateTyped = !!e.target.value; else if (['ivOn', 'ivCur', 'ivCur2'].includes(e.target.id)) { if (e.target.id !== 'ivOn') ivRateTyped = false; ivAutoRate(); } ivPreview(); });
 $('#ivCancel').addEventListener('click', ivClear);
 $('#ivSave').addEventListener('click', () => {
   const f = ivReadForm();
   if (!f.on) return toast('Pick the date');
-  if (!f.cur || f.cur === 'INR') return toast('Type the currency, e.g. CAD');
+  if (!/^[A-Z]{2,6}$/.test(f.cur) || f.cur === 'INR') return toast('Type the currency, e.g. CAD');
+  if (f.type === 'swap' && (!/^[A-Z]{2,6}$/.test(f.cur2) || f.cur2 === 'INR')) return toast('Type the currency you get, e.g. USDT. For ₹ use Sell');
+  if (f.type === 'swap' && f.cur2 === f.cur) return toast('Pick two different currencies');
   if (!(f.qty > 0)) return toast('Type the amount, e.g. 1000');
-  if (!(f.rate > 0)) return toast('Type the rate in ₹ per unit, e.g. 63.20');
-  if (ivType === 'sell') { const have = invStockOn(f.cur, f.on, ivEdit); if (f.qty > have + 1e-6 && !confirm(`Only ${ivQ(have)} ${f.cur} in stock on ${ymdToDmy(f.on)}. Save the sale of ${ivQ(f.qty)} anyway?`)) return; }
-  settings.inv ||= [];
-  const rec = { type: ivType, on: f.on, party: f.party, cur: f.cur, qty: f.qty, rate: f.rate, ref: $('#ivRef').value.trim() };
-  if (ivEdit) { const x = settings.inv.find(y => y.id === ivEdit); Object.assign(x, rec, { editedOn: new Date().toISOString() }); }
-  else settings.inv.push({ id: 'iv' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), at: new Date().toISOString(), by: settings.me || '', ...rec });
+  if (!(f.rate > 0)) return toast(f.type === 'swap' ? `Type the rate in ${f.cur2} per ${f.cur}, e.g. 0.71` : 'Type the rate in ₹ per unit, e.g. 63.20');
+  if (f.fee && !/^[A-Z]{2,6}$/.test(f.feeCur)) return toast('Type the fee currency, e.g. INR or USDT');
+  if (f.fee && ((f.type === 'buy' && f.feeCur === f.cur && f.fee >= f.qty) || (f.type === 'swap' && f.feeCur === f.cur2 && f.fee >= r2(f.qty * f.rate)))) return toast('The fee is as much as what you get – check it');
+  const { W } = ivCheck(f), noRate = W.find(t => t.startsWith('No rate')); if (noRate) return toast(noRate);
+  if (W.length && !confirm(`⚠ ${W.join('\n\n⚠ ')}\n\nSave this deal anyway?`)) return;
+  settings.inv ||= []; if (!f.fee) { delete f.feeCur; f.fee = 0; }
+  if (ivEdit) { const x = settings.inv.find(y => y.id === ivEdit); if (!x) { ivClear(); return toast('That deal is no longer there – nothing saved'); } ['cur2', 'feeCur', 'feeRate'].forEach(k => delete x[k]); Object.assign(x, f, { editedOn: new Date().toISOString() }); if (!x.at) delete x.at; }
+  else settings.inv.push({ id: 'iv' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), by: settings.me || '', ...f });
   settings.ivCur = f.cur; save();
-  toast(`${ivType === 'sell' ? 'Sale' : 'Purchase'} of ${ivQ(f.qty)} ${f.cur} @ ₹${ivR(f.rate)} ${ivEdit ? 'updated' : 'saved'}`);
+  toast(`${f.type === 'sell' ? 'Sale' : f.type === 'buy' ? 'Purchase' : 'Swap'} of ${ivQ(f.qty)} ${f.cur} ${ivEdit ? 'updated' : 'saved'}${f.status === 'pending' ? ' as pending' : ''}`);
   ivClear(); renderInventory();
 });
 $('#ivDel').addEventListener('click', () => {
   const x = (settings.inv || []).find(y => y.id === ivEdit); if (!x) return;
-  if (!confirm(`Delete this ${x.type === 'sell' ? 'sale' : 'purchase'} of ${ivQ(x.qty)} ${x.cur} on ${ymdToDmy(x.on)}?`)) return;
-  settings.inv = settings.inv.filter(y => y.id !== ivEdit); save(); ivClear(); renderInventory(); toast('Entry deleted');
+  if (!confirm(`Delete this ${x.type === 'sell' ? 'sale' : x.type === 'swap' ? 'swap' : 'purchase'} of ${ivQ(x.qty)} ${x.cur} on ${ymdToDmy(x.on)}?`)) return;
+  settings.inv = settings.inv.filter(y => y.id !== ivEdit); save(); ivClear(); renderInventory(); toast('Deal deleted');
 });
 $('#ivRows').addEventListener('click', e => {
   const tr = e.target.closest('tr[data-id]'); if (!tr) return;
   const x = (settings.inv || []).find(y => y.id === tr.dataset.id);
   if (!x) return toast('This came from a client receipt – change it in Accounts Receivable');
-  ivEdit = x.id; $('#ivFormTitle').textContent = 'Edit entry';
-  $('#ivOn').value = x.on; $('#ivParty').value = x.party || ''; $('#ivCur').value = x.cur; $('#ivQty').value = x.qty; $('#ivRate').value = x.rate; $('#ivRef').value = x.ref || '';
+  ivEdit = x.id; ivRateTyped = true; $('#ivFormTitle').textContent = 'Edit deal'; $('#ivSave').textContent = 'Save changes';
+  $('#ivOn').value = x.on; $('#ivParty').value = x.party || ''; $('#ivCur').value = x.cur; $('#ivCur2').value = x.cur2 || ''; $('#ivQty').value = x.qty; $('#ivRate').value = x.rate; $('#ivRef').value = x.ref || '';
+  $('#ivFee').value = +x.fee || ''; $('#ivFeeCur').value = x.feeCur || 'INR'; $('#ivStatus').value = ivPend(x) ? 'pending' : 'settled';
   $('#ivCancel').style.display = $('#ivDel').style.display = ''; ivSetType(x.type);
   $('#ivForm').scrollIntoView({ behavior: 'smooth', block: 'center' });
 });
-$('#ivCurs').addEventListener('click', e => { if (e.target.dataset.c) { settings.ivCur = e.target.dataset.c; save(); if (!ivEdit) $('#ivCur').value = e.target.dataset.c; renderInventory(); } });
+
+// ----- deals table, margin summary -----
 $('#ivQuick').addEventListener('click', e => { if (e.target.dataset.q) { settings.ivPeriod = e.target.dataset.q; save(); renderInventory(); } });
 ['#ivFrom', '#ivTo'].forEach(s => $(s).addEventListener('change', () => { settings.ivPeriod = 'custom'; save(); renderInventory(); }));
+['#ivFCur', '#ivFParty', '#ivFStatus'].forEach(s => $(s).addEventListener('change', () => renderInventory()));
+$('#ivBy').addEventListener('click', e => { if (e.target.dataset.b) { settings.ivBy = e.target.dataset.b; save(); renderInventory(); } });
+const ivTypeName = x => x.auto ? 'Received' : x.type === 'sell' ? 'Sell' : x.type === 'swap' ? 'Swap' : 'Buy';
+// settled sales added up by a key: [{k, n, val, cost, fee, profit, margin}]
+function ivGroup(sales, key) {
+  const G = new Map(); sales.forEach(x => { const k = key(x), g = G.get(k) || { k, n: 0, val: 0, cost: 0, fee: 0, profit: 0 }; g.n++; g.val += x.val; g.cost += x.cost; g.fee += x.feeCost; g.profit += x.profit; G.set(k, g); });
+  return [...G.values()].map(g => { ['val', 'cost', 'fee', 'profit'].forEach(k => g[k] = r2(g[k])); g.margin = g.cost ? g.profit / g.cost * 100 : 0; return g; });
+}
 function renderInventory() {
   settings.ivPeriod ||= 'all';
   if (settings.ivPeriod !== 'custom') [$('#ivFrom').value, $('#ivTo').value] = periodDates(settings.ivPeriod);
   document.querySelectorAll('#ivQuick button').forEach(b => b.classList.toggle('on', b.dataset.q === settings.ivPeriod));
-  const curs = invCurs(); if (!curs.includes(settings.ivCur)) settings.ivCur = curs[0] || 'CAD';
-  const K = settings.ivCur, from = $('#ivFrom').value, to = $('#ivTo').value, inP = d => (!from || d >= from) && (!to || d <= to);
-  $('#ivCurs').innerHTML = curs.map(c => `<button data-c="${esc(c)}"${c === K ? ' class="on"' : ''}>${esc(c)}</button>`).join('');
-  $('#ivCurs').style.display = curs.length > 1 ? '' : 'none';
+  const from = $('#ivFrom').value, to = $('#ivTo').value, { rows: all } = invRun();
+  const opts = (el, first, list) => { const v = $(el).value; $(el).innerHTML = `<option value="">${first}</option>` + list.map(c => `<option>${esc(c)}</option>`).join(''); $(el).value = list.includes(v) ? v : ''; return $(el).value; };
+  const K = opts('#ivFCur', 'All currencies', [...new Set(all.flatMap(x => [x.cur, x.cur2]).filter(Boolean))].sort(ivCurSort)), who = opts('#ivFParty', 'All parties', [...new Set(all.map(x => x.party).filter(Boolean))].sort((a, b) => a.localeCompare(b))), st = $('#ivFStatus').value;
   $('#ivPartyList').innerHTML = [...new Set([...settings.clients, ...(settings.inv || []).map(x => x.party).filter(Boolean)])].map(p => `<option value="${esc(p)}">`).join('');
   if (!ivEdit && !$('#ivOn').value) ivClear();
-  const all = invCalc(K), rows = all.filter(x => inP(x.on)), before = all.filter(x => from && x.on < from), op = before[before.length - 1];
-  const end = all.filter(x => !to || x.on <= to), last = end[end.length - 1] || { stock: 0, avgAfter: 0 };
-  const ins = rows.filter(x => x.type !== 'sell'), outs = rows.filter(x => x.type === 'sell'), S = (a, k) => r2(a.reduce((s, x) => s + (x[k] || 0), 0));
-  const qIn = ins.reduce((s, x) => s + x.qty, 0), qOut = outs.reduce((s, x) => s + x.qty, 0), pl = S(outs, 'profit'), cOut = S(outs, 'costOut'), plAll = S(all.filter(x => x.type === 'sell'), 'profit');
-  const kpi = (k, v, s, color) => `<div class="stat"><div class="k">${k}</div><div class="v"${color ? ` style="color:${color}"` : ''}>${v}</div><div class="s">${s}</div></div>`;
-  $('#ivKpi').innerHTML =
-    kpi(`${esc(K)} in hand`, `${ivQ(last.stock)} ${esc(K)}`, to && to < todayISO() ? `on ${ymdToDmy(to)}` : 'now', last.stock < -1e-6 ? 'var(--bad)' : '') +
-    kpi('Average cost', last.avgAfter ? `₹${ivR(last.avgAfter)}` : '–', `per ${esc(K)} · weighted average`) +
-    kpi('Stock value at cost', fmtINR(r2(Math.max(0, last.stock) * last.avgAfter)), `${ivQ(Math.max(0, last.stock))} × ₹${ivR(last.avgAfter)}`) +
-    kpi('Received / bought', `${ivQ(qIn)} ${esc(K)}`, `${fmtINR(S(ins, 'val'))} · ${ins.length} entr${ins.length === 1 ? 'y' : 'ies'} in this period`) +
-    kpi('Sold', `${ivQ(qOut)} ${esc(K)}`, `${fmtINR(S(outs, 'val'))} received · ${outs.length} sale${outs.length === 1 ? '' : 's'}${qOut ? ` · avg ₹${ivR(S(outs, 'val') / qOut)}` : ''}`) +
-    kpi('Profit / loss on sales', `${pl < 0 ? '−' : ''}${fmtINR(Math.abs(pl))}`, `margin ${ivPct(cOut ? pl / cOut * 100 : 0)} in this period · all time ${plAll < 0 ? '−' : ''}${fmtINR(Math.abs(plAll))}`, pl < -0.005 ? 'var(--bad)' : pl > 0.005 ? 'var(--ok)' : '');
-  const pc = v => v == null ? '' : `<span style="color:${v < 0 ? 'var(--bad)' : 'var(--ok)'}">${v < 0 ? '−' : '+'}${ivMoney(Math.abs(v))}</span>`;
-  $('#ivRows').innerHTML = (op ? `<tr class="note"><td>${esc(ymdToDmy(from))}</td><td colspan="9"><i>Opening stock</i></td><td class="num">${ivQ(op.stock)}</td><td class="num">${ivR(op.avgAfter)}</td><td></td></tr>` : '') +
-    rows.map(x => `<tr data-id="${esc(x.id)}" style="cursor:pointer${x.short != null ? ';background:#fdecea' : ''}" title="${x.auto ? 'From a client receipt' : 'Click to edit'}">
-      <td>${esc(ymdToDmy(x.on))}</td><td>${x.type === 'sell' ? '<b style="color:var(--bad)">Sell</b>' : x.auto ? 'Received' : '<b style="color:var(--ok)">Buy</b>'}</td><td>${esc(x.party || '')}</td>
-      <td class="num">${x.type !== 'sell' ? ivQ(x.qty) : ''}</td><td class="num">${x.type === 'sell' ? ivQ(x.qty) : ''}</td><td class="num">${ivR(x.rate)}</td><td class="num">${ivMoney(x.val)}</td>
-      <td class="num">${x.type === 'sell' ? ivR(x.avg) : ''}</td><td class="num">${pc(x.profit)}</td><td class="num">${x.type === 'sell' ? `<span style="color:${x.margin < 0 ? 'var(--bad)' : 'var(--ok)'}">${ivPct(x.margin)}</span>` : ''}</td>
-      <td class="num">${ivQ(x.stock)}${x.short != null ? `<div class="note" style="color:var(--bad)">only ${ivQ(x.short)} was in stock</div>` : ''}</td><td class="num">${ivR(x.avgAfter)}</td><td class="note">${esc(x.ref || '')}${x.auto ? ' <i>(client receipt)</i>' : ''}</td></tr>`).join('');
-  $('#ivFoot').innerHTML = rows.length ? `<tr class="total"><td colspan="3">Total – ${rows.length} entr${rows.length === 1 ? 'y' : 'ies'}</td><td class="num">${ivQ(qIn)}</td><td class="num">${ivQ(qOut)}</td><td></td><td></td><td></td><td class="num">${pc(pl)}</td><td class="num">${cOut ? ivPct(pl / cOut * 100) : ''}</td><td class="num">${ivQ(last.stock)}</td><td class="num">${ivR(last.avgAfter)}</td><td></td></tr>` : '';
-  $('#ivEmpty').style.display = all.length ? 'none' : 'block';
-  ivLast = { K, from, to, rows, op, last, qIn, qOut, pl, cOut, ins, outs, S };
-  ivHint();
+  const rows = all.filter(x => (!from || x.on >= from) && (!to || x.on <= to) && (!K || x.cur === K || x.cur2 === K) && (!who || x.party === who) && (!st || (st === 'pending') === ivPend(x)));
+  const op = K && from && !who && !st ? all.filter(x => x.on < from && !ivPend(x) && x.after.some(a => a.c === K)).pop()?.after.find(a => a.c === K) : null; // one currency: what was held when the period began
+  const hold = ivHoldDraw(); ivRatesDraw();
+  const pc = v => `<span class="${v < -0.005 ? 'ivNeg' : 'ivPos'}">${v < -0.005 ? '−' : '+'}${ivMoney(Math.abs(v))}</span>`, amt = (v, c) => c === 'INR' ? ivRs(v) : `${ivQ(v)} ${esc(c)}`;
+  $('#ivRows').innerHTML = (op ? `<tr class="note"><td>${esc(ymdToDmy(from))}</td><td colspan="10"><i>Opening stock</i></td><td class="num">${ivQ(op.q)} ${esc(K)}${op.avg ? `<div class="note">@ ₹${ivR(op.avg)}</div>` : ''}</td><td></td></tr>` : '') +
+    rows.map(x => { const sell = x.type === 'sell', swap = x.type === 'swap', short = x.short != null && !ivPend(x);
+      return `<tr data-id="${esc(x.id)}" style="cursor:pointer${short ? ';background:#fdecea' : ''}" title="${x.auto ? 'From a client receipt' : 'Click to edit'}">
+      <td style="white-space:nowrap">${esc(ymdToDmy(x.on))}</td><td>${x.auto ? 'Received' : `<b class="${sell ? 'ivNeg' : swap ? '' : 'ivPos'}"${swap ? ' style="color:var(--accent)"' : ''}>${ivTypeName(x)}</b>`}</td><td>${esc(x.party || '')}</td>
+      <td class="num">${sell ? ivRs(x.val) : amt(x.got, swap ? x.cur2 : x.cur)}</td><td class="num">${sell || swap ? amt(x.qty, x.cur) : x.auto ? '' : ivRs(x.val)}</td><td class="num">${swap ? `${ivR(x.rate)}<div class="note">${esc(x.cur2)} / ${esc(x.cur)}</div>` : '₹' + ivR(x.rate)}</td>
+      <td class="num">${x.fee ? amt(x.fee, x.feeCur) + (x.feeCur === 'INR' ? '' : `<div class="note">${ivRs(x.feeCost)}</div>`) : ''}</td><td class="num">${ivMoney(x.cost)}${sell ? `<div class="note">@ ₹${ivR(x.avg) || '0'}</div>` : ''}</td>
+      <td class="num">${sell ? pc(x.profit) : swap ? `<span class="note">in ${esc(x.cur2)} cost</span>` : ''}</td><td class="num">${sell ? `<span class="${x.profit < -0.005 ? 'ivNeg' : 'ivPos'}">${ivPct(x.margin)}</span>` : ''}</td>
+      <td><span class="pill ${ivPend(x) ? 'pending' : 'done'}">${ivPend(x) ? 'Pending' : 'Settled'}</span></td>
+      <td class="num" style="white-space:nowrap">${ivPend(x) ? '<span class="note">not counted yet</span>' : x.after.map(a => `${ivQ(a.q)} ${esc(a.c)}${a.avg ? ` <span class="note">@ ₹${ivR(a.avg)}</span>` : ''}`).join('<br>')}${short ? `<div class="note ivNeg">only ${ivQ(Math.max(0, x.short))} was in stock</div>` : ''}</td><td class="note">${esc(x.ref || '')}${x.auto ? ' <i>(client receipt)</i>' : ''}</td></tr>`; }).join('');
+  const sales = rows.filter(x => x.type === 'sell' && !ivPend(x)), T = ivGroup(sales, () => 'Total')[0] || { k: 'Total', n: 0, val: 0, cost: 0, fee: 0, profit: 0, margin: 0 }, pend = rows.filter(ivPend).length;
+  $('#ivFoot').innerHTML = rows.length ? `<tr class="total"><td colspan="3">${T.n} settled sale${T.n === 1 ? '' : 's'} of ${rows.length} deal${rows.length === 1 ? '' : 's'}</td><td class="num">${ivRs(T.val)}</td><td></td><td></td><td class="num">${T.fee ? ivRs(T.fee) : ''}</td><td class="num">${ivMoney(T.cost)}</td><td class="num">${T.n ? pc(T.profit) : ''}</td><td class="num">${T.n ? ivPct(T.margin) : ''}</td><td colspan="3"></td></tr>` : '';
+  $('#ivEmpty').style.display = rows.length ? 'none' : 'block'; $('#ivEmpty').textContent = all.length ? 'No deals match.' : 'No currency received or bought yet. Receipts from clients in CAD etc. appear here by themselves, or add a Buy above.';
+  // margin summary: settled sales in the period (and filters) above
+  const days = from && to ? (new Date(to) - new Date(from)) / 864e5 : sales.length ? (new Date(sales[sales.length - 1].on) - new Date(sales[0].on)) / 864e5 : 0, by = settings.ivBy || (days > 62 ? 'month' : 'day');
+  const R = { cur: ivGroup(sales, x => x.cur).sort((a, b) => ivCurSort(a.k, b.k)), party: ivGroup(sales, x => x.party || '(no name)').sort((a, b) => b.profit - a.profit), day: ivGroup(sales, x => by === 'month' ? x.on.slice(0, 7) : x.on).map(g => ({ ...g, k: ymdToDmy(g.k) })) };
+  document.querySelectorAll('#ivBy button').forEach(b => b.classList.toggle('on', b.dataset.b === by)); $('#ivByLbl').textContent = by;
+  const filt = [K, who, st && (st === 'pending' ? 'Pending' : 'Settled')].filter(Boolean).join(' · '), per = from || to ? periodTxt(from, to) : 'all dates';
+  $('#ivSumNote').textContent = `Settled sales, ${per}${filt ? ` · only ${filt}` : ''}${pend ? ` · ${pend} pending deal${pend === 1 ? '' : 's'} not counted` : ''}`;
+  const kpi = (k, v, s, c) => `<div class="stat"><div class="k">${k}</div><div class="v ${c || ''}">${v}</div><div class="s">${s}</div></div>`, c = T.profit < -0.005 ? 'ivNeg' : T.profit > 0.005 ? 'ivPos' : '';
+  $('#ivSumKpi').innerHTML = kpi('Sales', ivRs(T.val), `${T.n} settled sale${T.n === 1 ? '' : 's'}`) + kpi('Cost of what was sold', ivRs(T.cost), 'at average cost') + kpi('Fees on sales', ivRs(T.fee), 'fees on buys and swaps are in the cost') + kpi('Profit after fees', (T.profit > 0.005 ? '+' : '') + ivRs(T.profit), 'sales − cost − fees', c) + kpi('Margin', ivPct(T.margin), 'profit ÷ cost', c);
+  const tbl = (el, head, G) => $(el).innerHTML = `<thead><tr><th>${head}</th><th class="num">Sales ₹</th><th class="num">Cost ₹</th><th class="num">Fees ₹</th><th class="num">Profit ₹</th><th class="num">Margin</th></tr></thead><tbody>${G.map(g => `<tr><td>${esc(g.k)} <span class="note">(${g.n})</span></td><td class="num">${ivMoney(g.val)}</td><td class="num">${ivMoney(g.cost)}</td><td class="num">${g.fee ? ivMoney(g.fee) : ''}</td><td class="num">${pc(g.profit)}</td><td class="num">${ivPct(g.margin)}</td></tr>`).join('') || '<tr><td colspan="6" class="note">No settled sales</td></tr>'}</tbody>${G.length ? `<tfoot><tr class="total"><td>Total</td><td class="num">${ivMoney(T.val)}</td><td class="num">${ivMoney(T.cost)}</td><td class="num">${T.fee ? ivMoney(T.fee) : ''}</td><td class="num">${pc(T.profit)}</td><td class="num">${ivPct(T.margin)}</td></tr></tfoot>` : ''}`;
+  tbl('#ivByCur', 'Currency', R.cur); tbl('#ivByParty', 'Party', R.party); tbl('#ivByDay', by === 'month' ? 'Month' : 'Day', R.day);
+  ivLast = { K, from, to, rows, op, hold, T, R, by, filt, pend }; ivPreview();
 }
-function ivSpec() {
-  const x = ivLast; if (!x || !x.rows.length) return null;
-  const n2 = v => v == null || v === '' ? '' : pdfNum(v);
-  return { title: `${x.K} inventory`, whoLbl: 'For', client: 'Your own use only – not for clients or vendors', from: x.from || x.rows[0].on, to: x.to || todayISO(),
-    sub: `weighted average cost · stock ${ivQ(x.last.stock)} ${x.K} @ Rs. ${ivR(x.last.avgAfter)} · profit on sales Rs. ${n2(x.pl)}`,
-    file: exportName(x.K + ' inventory', x.from || x.rows[0].on, x.to || todayISO(), 'Inventory'), right: [3, 4, 5, 6, 7, 8, 9, 10, 11],
-    head: ['Date', 'Type', 'From / to', `In ${x.K}`, `Out ${x.K}`, 'Rate Rs.', 'Value Rs.', 'Avg cost Rs.', 'Profit / loss Rs.', 'Margin %', 'Stock after', 'Avg after Rs.', 'Reference / notes'],
-    body: [...(x.op ? [[ymdToDmy(x.from), 'Opening stock', '', '', '', '', '', '', '', '', ivQ(x.op.stock), ivR(x.op.avgAfter), '']] : []),
-      ...x.rows.map(r => [ymdToDmy(r.on), r.type === 'sell' ? 'Sell' : r.auto ? 'Received' : 'Buy', r.party || '', r.type !== 'sell' ? ivQ(r.qty) : '', r.type === 'sell' ? ivQ(r.qty) : '', ivR(r.rate), n2(r.val),
-        r.type === 'sell' ? ivR(r.avg) : '', r.type === 'sell' ? n2(r.profit) : '', r.type === 'sell' ? r.margin.toFixed(2) : '', ivQ(r.stock), ivR(r.avgAfter), r.ref || ''])],
-    foot: ['Total', '', '', ivQ(x.qIn), ivQ(x.qOut), '', '', '', n2(x.pl), x.cOut ? (x.pl / x.cOut * 100).toFixed(2) : '', ivQ(x.last.stock), ivR(x.last.avgAfter), ''],
-    notes: [`Received / bought: ${ivQ(x.qIn)} ${x.K} = Rs. ${n2(x.S(x.ins, 'val'))}`, `Sold: ${ivQ(x.qOut)} ${x.K} = Rs. ${n2(x.S(x.outs, 'val'))} · cost Rs. ${n2(x.cOut)} · profit / loss Rs. ${n2(x.pl)}`,
-      `In hand: ${ivQ(x.last.stock)} ${x.K} · average cost Rs. ${ivR(x.last.avgAfter)} · value Rs. ${n2(r2(Math.max(0, x.last.stock) * x.last.avgAfter))}`, 'Internal – shows your cost and margin.'] };
+
+// ----- PDF / Excel: holdings, deals, margin summary -----
+function ivSections() {
+  const x = ivLast, n = v => r2(v), day = todayISO(), G = (h, k, g) => ({ h: `Margin by ${h}`, sheet: 1, head: [k, 'Deals', 'Sales Rs.', 'Cost Rs.', 'Fees Rs.', 'Profit Rs.', 'Margin %'], body: g.map(v => [v.k, v.n, n(v.val), n(v.cost), n(v.fee), n(v.profit), n(v.margin)]), foot: ['Total', x.T.n, n(x.T.val), n(x.T.cost), n(x.T.fee), n(x.T.profit), n(x.T.margin)] });
+  return [{ h: `Holdings on ${ymdToDmy(day)}`, sheet: 2, head: ['Currency', 'Balance', 'Average cost Rs.', 'My rate Rs.', 'Rate set on', 'Cost Rs.', 'Value Rs.', 'Unrealised profit / loss Rs.', 'In pending deals'], text: [4],
+      body: x.hold.map(v => [v.c, n(v.q), +v.avg.toFixed(4), v.rate || '', v.day ? ymdToDmy(v.day) : 'not set', n(v.cost), v.rate ? n(v.val) : '', v.pl == null ? '' : n(v.pl), Math.abs(v.pend) > 0.005 ? n(v.pend) : '']) },
+    { h: 'Deals', sheet: 0, text: [1, 2, 4, 6, 9, 13, 15], head: ['Date', 'Type', 'Party', 'In', 'In cur.', 'Out', 'Out cur.', 'Rate', 'Fee', 'Fee cur.', 'Cost Rs.', 'Profit Rs.', 'Margin %', 'Status', 'Stock after', 'Reference / notes'],
+      body: [...(x.op ? [[ymdToDmy(x.from), 'Opening stock', '', '', '', '', '', '', '', '', '', '', '', '', `${ivQ(x.op.q)} ${x.K}${x.op.avg ? ' @ ' + ivR(x.op.avg) : ''}`, '']] : []), ...x.rows.map(r => { const s = r.type === 'sell', w = r.type === 'swap';
+        return [ymdToDmy(r.on), ivTypeName(r), r.party || '', n(s ? r.val : r.got), s ? 'INR' : w ? r.cur2 : r.cur, s || w ? n(r.qty) : r.auto ? '' : n(r.val), s || w ? r.cur : r.auto ? '' : 'INR', +r.rate, r.fee || '', r.fee ? r.feeCur : '', n(r.cost), s ? n(r.profit) : w ? `in ${r.cur2} cost` : '', s ? n(r.margin) : '', ivPend(r) ? 'Pending' : 'Settled', ivPend(r) ? 'not counted' : r.after.map(a => `${ivQ(a.q)} ${a.c}${a.avg ? ' @ ' + ivR(a.avg) : ''}`).join(' / '), r.ref || '']; })],
+      foot: [`${x.T.n} settled sale(s)`, '', '', n(x.T.val), 'INR', '', '', '', n(x.T.fee), 'INR', n(x.T.cost), n(x.T.profit), n(x.T.margin), '', '', ''] },
+    G('currency', 'Currency', x.R.cur), G('party', 'Party', x.R.party), G(x.by, x.by === 'month' ? 'Month' : 'Day', x.R.day)];
 }
-$('#ivXls').addEventListener('click', () => exportAs('xlsx', ivSpec()));
-$('#ivPdf').addEventListener('click', () => exportAs('pdf', ivSpec()));
+function ivExport(kind) {
+  const x = ivLast; if (!x || (!x.rows.length && !x.hold.length)) return toast('Nothing to export');
+  const from = x.from || x.rows[0]?.on || todayISO(), to = x.to || todayISO(), S = ivSections(), title = `${x.K || 'Currency'} inventory`, file = exportName(title, from, to, '') + ' (INTERNAL)';
+  const info = listDetails({ title: title + ' – INTERNAL (not for clients or vendors)', whoLbl: 'For', client: 'Your own use only', from, to, sub: x.filt ? `Only: ${x.filt}` : '', notes: ['Weighted average cost. Profit = value of the sale − average cost − fees. Margin % = profit ÷ cost.', 'A swap makes no profit by itself: its cost and fees move into the currency received.', x.pend ? `${x.pend} pending deal(s) are listed but not counted.` : ''].filter(Boolean) });
+  const isNum = v => typeof v === 'number';
+  if (kind === 'pdf') {
+    if (!(window.jspdf?.jsPDF && window.jspdf.jsPDF.API?.autoTable)) return toast('The PDF tool could not load – check the internet connection and reload');
+    const doc = new window.jspdf.jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' }), W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight(), asc = t => String(t).replace(/₹/g, 'Rs. ').replace(/[–—−]/g, '-').replace(/÷/g, '/');
+    const pageNo = () => { doc.setFontSize(8); doc.setFont(undefined, 'normal'); doc.setTextColor(90); doc.text(`Page ${doc.internal.getNumberOfPages()}`, W - 40, H - 16, { align: 'right' }); };
+    let y = 40; const room = need => { if (y + need > H - 36) { doc.addPage(); pageNo(); y = 36; } };
+    doc.setFont(undefined, 'bold'); doc.setFontSize(15); doc.setTextColor(20); doc.text(asc(`${title}, ${periodTxt(from, to)}`), 40, y); doc.setFontSize(9); doc.setTextColor(180, 0, 0); doc.text('INTERNAL - not for clients or vendors', W - 40, y, { align: 'right' }); pageNo();
+    S.forEach(s => { const cell = (v, i) => isNum(v) ? (s.head[i] === 'Deals' ? String(v) : ['Rate', 'Average cost Rs.', 'My rate Rs.'].includes(s.head[i]) ? ivR(v) : pdfNum(v)) : asc(v), right = s.head.map((_, i) => i).filter(i => i && !(s.text || []).includes(i));
+      room(70); doc.setFont(undefined, 'bold'); doc.setFontSize(11); doc.setTextColor(20); doc.text(asc(s.h), 40, y += 22);
+      doc.autoTable({ startY: y + 6, head: [s.head], body: s.body.length ? s.body.map(r => r.map(cell)) : [['None', ...s.head.slice(1).map(() => '')]], foot: s.foot ? [s.foot.map(cell)] : undefined, showFoot: 'lastPage', theme: 'grid', margin: { left: 40, right: 40, top: 36, bottom: 36 }, rowPageBreak: 'avoid',
+        styles: { fontSize: 7.5, cellPadding: 3, overflow: 'linebreak', lineColor: [150, 150, 150], lineWidth: 0.5, textColor: 30 }, headStyles: { fillColor: [40, 40, 40], textColor: 255 }, footStyles: { fillColor: [235, 235, 235], textColor: 20, fontStyle: 'bold' },
+        didParseCell: d => { if (right.includes(d.column.index)) d.cell.styles.halign = 'right'; }, didDrawPage: pageNo });
+      y = doc.lastAutoTable.finalY; });
+    const lines = info.flatMap((t, i) => { doc.setFontSize(i ? 9 : 11); return doc.splitTextToSize(asc(t), W - 80).map(l => [l, i]); }); room(13 * lines.length + 24); y += 18; doc.setDrawColor(150); doc.line(40, y, W - 40, y); y += 4;
+    lines.forEach(([l, i]) => { doc.setFont(undefined, i ? 'normal' : 'bold'); doc.setFontSize(i ? 9 : 11); doc.setTextColor(30); doc.text(l, 40, y += 13); });
+    return doc.save(file + '.pdf');
+  }
+  if (typeof XLSX === 'undefined') return toast('The Excel tool could not load – check the internet connection and reload');
+  const wb = XLSX.utils.book_new();
+  ['Deals', 'Margin summary', 'Holdings'].forEach((name, k) => { const aoa = []; S.filter(s => s.sheet === k).forEach(s => { if (k) aoa.push([s.h]); aoa.push(s.head, ...s.body, ...(s.foot ? [s.foot] : []), []); }); if (!k) aoa.push(...info.map(t => [t]));
+    const ws = XLSX.utils.aoa_to_sheet(aoa), w = Math.max(...aoa.map(r => r.length)); ws['!cols'] = Array.from({ length: w }, (_, i) => ({ wch: Math.min(34, Math.max(9, ...aoa.filter(r => r.length > 1).map(r => String(r[i] ?? '').length)) + 2) }));
+    Object.values(ws).forEach(c => { if (c?.t === 'n' && Math.abs(r2(c.v) - c.v) > 1e-9) { c.z = '#,##0.00##'; c.s = { numFmt: c.z }; } }); // rates keep up to 4 decimals
+    XLSX.utils.book_append_sheet(wb, ws, name); });
+  saveXlsx(wb, file + '.xlsx');
+}
+$('#ivXls').addEventListener('click', () => ivExport('xlsx'));
+$('#ivPdf').addEventListener('click', () => ivExport('pdf'));
 
 function renderAll() {
   renderWho();

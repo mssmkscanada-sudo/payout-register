@@ -77,7 +77,7 @@
   @media (max-width: 1000px) { header .who { display: none; } }
   @media (max-width: 899.98px) {
     header { gap: 8px; min-height: 52px; }
-    header h1 { flex: 0 1 auto; min-width: 0; font-size: 15px; }
+    header h1 { flex: 0 1 auto; min-width: 0; }
     .navRight { gap: 4px; }
     #navBtn { display: flex; }
     nav { display: none; position: absolute; top: 100%; left: 0; right: 0; padding: 4px 0 12px; background: var(--card); border-bottom: 1px solid var(--line); box-shadow: 0 12px 24px rgba(0,0,0,.14); max-height: calc(100vh - 53px); max-height: calc(100dvh - 53px); overflow-y: auto; }
@@ -96,23 +96,55 @@
   .gear { display: flex; align-items: center; padding: 8px; margin-left: auto; color: var(--muted); border-radius: 50%; }
   .gear:hover { color: var(--ink); background: var(--line); }
   .gear.active { color: var(--accent); }
-  /* floating calculator */
-  .calcIco { display: flex; align-items: center; padding: 12px 10px 9px; color: var(--muted); border-bottom: 3px solid transparent; }
-  .calcIco:hover { color: var(--ink); }
-  .calcIco.on { color: var(--accent); border-bottom-color: var(--accent); }
-  #calcBox { position: fixed; z-index: 900; width: 380px; max-width: calc(100vw - 16px); max-height: calc(100vh - 16px); overflow: auto; background: var(--card); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 10px 32px rgba(0,0,0,.22); display: none; }
-  #calcBox.open { display: block; }
-  #calcHead { display: flex; align-items: center; gap: 8px; padding: 8px 10px; background: #1f2430; color: #fff; border-radius: 10px 10px 0 0; cursor: move; user-select: none; }
-  #calcHead b { flex: 1; } #calcHead button { background: transparent; color: #fff; border: 0; padding: 2px 6px; font-size: 16px; cursor: pointer; }
-  #calcBox .cBody { padding: 10px 12px; }
-  #calcBox input, #calcBox select { box-sizing: border-box; }
-  .cRow { display: grid; grid-template-columns: 1fr 86px 26px; gap: 6px; align-items: center; margin-bottom: 4px; }
-  .cStep { border-top: 1px dashed var(--line); padding-top: 6px; margin-top: 6px; }
-  .cStep .cRate { display: grid; grid-template-columns: auto 1fr auto 30px; gap: 6px; align-items: center; font-size: 12px; }
-  .cRes { font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
-  .cWork { font-size: 11px; color: var(--muted); font-family: ui-monospace, Consolas, monospace; }
-  .cKeys { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin-top: 6px; } .cKeys button { padding: 8px 0; font-weight: 600; }
-  .cHist div { font-size: 12px; padding: 4px 0; border-bottom: 1px solid var(--line); cursor: pointer; } .cHist div:hover { color: var(--accent); }
+  /* floating calculator: a round button in the corner, the panel above it (a sheet from the bottom on phones) */
+  #calcBtn { position: fixed; right: 20px; bottom: 20px; z-index: 1501; width: 56px; height: 56px; padding: 0; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 50%; background: var(--accent); color: #fff; box-shadow: 0 4px 14px rgba(20,25,35,.28); cursor: pointer; transition: transform .15s, box-shadow .15s; }
+  #calcBtn:hover { box-shadow: 0 6px 20px rgba(20,25,35,.36); transform: translateY(-1px); }
+  #calcBtn:focus-visible { outline: 3px solid #a9bff3; outline-offset: 2px; }
+  #calcBtn .x, #calcBtn.on .c { display: none; } #calcBtn.on .x { display: block; }
+  #calcBox { position: fixed; right: 20px; bottom: 88px; z-index: 1500; width: 380px; max-width: calc(100vw - 16px); max-height: calc(100vh - 100px); max-height: calc(100dvh - 100px); display: flex; flex-direction: column; background: var(--card); color: var(--ink); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 14px 40px rgba(20,25,35,.2); overflow: hidden; text-align: left;
+    visibility: hidden; opacity: 0; transform: translateY(14px) scale(.97); transform-origin: bottom right; transition: opacity .18s ease, transform .18s ease, visibility 0s .18s; }
+  #calcBox.open { visibility: visible; opacity: 1; transform: none; transition: opacity .18s ease, transform .18s ease, visibility 0s; }
+  #calcHead { flex: none; display: flex; align-items: center; gap: 4px; padding: 10px 10px 10px 16px; border-bottom: 1px solid var(--line); cursor: move; user-select: none; touch-action: none; }
+  #calcHead b { flex: 1; font-size: 15px; }
+  #calcHead button { border: 0; background: none; color: var(--muted); padding: 5px 8px; font-size: 13px; font-weight: 600; border-radius: 6px; white-space: nowrap; }
+  #calcHead button:hover { background: var(--bg); color: var(--ink); } #calcHead #calcClear { color: var(--accent); } #calcHead #calcClose { font-size: 16px; line-height: 1; padding: 7px 9px; }
+  #calcBox .cBody { padding: 12px 16px 16px; overflow-y: auto; overscroll-behavior: contain; }
+  #calcBox input { box-sizing: border-box; width: 100%; min-width: 0; height: 38px; font-size: 15px; font-variant-numeric: tabular-nums; border-radius: 8px; }
+  #calcBox input:focus { outline: 2px solid var(--accent); outline-offset: -1px; border-color: var(--accent); }
+  #calcBox button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  #calcBig { display: block; width: 100%; text-align: left; padding: 12px 14px; margin-bottom: 12px; border: 1px solid #dbe5fd; border-radius: 12px; background: #f1f5ff; cursor: copy; }
+  #calcBig:hover { border-color: var(--accent); }
+  #calcBig .s { display: flex; justify-content: space-between; gap: 10px; font-size: 12px; color: var(--muted); } #calcBig .s span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #calcBig .s span:last-child { flex: none; color: var(--accent); font-weight: 600; }
+  #calcBig .v { font-size: 30px; line-height: 1.25; font-weight: 800; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; } #calcBig .v.l { font-size: 23px; } #calcBig .v.xl { font-size: 18px; }
+  #calcBox #calcTabs { display: flex; gap: 3px; padding: 3px; margin-bottom: 12px; border: 0; border-radius: 10px; background: #eceff4; }
+  #calcBox #calcTabs button { flex: 1; border: 0; border-radius: 8px; background: none; color: var(--muted); font-weight: 600; padding: 6px 8px; } #calcBox #calcTabs button:hover { color: var(--ink); }
+  #calcBox #calcTabs button.on { background: var(--card); color: var(--accent); box-shadow: 0 1px 3px rgba(20,25,35,.14); }
+  .cRow { display: grid; grid-template-columns: minmax(0, 1fr) 92px 34px; gap: 4px 8px; align-items: center; }
+  .cRow label { font-size: 12px; color: var(--muted); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cRow button { width: 34px; height: 38px; padding: 0; border-radius: 8px; color: var(--muted); } .cRow button:hover { color: var(--accent); }
+  .cRow .cDel { height: 22px; border: 0; background: none; font-size: 12px; } .cRow .cDel:hover { color: var(--bad); }
+  .cRow input[maxlength] { text-transform: uppercase; font-weight: 600; } .cRow input::placeholder { font-weight: 400; color: #a5adba; }
+  .cStep { border-top: 1px solid var(--line); padding-top: 8px; margin-top: 12px; }
+  .cRes { margin-top: 6px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .cWork { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  .cBtns { display: flex; gap: 8px; margin-top: 14px; } #calcBox .cBtns button { flex: 1; padding: 8px 6px; border-radius: 8px; font-weight: 600; white-space: nowrap; }
+  .cKeys { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 12px; }
+  #calcBox .cKeys button { height: 44px; padding: 0; border-radius: 10px; font-size: 17px; font-weight: 600; background: var(--bg); } #calcBox .cKeys button:hover { border-color: #b9c0cc; background: #eef0f4; } #calcBox .cKeys button:active { transform: scale(.96); }
+  #calcBox .cKeys button.op { background: #eef3ff; border-color: #dbe5fd; color: var(--accent); } #calcBox .cKeys button.clr { color: var(--bad); } #calcBox .cKeys button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .cHistT { margin: 18px 0 4px; font-size: 13px; font-weight: 700; } .cHistT .note { font-weight: 400; }
+  #calcBox .cHist button { display: flex; width: 100%; gap: 10px; justify-content: space-between; align-items: baseline; padding: 8px; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: none; font-size: 13px; font-variant-numeric: tabular-nums; text-align: left; }
+  #calcBox .cHist button:last-child { border-bottom: 0; } #calcBox .cHist button:hover { background: var(--bg); } .cHist span { color: var(--muted); overflow-wrap: anywhere; } .cHist b { flex: none; max-width: 60%; overflow-wrap: anywhere; text-align: right; }
+  @media (max-width: 1100px) { dialog { max-height: calc(100vh - 176px); max-height: calc(100dvh - 176px); } } /* dialogs end above the calculator button */
+  @media (max-width: 599.98px) {
+    #calcBtn { right: 16px; bottom: calc(16px + env(safe-area-inset-bottom)); width: 52px; height: 52px; }
+    #calcBox { left: 0; right: 0; bottom: var(--calcKb, 0px); width: 100%; max-width: none; max-height: calc(88vh - var(--calcKb, 0px)); max-height: calc(88dvh - var(--calcKb, 0px)); border-width: 1px 0 0; border-radius: 16px 16px 0 0; box-shadow: 0 -10px 36px rgba(20,25,35,.22); opacity: 1; transform: translateY(100%); transition: transform .24s ease, visibility 0s .24s; }
+    #calcBox.open { transition: transform .24s ease, visibility 0s; }
+    #calcHead { cursor: default; touch-action: auto; } #calcHead #calcReset { display: none; }
+    #calcBox .cBody { padding-bottom: 88px; } /* the last line clears the button */
+    #calcBox input { font-size: 16px; height: 42px; } .cRow button { height: 42px; } #calcBox .cKeys button { height: 48px; }
+  }
+  @media (prefers-reduced-motion: reduce) { #calcBtn, #calcBox, #calcBox.open { transition: none; } }
   #dzRows tr.tick { background: #fdecec; }
   section[data-page="summary"].nxOn > :not(#exTabs):not(#nxView) { display: none !important; }
   section[data-page="summary"]:not(.nxOn) > #nxView { display: none; }
@@ -124,7 +156,7 @@
   .stab { display: none; }
   .stab.show { display: block; }
   .who { color: var(--muted); font-size: 13px; }
-  main { padding: 20px 24px; max-width: 1500px; margin: 0 auto; }
+  main { padding: 20px 24px 96px; max-width: 1500px; margin: 0 auto; }
   section[data-page] { display: none; }
   section[data-page].show { display: block; }
   /* client statement (customer-statement style) */
@@ -241,7 +273,7 @@
   dialog .cm select { width: auto; }
   .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
   .note { font-size: 12px; color: var(--muted); }
-  .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: #1d2433; color: #fff; padding: 10px 18px; border-radius: 8px; opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 20; }
+  .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: #1d2433; color: #fff; padding: 10px 18px; border-radius: 8px; opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 2000; }
   .toast.show { opacity: 1; }
   .copy { cursor: copy; border-bottom: 1px dotted #b9c0cc; }
   .setrow { display: flex; gap: 12px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
@@ -292,7 +324,6 @@
   </nav>
   <span class="who" id="who"></span>
   <div class="navRight">
-    <a href="#" id="calcBtn" class="calcIco" title="Calculator – currency conversion" aria-label="Calculator"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="8" y1="6" x2="16" y2="6"/><line x1="8" y1="11" x2="8" y2="11.01"/><line x1="12" y1="11" x2="12" y2="11.01"/><line x1="16" y1="11" x2="16" y2="11.01"/><line x1="8" y1="15" x2="8" y2="15.01"/><line x1="12" y1="15" x2="12" y2="15.01"/><line x1="16" y1="15" x2="16" y2="18"/><line x1="8" y1="18" x2="12" y2="18"/></svg></a>
     <a href="#settings" data-nav="settings" class="gear" title="Settings" aria-label="Settings"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></a>
   </div>
 </header>
@@ -1143,28 +1174,32 @@
   </section>
 </main>
 <!-- Floating calculator: currency chain (e.g. AED → CAD → INR) and a simple keypad. Saves nothing into the books. -->
-<div id="calcBox" role="dialog" aria-label="Calculator">
-  <div id="calcHead"><b>Currency calculator</b><button id="calcClose" title="Close">✕</button></div>
+<div id="calcBox" role="dialog" aria-labelledby="calcTitle">
+  <div id="calcHead"><b id="calcTitle">Calculator</b><button type="button" id="calcReset" title="Put the calculator back above its button" hidden>Reset position</button><button type="button" id="calcClear" title="Clear the amounts, currencies and rates">Clear</button><button type="button" id="calcClose" title="Close (Esc)" aria-label="Close">✕</button></div>
   <div class="cBody">
-    <div class="seg" id="calcTabs" style="display:flex; margin-bottom:8px"><button data-ct="chain" class="on" style="flex:1">Currency chain</button><button data-ct="keys" style="flex:1">Calculator</button></div>
+    <button type="button" id="calcBig" title="Click to copy"><span class="s"><span id="calcBigS"></span><span id="calcBigC">Copy</span></span><span class="v" id="calcBigV" style="display:block" aria-live="polite">–</span></button>
+    <div class="seg" id="calcTabs"><button type="button" data-ct="chain" class="on" aria-pressed="true">Currency chain</button><button type="button" data-ct="keys" aria-pressed="false">Calculator</button></div>
     <div id="calcChain">
-      <label class="f">Amount</label>
-      <div class="cRow"><input id="calcAmt" type="text" inputmode="decimal" placeholder="5000"><input id="calcCur" list="calcCurs" maxlength="6" style="text-transform:uppercase" placeholder="AED"><span></span></div>
+      <div class="cRow"><label for="calcAmt">Amount</label><label for="calcCur">Currency</label><span></span>
+        <input id="calcAmt" type="text" inputmode="decimal" placeholder="5000" autocomplete="off"><input id="calcCur" list="calcCurs" maxlength="6" placeholder="AED" autocomplete="off"><span></span></div>
       <datalist id="calcCurs"><option>INR</option><option>CAD</option><option>USD</option><option>USDT</option><option>AED</option><option>GBP</option><option>EUR</option><option>AUD</option><option>SAR</option><option>QAR</option><option>KWD</option><option>OMR</option><option>SGD</option><option>NZD</option></datalist>
       <div id="calcSteps"></div>
-      <div style="display:flex; gap:6px; margin-top:8px; flex-wrap:wrap"><button id="calcAdd">+ Add step</button><span class="grow" style="flex:1"></span><button id="calcCopy">Copy result</button><button id="calcCopyAll">Copy working</button></div>
-      <div class="note" style="margin-top:6px">Rates fill in from the last rate used for that pair, else from your ₹ rates. Type over any rate – it is remembered. "DT" = USDT.</div>
+      <div class="cBtns"><button type="button" id="calcAdd">+ Add step</button><button type="button" id="calcCopy">Copy result</button><button type="button" id="calcCopyAll">Copy working</button></div>
+      <div class="note" style="margin-top:8px">Rates fill in from the last rate used for that pair, else from your ₹ rates. Type over any rate – it is remembered. "DT" = USDT.</div>
     </div>
     <div id="calcKeys" style="display:none">
-      <input id="calcExpr" type="text" placeholder="e.g. 5000*0.3712" style="width:100%; font-size:16px" autocomplete="off">
-      <div class="cRes" id="calcOut" style="margin-top:4px">0</div>
+      <input id="calcExpr" type="text" placeholder="e.g. 5000*0.3712" aria-label="Sum to work out" autocomplete="off">
       <div class="cKeys" id="calcPad"></div>
-      <div style="display:flex; gap:6px; margin-top:6px"><button id="calcUse" style="flex:1">Use in chain</button><button id="calcCopyK" style="flex:1">Copy</button></div>
+      <div class="cBtns"><button type="button" id="calcUse">Use in chain</button><button type="button" id="calcCopyK">Copy result</button></div>
     </div>
-    <h4 style="margin:12px 0 4px">History <span class="note" style="font-weight:400">(last 10 – click to open)</span></h4>
+    <div class="cHistT">History <span class="note">last 10 · click to open</span></div>
     <div class="cHist" id="calcHist"></div>
   </div>
 </div>
+<button type="button" id="calcBtn" title="Calculator (Alt+C)" aria-label="Calculator" aria-expanded="false" aria-controls="calcBox">
+  <svg class="c" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="8" y1="6" x2="16" y2="6"/><line x1="8" y1="11" x2="8" y2="11.01"/><line x1="12" y1="11" x2="12" y2="11.01"/><line x1="16" y1="11" x2="16" y2="11.01"/><line x1="8" y1="15" x2="8" y2="15.01"/><line x1="12" y1="15" x2="12" y2="15.01"/><line x1="16" y1="15" x2="16" y2="18"/><line x1="8" y1="18" x2="12" y2="18"/></svg>
+  <svg class="x" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg>
+</button>
 
 <!-- Upload confirm -->
 <dialog id="upDlg" style="max-width:680px">
@@ -7288,8 +7323,11 @@ function calcEval(s) {
 const cFmt = v => Number.isFinite(v) ? v.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '–';
 // a rate shown cleanly: 60.9999993 (from flipping twice) shows as 61
 const cRateFmt = v => { const n = +v; if (!n) return ''; for (let d = 0; d <= 9; d++) { const t = +n.toFixed(d); if (Math.abs(n - t) <= Math.abs(n) * 2e-8) return String(t); } return String(+n.toPrecision(8)); };
-const calcS = () => settings.calc ||= { amt: '', cur: 'AED', steps: [{ cur: 'CAD', rate: '', inv: false, auto: true }, { cur: 'INR', rate: '', inv: false, auto: true }] };
-let calcSaveT = null; const calcSave = () => { clearTimeout(calcSaveT); calcSaveT = setTimeout(save, 400); };
+// What is typed, the tab, open/closed and the place it was dragged to: kept on this device only (not in the books or the online copy).
+// Remembered rates and History are in settings, as before.
+const calcUi = loadJSON(STORE + '.calcUi', null) || { S: settings.calc || null, expr: '', tab: 'chain', open: false, at: null };
+const calcS = () => calcUi.S ||= { amt: '', cur: 'AED', steps: [{ cur: 'CAD', rate: '', inv: false, auto: true }, { cur: 'INR', rate: '', inv: false, auto: true }] };
+const calcSave = () => { try { localStorage.setItem(STORE + '.calcUi', JSON.stringify(calcUi)); } catch { /* storage full: it still works until the page is closed */ } };
 // the chain worked out: each step's amount and the effective rate (1 FROM = r TO)
 function calcRun() {
   const S = calcS(); let amt = calcEval(S.amt), from = cNorm(S.cur);
@@ -7303,43 +7341,98 @@ function calcFillRates() { // fill the rates that were filled in automatically (
 function calcBuild() { // the step boxes (rebuilt when a step is added / removed / its currency changes)
   const S = calcS(); $('#calcAmt').value = S.amt; $('#calcCur').value = S.cur;
   $('#calcSteps').innerHTML = S.steps.map((st, i) => `<div class="cStep" data-i="${i}">
-    <div class="cRow"><span class="cRes" data-res></span><input class="cCur" list="calcCurs" maxlength="6" style="text-transform:uppercase" value="${esc(st.cur)}" placeholder="INR"><button class="cDel" title="Remove this step">✕</button></div>
-    <div class="cRate"><span data-l></span><input class="cRateIn" type="text" inputmode="decimal" value="${esc(st.rate)}" placeholder="rate"><span data-r></span><button class="cFlip" title="Write the rate the other way round">⇄</button></div>
-    <div class="cWork" data-w></div></div>`).join('');
+    <div class="cRow"><label for="cR${i}" data-l></label><label for="cC${i}">Converts to</label><button type="button" class="cDel" title="Remove this step" aria-label="Remove this step">✕</button>
+      <input id="cR${i}" class="cRateIn" type="text" inputmode="decimal" autocomplete="off" value="${esc(st.rate)}" placeholder="Rate"><input id="cC${i}" class="cCur" list="calcCurs" maxlength="6" autocomplete="off" value="${esc(st.cur)}" placeholder="INR"><button type="button" class="cFlip" title="Write the rate the other way round" aria-label="Write the rate the other way round">⇄</button></div>
+    <div class="cRes" data-res></div><div class="cWork" data-w></div></div>`).join('');
   calcUpdate();
 }
 function calcUpdate() { // results and working only – the boxes keep focus while you type
   const S = calcS(), R = calcRun();
   document.querySelectorAll('#calcSteps .cStep').forEach((el, i) => { const x = R[i], st = S.steps[i]; if (!x) return;
-    el.querySelector('[data-l]').textContent = `1 ${st.inv ? x.to || '?' : x.from || '?'} =`; el.querySelector('[data-r]').textContent = st.inv ? x.from : x.to;
-    el.querySelector('[data-res]').textContent = Number.isFinite(x.outAmt) ? `${cFmt(x.outAmt)} ${x.to}` : '–';
-    el.querySelector('[data-w]').textContent = Number.isFinite(x.outAmt) ? `${cFmt(x.inAmt)} ${x.from} × ${cRateFmt(x.rate)} = ${cFmt(x.outAmt)} ${x.to}` : x.rate ? '' : `Enter the rate: 1 ${st.inv ? x.to : x.from} = ? ${st.inv ? x.from : x.to}`; });
+    el.querySelector('[data-l]').textContent = `Rate: 1 ${st.inv ? x.to || '?' : x.from || '?'} = ? ${st.inv ? x.from || '?' : x.to || '?'}`;
+    el.querySelector('[data-res]').textContent = Number.isFinite(x.outAmt) ? `= ${cFmt(x.outAmt)} ${x.to}` : '';
+    el.querySelector('[data-w]').textContent = Number.isFinite(x.outAmt) ? `${cFmt(x.inAmt)} ${x.from} × ${cRateFmt(x.rate)}` : x.rate ? '' : `Enter the rate: 1 ${st.inv ? x.to : x.from} = ? ${st.inv ? x.from : x.to}`; });
+  calcBigShow();
+}
+function calcBigShow() { // the big result of the open tab
+  let v, s;
+  if (calcUi.tab === 'keys') { const e = $('#calcExpr').value.trim(), n = calcEval(e); v = e ? Number.isFinite(n) ? cFmt(n) : '…' : '0'; s = e || 'Result'; }
+  else { const S = calcS(), R = calcRun(), x = R[R.length - 1], a = calcEval(S.amt); v = Number.isFinite(x?.outAmt) ? `${cFmt(x.outAmt)} ${x.to}` : '–'; s = !Number.isFinite(a) ? 'Type an amount' : `${cFmt(a)} ${cNorm(S.cur)} →`; }
+  const el = $('#calcBigV'); el.textContent = v; el.className = 'v' + (v.length > 24 ? ' xl' : v.length > 17 ? ' l' : ''); $('#calcBigS').textContent = s;
 }
 const calcLines = () => { const R = calcRun().filter(x => Number.isFinite(x.outAmt)); return R.map(x => `${cFmt(x.inAmt)} ${x.from} × ${cRateFmt(x.rate)} = ${cFmt(x.outAmt)} ${x.to}`); };
 function calcHistAdd(h) { const H = settings.calcHist ||= []; if (H[0]?.t === h.t) return; H.unshift(h); H.length = Math.min(H.length, 10); calcHistRender(); save(); }
-function calcHistRender() { $('#calcHist').innerHTML = (settings.calcHist || []).map((h, i) => `<div data-h="${i}">${esc(h.t)}</div>`).join('') || '<span class="note">Nothing yet – copied results show here.</span>'; }
+function calcHistRender() {
+  $('#calcHist').innerHTML = (settings.calcHist || []).map((h, i) => { const t = String(h.t), sep = h.s ? ' → ' : ' = ', k = t.lastIndexOf(sep);
+    return `<button type="button" data-h="${i}"><span>${esc(k < 0 ? t : t.slice(0, k) + sep)}</span><b>${esc(k < 0 ? '' : t.slice(k + sep.length))}</b></button>`; }).join('') || '<span class="note">Nothing yet – copied results show here.</span>';
+}
 function calcCopy(text) {
   if (!text) return toast('Nothing to copy yet');
-  (navigator.clipboard?.writeText(text) || Promise.reject()).then(() => toast('Copied'), () => { const t = document.createElement('textarea'); t.value = text; document.body.appendChild(t); t.select(); document.execCommand('copy'); t.remove(); toast('Copied'); });
+  const ok = () => { toast('Copied'); const c = $('#calcBigC'); c.textContent = 'Copied ✓'; clearTimeout(c._t); c._t = setTimeout(() => c.textContent = 'Copy', 1500); };
+  (navigator.clipboard?.writeText(text) || Promise.reject()).then(ok, () => { const t = document.createElement('textarea'), f = document.activeElement; t.value = text; calcBox.append(t); t.select(); document.execCommand('copy'); t.remove(); f?.focus?.({ preventScroll: true }); ok(); });
 }
-function calcOpen(on) {
-  const box = $('#calcBox'); box.classList.toggle('open', on); $('#calcBtn').classList.toggle('on', on); settings.calcOpen = on; calcSave();
-  if (!on) return;
-  const p = settings.calcPos || { x: innerWidth - 400, y: 70 };
-  box.style.left = Math.max(8, Math.min(p.x, innerWidth - box.offsetWidth - 8)) + 'px'; box.style.top = Math.max(8, Math.min(p.y, innerHeight - 60)) + 'px';
-  calcFillRates(); calcBuild(); calcHistRender(); calcPadRender();
+const calcBox = $('#calcBox'), calcFab = $('#calcBtn'), calcPhone = matchMedia('(max-width: 599.98px)');
+const calcIsOpen = () => calcBox.classList.contains('open');
+let calcPrev = null; // where the cursor was before opening
+function calcPlace() { // where it was dragged to (kept inside the window), else just above the button
+  const at = calcPhone.matches ? null : calcUi.at, s = calcBox.style; $('#calcReset').hidden = !at;
+  if (!at) { s.left = s.top = s.right = s.bottom = s.maxHeight = ''; return; }
+  const x = Math.max(8, Math.min(at.x, document.documentElement.clientWidth - calcBox.offsetWidth - 8)), y = Math.max(8, Math.min(at.y, innerHeight - 160));
+  s.right = s.bottom = 'auto'; s.left = x + 'px'; s.top = y + 'px'; s.maxHeight = innerHeight - y - 8 + 'px';
 }
-$('#calcBtn').addEventListener('click', e => { e.preventDefault(); calcOpen(!$('#calcBox').classList.contains('open')); });
+function calcTab(t, focus) {
+  calcUi.tab = t; document.querySelectorAll('#calcTabs button').forEach(b => { b.classList.toggle('on', b.dataset.ct === t); b.setAttribute('aria-pressed', b.dataset.ct === t); });
+  $('#calcChain').style.display = t === 'chain' ? '' : 'none'; $('#calcKeys').style.display = t === 'keys' ? '' : 'none'; calcBigShow();
+  if (focus && !calcPhone.matches) $(t === 'keys' ? '#calcExpr' : '#calcAmt').focus({ preventScroll: true });
+}
+function calcOpen(on, focus = true) {
+  if (on === calcIsOpen()) return;
+  if (on) {
+    calcPrev = calcBox.contains(document.activeElement) ? null : document.activeElement;
+    calcFillRates(); calcBuild(); calcHistRender(); calcPlace();
+  } else if (calcBox.contains(document.activeElement)) { // leaving a box first keeps a rate just typed
+    document.activeElement.blur(); (!calcPhone.matches && calcPrev?.isConnected && calcPrev !== document.body ? calcPrev : calcFab).focus({ preventScroll: true });
+  }
+  calcBox.classList.toggle('open', on); calcFab.classList.toggle('on', on); calcFab.setAttribute('aria-expanded', on);
+  calcFab.title = on ? 'Close the calculator (Alt+C or Esc)' : 'Calculator (Alt+C)';
+  calcUi.open = on; calcSave(); if (on) calcTab(calcUi.tab, focus);
+}
+calcFab.addEventListener('click', () => calcOpen(!calcIsOpen()));
 $('#calcClose').addEventListener('click', () => calcOpen(false));
-// drag by the title bar
+$('#calcBig').addEventListener('click', () => $(calcUi.tab === 'keys' ? '#calcCopyK' : '#calcCopy').click());
+$('#calcClear').addEventListener('click', () => { calcUi.S = null; calcUi.expr = $('#calcExpr').value = ''; calcFillRates(); calcBuild(); calcSave(); calcTab(calcUi.tab, true); });
+$('#calcReset').addEventListener('click', () => { calcUi.at = null; calcPlace(); calcSave(); });
+// Alt+C opens and closes it anywhere; Esc closes it (before anything under it)
+addEventListener('keydown', e => {
+  if (e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && (e.code === 'KeyC' || e.key === 'c')) { if ($('#cloudGate')) return; e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) calcOpen(!calcIsOpen()); }
+  else if (e.key === 'Escape' && calcIsOpen()) {
+    if (!calcBox.contains(document.activeElement) && (document.querySelector('.navGrp.open, header.navOpen') || $('#neSug')?.offsetParent)) return; // an open menu or list closes first
+    e.preventDefault(); e.stopImmediatePropagation(); calcOpen(false);
+  }
+}, true);
+// drag by the header
 $('#calcHead').addEventListener('pointerdown', e => {
-  if (e.target.closest('button')) return; const box = $('#calcBox'), sx = e.clientX - box.offsetLeft, sy = e.clientY - box.offsetTop;
-  const mv = ev => { box.style.left = Math.max(0, Math.min(ev.clientX - sx, innerWidth - 60)) + 'px'; box.style.top = Math.max(0, Math.min(ev.clientY - sy, innerHeight - 40)) + 'px'; };
-  const up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); settings.calcPos = { x: box.offsetLeft, y: box.offsetTop }; calcSave(); };
-  addEventListener('pointermove', mv); addEventListener('pointerup', up);
+  if (e.button || calcPhone.matches || e.target.closest('button')) return; const head = e.currentTarget, b = calcBox.getBoundingClientRect(), sx = e.clientX - b.left, sy = e.clientY - b.top; let moved = false;
+  const mv = ev => { if (!moved && Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) < 4) return; moved = true; calcUi.at = { x: ev.clientX - sx, y: ev.clientY - sy }; calcPlace(); };
+  const up = () => { head.removeEventListener('pointermove', mv); head.removeEventListener('pointerup', up); head.removeEventListener('pointercancel', up); if (moved) { calcUi.at = { x: calcBox.offsetLeft, y: calcBox.offsetTop }; calcSave(); } };
+  head.setPointerCapture(e.pointerId); head.addEventListener('pointermove', mv); head.addEventListener('pointerup', up); head.addEventListener('pointercancel', up);
 });
-$('#calcTabs').addEventListener('click', e => { const t = e.target.dataset.ct; if (!t) return; document.querySelectorAll('#calcTabs button').forEach(b => b.classList.toggle('on', b.dataset.ct === t));
-  $('#calcChain').style.display = t === 'chain' ? '' : 'none'; $('#calcKeys').style.display = t === 'keys' ? '' : 'none'; if (t === 'keys') $('#calcExpr').focus(); });
+addEventListener('resize', () => { if (calcIsOpen()) calcPlace(); });
+// on a phone the sheet stays above the on-screen keyboard
+window.visualViewport?.addEventListener('resize', () => { const v = visualViewport; calcBox.style.setProperty('--calcKb', calcPhone.matches && v.scale === 1 ? Math.max(0, Math.round(innerHeight - v.height - v.offsetTop)) + 'px' : '0px'); });
+// a pop-up dialog covers the whole page: the calculator moves into the top one, so it can be used there too
+let calcStack = [];
+function calcHost() {
+  const open = [...document.querySelectorAll('dialog[open]')].filter(d => d.matches(':modal'));
+  calcStack = calcStack.filter(d => open.includes(d)); open.forEach(d => { if (!calcStack.includes(d)) calcStack.push(d); });
+  const host = calcStack[calcStack.length - 1] || document.body; if (calcFab.parentNode === host) return;
+  const body = calcBox.querySelector('.cBody'), y = body.scrollTop; host.append(calcBox, calcFab); body.scrollTop = y;
+}
+new MutationObserver(calcHost).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['open'] });
+new MutationObserver(calcHost).observe(document.body, { childList: true });
+// keys and clicks in it are not meant for the dialog or page behind (e.g. Enter = save the entry)
+['keydown', 'keyup', 'input', 'change', 'click', 'focusin', 'focusout'].forEach(t => [calcBox, calcFab].forEach(el => el.addEventListener(t, e => e.stopPropagation())));
+$('#calcTabs').addEventListener('click', e => { const t = e.target.dataset.ct; if (t) { calcTab(t, true); calcSave(); } });
 $('#calcAmt').addEventListener('input', e => { calcS().amt = e.target.value; calcUpdate(); calcSave(); });
 $('#calcCur').addEventListener('change', e => { calcS().cur = cNorm(e.target.value); calcFillRates(); calcBuild(); calcSave(); });
 $('#calcAdd').addEventListener('click', () => { const S = calcS(), last = S.steps.length ? cNorm(S.steps[S.steps.length - 1].cur) : cNorm(S.cur);
@@ -7352,27 +7445,28 @@ $('#calcSteps').addEventListener('input', e => { const el = e.target.closest('.c
 $('#calcSteps').addEventListener('change', e => { const el = e.target.closest('.cStep'); if (!el) return; const S = calcS(), st = S.steps[+el.dataset.i];
   if (e.target.classList.contains('cCur')) { st.cur = cNorm(e.target.value); st.auto = true; calcFillRates(); calcBuild(); calcSave(); return; }
   if (e.target.classList.contains('cRateIn')) { // remember the rate typed for this pair
-    const x = calcRun()[+el.dataset.i]; if (x?.rate && x.from && x.to && x.from !== x.to) { const R = settings.calcRates ||= {}; R[x.from + '>' + x.to] = x.rate; delete R[x.to + '>' + x.from]; calcSave(); } } });
+    const x = calcRun()[+el.dataset.i]; if (x?.rate && x.from && x.to && x.from !== x.to) { const R = settings.calcRates ||= {}; R[x.from + '>' + x.to] = x.rate; delete R[x.to + '>' + x.from]; calcSave(); save(); } } });
 const calcSnap = () => JSON.parse(JSON.stringify(calcS()));
 $('#calcCopy').addEventListener('click', () => { const R = calcRun(), x = R[R.length - 1]; if (!x || !Number.isFinite(x.outAmt)) return toast('Fill in the amount and the rates first');
   const S = calcS(); calcCopy(`${cFmt(x.outAmt)} ${x.to}`); calcHistAdd({ t: `${cFmt(calcEval(S.amt))} ${cNorm(S.cur)} → ${cFmt(x.outAmt)} ${x.to}`, s: calcSnap() }); });
 $('#calcCopyAll').addEventListener('click', () => { const L = calcLines(); if (!L.length) return toast('Fill in the amount and the rates first');
   calcCopy(L.join('\n')); const R = calcRun(), x = R[R.length - 1], S = calcS(); if (Number.isFinite(x?.outAmt)) calcHistAdd({ t: `${cFmt(calcEval(S.amt))} ${cNorm(S.cur)} → ${cFmt(x.outAmt)} ${x.to}`, s: calcSnap() }); });
 $('#calcHist').addEventListener('click', e => { const h = (settings.calcHist || [])[+e.target.closest('[data-h]')?.dataset.h]; if (!h) return;
-  if (h.s) { settings.calc = JSON.parse(JSON.stringify(h.s)); $('#calcTabs [data-ct="chain"]').click(); calcBuild(); } else if (h.e) { $('#calcTabs [data-ct="keys"]').click(); $('#calcExpr').value = h.e; calcKeyUpdate(); } calcSave(); });
+  if (h.s) { calcUi.S = JSON.parse(JSON.stringify(h.s)); calcTab('chain'); calcBuild(); } else if (h.e) { $('#calcExpr').value = h.e; calcTab('keys'); calcKeyUpdate(); } calcSave(); calcBox.querySelector('.cBody').scrollTop = 0; });
 // keypad
 const CALC_KEYS = ['7', '8', '9', '÷', '4', '5', '6', '×', '1', '2', '3', '−', '0', '.', '%', '+', 'C', '(', ')', '='];
-function calcPadRender() { $('#calcPad').innerHTML = CALC_KEYS.map(k => `<button data-k="${k}"${k === '=' ? ' class="primary"' : ''}>${k}</button>`).join(''); }
-function calcKeyUpdate() { const v = calcEval($('#calcExpr').value); $('#calcOut').textContent = $('#calcExpr').value.trim() ? (Number.isFinite(v) ? cFmt(v) : '…') : '0'; return v; }
+$('#calcPad').innerHTML = CALC_KEYS.map(k => `<button type="button" data-k="${k}"${k === '=' ? ' class="primary"' : k === 'C' ? ' class="clr"' : '÷×−+%()'.includes(k) ? ' class="op"' : ''}>${k}</button>`).join('');
+$('#calcExpr').value = calcUi.expr || '';
+function calcKeyUpdate() { calcUi.expr = $('#calcExpr').value; calcSave(); calcBigShow(); return calcEval(calcUi.expr); }
 function calcKeyDone() { const v = calcKeyUpdate(); if (!Number.isFinite(v)) return; const e = $('#calcExpr').value.trim(); calcHistAdd({ t: `${e} = ${cFmt(v)}`, e }); }
 $('#calcPad').addEventListener('click', e => { const k = e.target.dataset.k; if (!k) return; const x = $('#calcExpr');
-  if (k === 'C') x.value = ''; else if (k === '=') return calcKeyDone(); else x.value += k; calcKeyUpdate(); x.focus(); });
+  if (k === 'C') x.value = ''; else if (k === '=') return calcKeyDone(); else x.value += k; calcKeyUpdate(); if (!calcPhone.matches) x.focus(); }); // on a phone: no on-screen keyboard over the keypad
 $('#calcExpr').addEventListener('input', calcKeyUpdate);
-$('#calcExpr').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); calcKeyDone(); } else if (e.key === 'Escape') { $('#calcExpr').value = ''; calcKeyUpdate(); } });
+$('#calcExpr').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); calcKeyDone(); } });
 $('#calcUse').addEventListener('click', () => { const v = calcKeyUpdate(); if (!Number.isFinite(v)) return toast('Nothing to use yet');
-  calcS().amt = String(r2(v)); $('#calcTabs [data-ct="chain"]').click(); calcBuild(); calcSave(); });
+  calcS().amt = String(r2(v)); calcTab('chain', true); calcBuild(); calcSave(); });
 $('#calcCopyK').addEventListener('click', () => { const v = calcKeyUpdate(); if (!Number.isFinite(v)) return toast('Nothing to copy yet'); calcCopy(cFmt(v)); calcKeyDone(); });
-if (settings.calcOpen) setTimeout(() => calcOpen(true), 0);
+if (calcUi.open && !calcPhone.matches) setTimeout(() => calcOpen(true, false), 0);
 // ---------- Inventory: foreign currency held (received from clients or bought), sold later – weighted average cost ----------
 // internal only: shows your cost and margin
 const ivMoney = v => (v < 0 ? '−' : '') + Math.abs(v).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -7648,7 +7742,7 @@ async function cloudChipClick() {
   const wipe = confirm('Also remove the Register data from this browser?\n\nOK = remove it here (it stays safe online).\nCancel = keep a copy on this browser.');
   CLOUD.unsub?.(); CLOUD.unsub = null; CLOUD.ready = false;
   await CLOUD.auth.signOut();
-  if (wipe) { [...CLOUD_KEYS.map(k => STORE + k), STORE + '.cloudHashes', STORE + '.cloudUid'].forEach(k => localStorage.removeItem(k)); location.reload(); }
+  if (wipe) { [...CLOUD_KEYS.map(k => STORE + k), STORE + '.cloudHashes', STORE + '.cloudUid', STORE + '.calcUi'].forEach(k => localStorage.removeItem(k)); location.reload(); }
 }
 function cloudApplyLocal(k, s) {
   localStorage.setItem(STORE + k, s); const v = JSON.parse(s);

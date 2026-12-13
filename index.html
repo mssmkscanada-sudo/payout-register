@@ -300,6 +300,9 @@
   dialog::backdrop { background: rgba(20,25,35,.35); }
   dialog h3 { margin: 0 0 12px; font-size: 16px; }
   label.f { display: block; margin: 10px 0 4px; color: var(--muted); font-size: 12px; }
+  /* the day (Thu) in grey before a date: drawn only, so it is never copied, sorted or exported */
+  .dow::before { content: attr(data-d); display: inline-block; min-width: 30px; color: #9aa3b2; font-size: 12px; }
+  .dateD { display: flex; align-items: center; gap: 4px; } .dateD .dow { flex: none; } .dateD input { flex: 1; min-width: 124px; } .dateD button { flex: none; } .dateD .dow::before { min-width: 26px; }
   dialog input, dialog select { width: 100%; }
   dialog .cm select { width: auto; }
   .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
@@ -1540,7 +1543,7 @@
 </dialog>
 
 <!-- Mark done -->
-<dialog id="doneDlg" style="max-width:960px">
+<dialog id="doneDlg" style="max-width:1060px">
   <h3 id="doneTitle">Update status</h3>
   <div id="doneInfo" class="note"></div>
   <div class="grid2" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:0 14px">
@@ -1550,7 +1553,8 @@
     <div id="dVendWrap" style="display:none"><label class="f" id="dVendLbl">Paid by vendor</label><div id="dVendor" style="padding:7px 0; font-weight:600"></div></div>
     <div id="dPayWrap"><label class="f">Paid by</label><select id="dPay"><option value="">As in each entry</option><option value="bank">Bank transfer</option><option value="upi">UPI</option><option value="cash">Cash</option></select></div>
     <div id="dToWrap" style="display:none"><label class="f">New vendor (optional)</label><select id="dTo"></select></div>
-    <div id="dOnWrap"><label class="f" id="dOnLbl">Done on</label><input id="dOn" type="date"></div>
+    <div id="dOnWrap"><label class="f" id="dOnLbl">Done on</label><div class="dateD"><span class="dow"></span><input id="dOn" type="date"><button type="button" id="dToday" title="Use today's date">Today</button></div>
+      <div class="note" id="dOnNote"></div></div>
     <div id="dRateWrap" style="display:none"><label class="f" id="dRateLbl">Conversion rate ₹ per CAD</label><input id="dRate" type="number" step="0.0001" min="0" placeholder="today's rate"></div>
   </div>
   <div class="note" id="dRateNote" style="margin-top:4px"></div>
@@ -2399,6 +2403,8 @@ function parseAnyDate(v) {
 }
 const dayKey = d => { d = parseAnyDate(d); return d ? `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}` : ''; };
 const receivedDay = r => dayKey(r.workReceivedOn) || dayKey(r.importedAt);
+const dow3 = v => { const k = /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : dayKey(v); /* a plain date must not go through the time zone */ return k ? ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][new Date(k + 'T12:00').getDay()] : ''; };
+const dowTag = v => { const d = dow3(v); return d ? `<span class="dow" data-d="${d}"></span>` : ''; }; // grey day before a date
 // keep doneOn/doneBy/utr in step with the history
 function derive(r) {
   r.history ||= [];
@@ -2507,7 +2513,7 @@ function renderPayable() {
     const fxNote = !isFxEntry(r) ? '' : `<div class="note mono">${e.part ? '' : (e.rev ? '− ' : '') + esc(entryFxBoth(r))}</div>` +
       (e.vendor && e.fx ? `<div class="note">vendor ${fmtINR(e.vAmount)}</div>` : '');
     const type = e.rev ? '<span class="pill twice">Returned (−)</span>' : e.part ? '<span class="pill returned">Part</span>' : '<span class="pill done">Full</span>';
-    return `<tr data-id="${r.id}"${e.rev ? ' style="background:#fff6f6"' : e.noUtr ? ' style="background:#fff8e6"' : ''}><td>${esc(fmtDate(new Date(e.ev.on)))}</td><td>${esc(r.client)}</td><td>${esc(r.orderNumber)}</td>
+    return `<tr data-id="${r.id}"${e.rev ? ' style="background:#fff6f6"' : e.noUtr ? ' style="background:#fff8e6"' : ''}><td>${dowTag(e.ev.on)}${esc(fmtDate(new Date(e.ev.on)))}</td><td>${esc(r.client)}</td><td>${esc(r.orderNumber)}</td>
       <td>${esc(r.name)}</td><td class="mono">${esc(payModeOf(r) === 'bank' ? r.accountNumber : payText(r))}</td><td>${esc(e.vendor ? vendorLabel(e.vendor) : 'own company')}</td><td>${type}${clientPaid(e)}</td>
       ${n(e.amount).replace('</td>', fxNote + '</td>')}${n(e.cComm)}${n(e.vComm)}<td class="num" style="color:${mg < 0 ? 'var(--bad)' : 'var(--ok)'}">${fmtINR(mg)}${e.fx ? `<div class="note">incl. rate ${fmtINR(e.fx)}</div>` : ''}</td>
       <td>${esc(e.ev.company || '')}${e.ev.mode ? `<div class="note">${esc(PAYMODES[e.ev.mode] || '')}</div>` : ''}</td>
@@ -2686,7 +2692,7 @@ function renderRegister() {
     return `<tr class="${isOpen(r) ? '' : 'done'}${st === 'cancelled' ? ' cancelled' : ''}" data-id="${r.id}">
       <td><input type="checkbox" class="sel" value="${r.id}"></td>
       <td>${esc(r.client)}</td><td class="ordCell" title="Click to change the order number" style="cursor:text">${esc(r.orderNumber) || '<span class="note">+ order no.</span>'}</td><td>${esc(r.sno)}</td>
-      <td>${esc(r.workReceivedOn)}${isOpen(r) ? `<div class="note"${ageDays(r) > 7 ? ' style="color:var(--bad)"' : ''}>${ageDays(r) ? ageDays(r) + ' day' + (ageDays(r) > 1 ? 's' : '') + ' old' : 'today'}</div>` : ''}</td>
+      <td>${dowTag(r.workReceivedOn)}${esc(r.workReceivedOn)}${isOpen(r) ? `<div class="note"${ageDays(r) > 7 ? ' style="color:var(--bad)"' : ''}>${ageDays(r) ? ageDays(r) + ' day' + (ageDays(r) > 1 ? 's' : '') + ' old' : 'today'}</div>` : ''}</td>
       <td>${esc(r.name)}${prioPill(r)}</td>
       ${payModeOf(r) === 'bank' ? `<td class="mono"><span class="copy" data-copy="${esc(r.accountNumber)}">${esc(r.accountNumber)}</span></td>
       <td class="mono"><span class="copy" data-copy="${esc(r.ifsc)}">${esc(r.ifsc)}</span></td>
@@ -2702,7 +2708,7 @@ function renderRegister() {
         ${needsUtr(r) ? `<div><span class="flag" style="margin:0">Awaiting UTR / remarks</span> <button class="ok addUtr" style="padding:2px 8px; font-size:12px">Add</button></div>` : ''}
         ${le && st !== 'done' ? `<div class="note">${esc(fmtDateTime(le.on))}${le.by ? ' · ' + esc(le.by) : ''}${(le.amount ?? r.amount) !== r.amount ? ' · ' + fmtINR(le.amount) : ''}${le.note ? ' · ' + esc(le.note) : ''}</div>` : ''}</td>
       <td>${esc(r.doneBy)}</td>
-      <td>${r.doneOn ? esc(fmtDate(new Date(r.doneOn))) : ''}${r.doneOn && r.paidVia ? `<div class="note">via ${PAYMODES[r.paidVia]}</div>` : ''}${r.utr ? `<div class="note">UTR ${esc(r.utr)}</div>` : needsUtr(r) ? '<div><span class="flag" style="margin:0">No UTR</span></div>' : ''}</td>
+      <td>${r.doneOn ? dowTag(r.doneOn) + esc(fmtDate(new Date(r.doneOn))) : ''}${r.doneOn && r.paidVia ? `<div class="note">via ${PAYMODES[r.paidVia]}</div>` : ''}${r.utr ? `<div class="note">UTR ${esc(r.utr)}</div>` : needsUtr(r) ? '<div><span class="flag" style="margin:0">No UTR</span></div>' : ''}</td>
       <td>${esc(r.company || '')}</td>
       <td>${STATUS[st].next.length ? `<button class="${isOpen(r) ? 'ok ' : ''}chg">Status…</button> ` : ''}${le ? `<button class="undo" title="Undo last status change">Undo</button> ` : ''}<button class="edit" title="Correct name, account, IFSC, bank name…">Edit</button> <button class="link hist" title="History">${(r.history || []).length + (r.xferIn ? 1 : 0) + (r.edits || []).length + (r.vendorBack || []).length ? ((r.history || []).length + (r.xferIn ? 1 : 0) + (r.edits || []).length + (r.vendorBack || []).length + 1) + ' steps' : ''}</button>${(r.edits || []).length ? '<div class="note">edited</div>' : ''}</td>
     </tr>`;
@@ -2965,7 +2971,28 @@ const STATUS_HELP = {
   recovered: 'The extra payment came back. Reduces “To recover”.',
   xfer: 'Reassign to another vendor: this entry is cancelled with a reverse entry (−) and a new copy is entered again in the Day Book (+) on the same date, so both sides are equal. The new copy keeps the client order number. If no vendor is chosen it shows as URGENT until you assign one.',
 };
-let editing = null, editVendorAll = false;
+let editing = null, editVendorAll = false, dTouched = false; // dTouched: a date was chosen by hand – changing the status keeps it
+// Done / Part paid start from the day the work came in (already part paid or returned: from that day); other statuses from today
+function dStart(r, s) {
+  const t = todayISO(); if (!['done', 'part'].includes(s)) return t;
+  const d = [receivedDay(r), ...(r.history || []).filter(h => ['part', 'returned'].includes(h.status)).map(h => dayKey(h.on))].filter(Boolean).sort().pop();
+  return d && d < t ? d : t;
+}
+const dowSync = () => document.querySelectorAll('#doneDlg .dateD').forEach(x => x.querySelector('.dow').dataset.d = dow3(x.querySelector('input').value));
+function dDates() { // fill the dates for the chosen status
+  const s = $('#dStatus').value, rs = data.filter(r => editing.includes(r.id));
+  if (!dTouched) {
+    const ds = [...new Set(rs.map(r => dStart(r, s)))];
+    $('#dOn').value = ds.length === 1 ? ds[0] : ''; // different days: empty – a date chosen here goes to every row
+    document.querySelectorAll('#dRows tr').forEach(tr => tr.querySelector('.rOn').value = dStart(rs.find(r => r.id === tr.dataset.id), s));
+  }
+  dOnHint(); dowSync();
+}
+function dOnHint() {
+  const s = $('#dStatus').value;
+  $('#dOnNote').textContent = dTouched || s !== 'done' ? '' : !$('#dOn').value ? 'Each row starts on its own received date. A date chosen here goes to every row.'
+    : $('#dOn').value === todayISO() ? '' : editing.length > 1 ? 'Starts on the received date – change it if paid later' : data.find(r => r.id === editing[0])?.history?.length ? 'Starts on the last date of this entry – change it if paid later' : 'Starts on the received date – change it if paid later';
+}
 function openDone(ids, preset) {
   const rs = data.filter(r => ids.includes(r.id));
   // only statuses allowed for every chosen row
@@ -2983,7 +3010,7 @@ function openDone(ids, preset) {
       (isOpen(rs[0]) && paidSoFar(rs[0]) ? ` · paid ${fmtINR(paidSoFar(rs[0]))}, <b style="color:var(--bad)">left ${fmtINR(remaining(rs[0]))}</b>` : '') +
       `<br>Vendor: ${rs[0].vendor ? `<b>${esc(vendorLabel(rs[0].vendor))}</b>` + (rs[0].vendorOrder ? ` · <span class="mono">${esc(rs[0].vendorOrder)}</span>` : '') : '<span class="note">not assigned</span>'}`
     : `Total <b>${fmtINR(sum(rs))}</b> · Vendor: ` + ([...new Set(rs.map(r => r.vendor || ''))].map(v => v ? `<b>${esc(vendorLabel(v))}</b>` : '<span class="note">not assigned</span>').join(', '));
-  $('#dOn').value = todayISO();
+  dTouched = false;
   $('#dRef').value = ''; $('#dNote').value = '';
   const r0 = rs[0], twiceEv = [...(r0.history || [])].reverse().find(h => h.status === 'twice');
   $('#dAmt').dataset.base = ids.length === 1 ? (twiceEv?.amount ?? r0.amount) : '';
@@ -2999,7 +3026,7 @@ function openDone(ids, preset) {
       <td>${esc(r.name)}</td><td>${esc(r.orderNumber)}</td>
       <td>${r.vendor ? esc(vendorLabel(r.vendor)) + (r.vendorOrder ? `<div class="note mono">${esc(r.vendorOrder)}</div>` : '') : '<span class="note">not assigned</span>'}</td>
       <td class="num">${fmtINR(r.amount)}</td>
-      <td><input type="date" class="rOn" value="${$('#dOn').value}"></td>
+      <td><div class="dateD"><span class="dow"></span><input type="date" class="rOn"></div></td>
       <td class="dRowComp"><select class="rComp" style="min-width:170px">${compOpts}</select></td>
       <td class="dRowComp"><select class="rPay">${Object.entries(PAYMODES).map(([k, l]) => `<option value="${k}"${k === payModeOf(r) ? ' selected' : ''}>${l}</option>`).join('')}</select></td>
       <td class="dRowRate">${payCur(r) ? `<input class="rRate" type="number" step="0.0001" min="0" style="width:90px" value="${payRateFor(r)}" title="₹ per ${esc(payCur(r))}"><div class="note">₹/${esc(payCur(r))}</div>` : '<span class="note">INR</span>'}</td>
@@ -3020,7 +3047,7 @@ function openDone(ids, preset) {
   $('#dRateLbl').textContent = `Conversion rate ₹ per ${curs.length === 1 ? curs[0] : 'currency'}`;
   $('#dRate').value = curs.length ? payRateFor(rs.find(r => payCur(r))) : '';
   $('#pRateHead').textContent = `Rate ₹ per ${payCur(r0) || 'currency'}`;
-  // Partial: start with one line (today, this entry's vendor)
+  // Partial: start with one line (the day the work came in, this entry's vendor)
   $('#dPartRows').innerHTML = ''; if (ids.length === 1) partRow();
   syncStatusForm();
   $('#doneDlg').showModal();
@@ -3029,6 +3056,7 @@ function openDone(ids, preset) {
 const needsCompany = s => ['done', 'twice'].includes(s);
 function syncStatusForm() {
   const s = $('#dStatus').value, tr = s === 'xfer';
+  dDates();
   $('#dHelp').textContent = STATUS_HELP[s] || '';
   $('#dToWrap').style.display = tr ? '' : 'none';
   $('#dVendLbl').textContent = tr ? 'Now with vendor' : 'Paid by vendor';
@@ -3079,7 +3107,7 @@ function partRow(amount = '') {
   const vOpts = '<option value="">(none / own)</option>' + settings.vendors.map(v => `<option value="${esc(v.code)}">${esc(v.code + ' – ' + v.name)}</option>`).join('');
   const cOpts = '<option value="">Company…</option>' + settings.companies.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
   const tr = document.createElement('tr');
-  tr.innerHTML = `<td><input type="date" class="pOn" value="${last ? last.querySelector('.pOn').value : todayISO()}"></td>
+  tr.innerHTML = `<td><div class="dateD"><span class="dow"></span><input type="date" class="pOn" value="${last ? last.querySelector('.pOn').value : dStart(r, 'part')}"></div><button type="button" class="link pToday" title="Use today's date" style="margin-left:30px; font-size:12px">Today</button></td>
     <td class="num"><input type="number" class="pAmt" step="0.01" min="0" style="width:110px" value="${amount}"></td>
     <td class="pRateCol"${payCur(r) ? '' : ' style="display:none"'}><input type="number" class="pRate" step="0.0001" min="0" style="width:90px" value="${last ? last.querySelector('.pRate').value : payRateFor(r)}"><div class="note pCad"></div></td>
     <td><select class="pVen" style="min-width:150px">${vOpts}</select></td>
@@ -3092,7 +3120,7 @@ function partRow(amount = '') {
   tr.querySelector('.pComp').value = last ? last.querySelector('.pComp').value : (settings.companies.includes(settings.lastCompany) ? settings.lastCompany : '');
   tr.querySelector('.pPay').value = last ? last.querySelector('.pPay').value : payModeOf(r);
   $('#dPartRows').appendChild(tr);
-  partSum();
+  partSum(); dowSync();
   tr.querySelector('.pAmt').focus();
 }
 function partLines() {
@@ -3118,7 +3146,7 @@ $('#dPartRest').addEventListener('click', () => {
 });
 $('#dPartRows').addEventListener('input', partSum);
 $('#dPartRows').addEventListener('change', partSum);
-$('#dPartRows').addEventListener('click', e => { if (e.target.classList.contains('pDel')) { e.target.closest('tr').remove(); partSum(); } });
+$('#dPartRows').addEventListener('click', e => { if (e.target.classList.contains('pDel')) { e.target.closest('tr').remove(); partSum(); } if (e.target.classList.contains('pToday')) { e.target.closest('td').querySelector('input').value = todayISO(); dowSync(); } });
 function savePart(by) {
   const r = data.find(x => x.id === editing[0]); if (!r) return;
   const lines = partLines().filter(l => l.amount > 0), left = remaining(r);
@@ -3144,7 +3172,10 @@ function savePart(by) {
 }
 $('#dStatus').addEventListener('change', syncStatusForm);
 // top date / company are copied to every row
-$('#dOn').addEventListener('change', () => document.querySelectorAll('#dRows .rOn').forEach(i => i.value = $('#dOn').value));
+$('#dOn').addEventListener('change', () => { dTouched = true; if ($('#dOn').value) document.querySelectorAll('#dRows .rOn').forEach(i => i.value = $('#dOn').value); dOnHint(); dowSync(); dRateSync(); });
+$('#dToday').addEventListener('click', () => { $('#dOn').value = todayISO(); $('#dOn').dispatchEvent(new Event('change')); });
+$('#dRows').addEventListener('change', e => { if (e.target.classList.contains('rOn')) { dTouched = true; dOnHint(); } });
+$('#doneDlg').addEventListener('input', dowSync);
 $('#dCompany').addEventListener('change', e => document.querySelectorAll('#dRows .rComp').forEach(s => s.value = e.target.value));
 $('#dPay').addEventListener('change', e => { if (e.target.value) document.querySelectorAll('#dRows .rPay').forEach(s => s.value = e.target.value); syncStatusForm(); });
 $('#dCompLink').addEventListener('click', () => $('#doneDlg').close());

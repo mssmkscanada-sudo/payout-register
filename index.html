@@ -307,6 +307,11 @@
   .dateD { display: flex; align-items: center; gap: 4px; } .dateD .dow { flex: none; } .dateD input { flex: 1; min-width: 124px; } .dateD button { flex: none; } .dateD .dow::before { min-width: 26px; }
   dialog input, dialog select { width: 100%; }
   dialog .cm select { width: auto; }
+  /* client lists light blue, vendor lists light orange; a little stronger once one is chosen. vTint: a list that is showing vendors just now */
+  :is(#fClient, #assignClient, #arClient, #csClient, #plParty, #clClient, #dbClient, #nxClient, #rpClientF, #rpClNowC, #bdClient, #upClient, #neClient, #mnParty) { background-color: #edf4ff; border-color: #c3d6f8; }
+  :is(#fClient, #assignClient, #arClient, #csClient, #plParty, #clClient, #dbClient, #nxClient, #rpClientF, #rpClNowC, #bdClient, #upClient, #neClient, #mnParty):has(option:checked:not([value=""])) { background-color: #d5e4ff; border-color: #9dbcf2; }
+  :is(#fVendor, #assignVendor, #rpVendor, #bdVendor, #neVendor, #arBy, #mnBy, #dTo, #doneDlg .pVen, select.vTint:is(#csClient, #plParty, #mnParty)) { background-color: #fff4e8; border-color: #f3d2ab; }
+  :is(#fVendor, #assignVendor, #rpVendor, #bdVendor, #neVendor, #arBy, #mnBy, #dTo, #doneDlg .pVen, select.vTint:is(#csClient, #plParty, #mnParty)):has(option:checked:not([value=""])) { background-color: #ffe2c2; border-color: #ecb477; }
   .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
   .note { font-size: 12px; color: var(--muted); }
   .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: #1d2433; color: #fff; padding: 10px 18px; border-radius: 8px; opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 2000; }
@@ -4652,7 +4657,7 @@ function renderStatement() {
   const side = csSideNow(), vs = side === 'v';
   document.querySelectorAll('#csSide button').forEach(b => b.classList.toggle('on', b.dataset.s === side));
   const cs = vs ? csVendors() : csClients(), want = $('#csClient').dataset.side === side && $('#csClient').value || (vs ? settings.csLastV : settings.csLast) || cs[0] || '';
-  $('#csClient').innerHTML = cs.map(c => `<option value="${esc(c)}">${esc(vs ? vendorLabel(c) : c)}</option>`).join('') || `<option value="">Add ${vs ? 'vendors' : 'clients'} in Settings first</option>`;
+  $('#csClient').classList.toggle('vTint', !!vs); $('#csClient').innerHTML = cs.map(c => `<option value="${esc(c)}">${esc(vs ? vendorLabel(c) : c)}</option>`).join('') || `<option value="">Add ${vs ? 'vendors' : 'clients'} in Settings first</option>`;
   $('#csClient').value = cs.includes(want) ? want : (cs[0] || ''); $('#csClient').dataset.side = side;
   $('#csHint').textContent = vs ? 'A statement for the vendor: the work they did with their commission on each entry, money paid to them, what they collected for you, and the balance. Client names, client rates, your commission and margin are never shown. Leave From and To blank for all dates.'
     : 'A simple statement for the client: what you paid out for them with your commission on each entry, what they paid you, and what is due. Vendor names and vendor rates are never shown. Leave From and To blank for all dates.';
@@ -4916,7 +4921,7 @@ function renderPL() {
   const box = $('#plOut'), ps = side === 'all' ? [] : plParties(side);
   $('#plParty').style.display = side === 'all' ? 'none' : '';
   const want = (settings.plParty || {})[side] || '';
-  $('#plParty').innerHTML = `<option value="">All ${side === 'c' ? 'clients – summary' : 'vendors – summary'}</option>` + ps.map(p => `<option value="${esc(p)}">${esc(plName(side, p))}</option>`).join('');
+  $('#plParty').classList.toggle('vTint', side !== 'c'); $('#plParty').innerHTML = `<option value="">All ${side === 'c' ? 'clients – summary' : 'vendors – summary'}</option>` + ps.map(p => `<option value="${esc(p)}">${esc(plName(side, p))}</option>`).join('');
   $('#plParty').value = ps.includes(want) ? want : '';
   const p = side === 'all' ? '' : $('#plParty').value;
   const per = `${from ? ymdToDmy(from) : 'start'} to ${ymdToDmy(to)}`, pper = pf ? `${ymdToDmy(pf)} to ${ymdToDmy(pt)}` : '';
@@ -6064,7 +6069,7 @@ function openMoney(kind, edit) {
   if (!parties.length && kind !== 'in') return toast('Add vendors in Settings first'); // receipts: a client can be added from the list itself
   $('#mnTitle').textContent = kind === 'in' ? 'Receipt from client' : 'Payment to / from vendor';
   $('#mnPartyLbl').textContent = kind === 'in' ? 'Client' : 'Vendor';
-  $('#mnParty').innerHTML = '<option value="">Choose…</option>' + parties.map(([v, l]) => `<option value="${esc(v)}">${esc(l)}</option>`).join('');
+  $('#mnParty').classList.toggle('vTint', kind !== 'in'); $('#mnParty').innerHTML = '<option value="">Choose…</option>' + parties.map(([v, l]) => `<option value="${esc(v)}">${esc(l)}</option>`).join('');
   $('#mnOn').value = todayISO(); $('#mnAmt').value = ''; $('#mnRef').value = ''; $('#mnNote').value = ''; $('#mnBal').textContent = '';
   $('#mnQty').value = ''; $('#mnRate').value = settings.lastUsdtRate || '';
   $('#mnMode').value = settings.lastMode?.[kind] || 'E-Transfer';

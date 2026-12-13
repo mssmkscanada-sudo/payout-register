@@ -236,10 +236,10 @@
   .stat .s { color: var(--muted); font-size: 12px; }
   .toolbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
   .toolbar .grow { flex: 1; min-width: 200px; }
-  .drop { border: 2px dashed #c3c9d4; border-radius: 10px; background: var(--card); padding: 22px; text-align: center; color: var(--muted); margin-bottom: 16px; }
+  .drop { border: 2px dashed #c3c9d4; border-radius: 10px; background: var(--card); padding: 6px 14px; display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; justify-content: center; text-align: center; color: var(--muted); margin-bottom: 12px; }
   .drop.hover { border-color: var(--accent); background: #eef3ff; }
   .drop strong { color: var(--ink); }
-  .drop .btns { margin-top: 10px; display: flex; gap: 8px; justify-content: center; }
+  .drop .btns { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; } .drop .btns button { padding: 5px 12px; white-space: nowrap; }
   .tablewrap { background: var(--card); border: 1px solid var(--line); border-radius: 8px; overflow: auto; }
   .tablewrap.tall { max-height: 68vh; }
   /* a second left-right scroll bar under the headings (Day Book, Accounts Payable, Accounts Receivable) */
@@ -726,8 +726,7 @@
       </div>
     </div>
     <div class="drop" id="drop">
-      <strong>Drop a client folder (e.g. HSS) or bank-details files here</strong><br>
-      <span class="note">Excel, CSV or PDF order sheets. The folder name becomes the Client (a folder named by date, e.g. 2026-12-07, gives the Work Received date instead). Order IDs in the file are kept.</span>
+      <strong title="Excel, CSV or PDF order sheets. The folder name becomes the Client (a folder named by date, e.g. 2026-12-07, gives the Work Received date instead). Order IDs in the file are kept.">Drop a client folder or files here</strong>
       <div class="btns">
         <button class="primary" id="pickFolder">Upload folder…</button>
         <button id="pickFiles">Upload file(s)…</button>

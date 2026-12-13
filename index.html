@@ -719,7 +719,7 @@
       <div class="stats" id="payCards"></div>
       <div class="toolbar" style="margin:-4px 0 6px">
         <button id="payUpload">Upload paid entries…</button>
-        <span class="note grow">Fill in the Accounts Payable blank format (Status = Done, Done on, UTR, Vendor…) and upload it here. Entries already in the Day Book are marked Done; new ones are added as paid.</span>
+        <span class="note grow">Upload your filled-in file of paid entries here (Status = Done, Done on, UTR, Vendor…). Entries already in the Day Book are marked Done; new ones are added as paid.</span>
       </div>
     </div>
     <div class="drop" id="drop">
@@ -753,7 +753,6 @@
         <option value="cancelled">Cancelled</option><option value="twice">Given twice</option><option value="recovered">Recovered</option><option value="xfer">Reassign</option><option value="vback">Not completed by vendor</option></select>
       <button id="rnBtn" disabled title="Give the ticked entries new order numbers from a number you choose (open or paid)">Renumber ticked…</button>
       <button id="utrLedgerBtn" style="display:none">Update UTR…</button>
-      <button id="fmtBtn" title="Blank Excel format to fill in and upload">Blank format</button>
       <select id="copyFor" autocomplete="off" title="Who the file is for – your margin is never shown to a client or vendor"><option value="client">For client (no vendor / margin)</option><option value="vendor">For vendor (no client rate / margin)</option><option value="internal">Internal – all columns</option></select>
       <button id="printBtn" title="Print the entries shown, or save them as PDF">Print / PDF</button>
       <button id="xlsBtn" title="Save the entries shown as an Excel sheet">Excel</button>
@@ -913,7 +912,6 @@
       <input id="arSearch" placeholder="Search ref, note, currency…" style="width:220px">
       <button id="arVerAll" class="ok" title="Verify every receipt shown that is still waiting">Verify all shown</button>
       <span class="grow"></span>
-      <button id="arFormat" title="Blank Excel format for receipts">Blank format</button>
       <button id="arUpload" title="Upload a filled-in receipts format">Upload receipts…</button>
       <input type="file" id="arFile" accept=".xlsx,.xls,.csv" hidden>
       <select id="arCopy" autocomplete="off" title="Who the file is for – your margin is never shown to a client or vendor"><option value="client">For client (no vendor / margin)</option><option value="vendor">For vendor (no client commission)</option><option value="internal">Internal – all columns</option></select>
@@ -1038,6 +1036,7 @@
       <a href="#settings/banks" data-stab="banks">Banks</a>
       <a href="#settings/mybanks" data-stab="mybanks">My bank accounts</a>
       <a href="#settings/cashbook" data-stab="cashbook">Cash Book</a>
+      <a href="#settings/formats" data-stab="formats" id="fmtTab" style="display:none">Blank formats</a>
       <a href="#settings/danger" data-stab="danger" class="dz">Danger</a>
     </div>
     <div class="card stab" data-stab="general">
@@ -1097,10 +1096,13 @@
         <input type="file" id="fullRestoreFile" accept=".json,application/json" style="display:none" aria-label="Full backup file">
         <span class="note" id="fullBackupNote">Keep this file private: it has your margin in it.</span>
       </div>
-      <div class="setrow">
-        <div class="lbl">Template</div>
-        <button id="templateBtn">Download blank template</button>
-      </div>
+    </div>
+    <div class="card stab" data-stab="formats">
+      <h2 style="margin:0 0 6px">Blank formats</h2>
+      <div class="note" style="margin-bottom:6px">Blank Excel files to fill in and upload. Each one has a second sheet, "How to fill". This tab hides again when you refresh or close the app.</div>
+      <div class="setrow"><div class="lbl">Day Book<span class="note">New work – upload it in the Day Book</span></div><button data-fmt="daybook">Download Day Book format</button></div>
+      <div class="setrow"><div class="lbl">Accounts Payable<span class="note">Paid entries – upload them in Accounts Payable</span></div><button data-fmt="payable">Download Accounts Payable format</button></div>
+      <div class="setrow"><div class="lbl">Accounts Receivable<span class="note">Receipts – upload them in Accounts Receivable</span></div><button data-fmt="receivable">Download Accounts Receivable format</button></div>
     </div>
     <div class="card stab" data-stab="clients">
       <div class="setrow" style="display:block">
@@ -1786,7 +1788,7 @@ function ageDays(r) {
 }
 const ageBucket = r => { const a = ageDays(r); return AGES.find(b => a >= b.min && a <= b.max).k; };
 
-let settingsTab = 'general';
+let settingsTab = 'general', fmtOn = false; // fmtOn: the Blank formats tab was opened from the calculator (until the page is refreshed)
 function route() {
   let [page, sub] = (location.hash || '#summary').slice(1).split('?')[0].split('/');
   if (page === 'register') page = 'daybook';
@@ -1797,7 +1799,8 @@ function route() {
     document.querySelectorAll('#exTabs a').forEach(a => a.classList.toggle('active', a.dataset.xt === (nx ? 'client' : 'main')));
   }
   if (page === 'settings') {
-    const tabs = ['general', 'companies', 'clients', 'vendors', 'banks', 'mybanks', 'cashbook', 'danger'];
+    const tabs = ['general', 'companies', 'clients', 'vendors', 'banks', 'mybanks', 'cashbook', 'danger', ...(fmtOn ? ['formats'] : [])];
+    $('#fmtTab').style.display = fmtOn ? '' : 'none';
     // Danger opens only when asked for by its own tab – never as the remembered tab
     const t = tabs.includes(sub) ? sub : (tabs.includes(settingsTab) && settingsTab !== 'danger' ? settingsTab : 'general');
     settingsTab = t;
@@ -2622,7 +2625,7 @@ function renderRegister() {
   $('#assignBar').style.display = daybook ? '' : 'none';
   $('#ledgerTop').style.display = mode === 'ledger' ? '' : 'none';
   $('#fAge').style.display = daybook ? '' : 'none';
-  $('#fmtBtn').style.display = $('#printBtn').style.display = $('#xlsBtn').style.display = $('#csvBtn').style.display = daybook || payable ? '' : 'none';
+  $('#printBtn').style.display = $('#xlsBtn').style.display = $('#csvBtn').style.display = daybook || payable ? '' : 'none';
   $('#fCompany').style.display = $('#fDoneOn').style.display = mode === 'ledger' ? '' : 'none';
   $('#utrLedgerBtn').style.display = !daybook && data.some(needsUtr) ? '' : 'none';
   $('#payHint').style.display = 'none';
@@ -5255,9 +5258,7 @@ function downloadFormat(kind) {
   const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, f.sheet); XLSX.utils.book_append_sheet(wb, help, 'How to fill');
   saveXlsx(wb, f.file);
 }
-$('#templateBtn').addEventListener('click', () => downloadFormat('daybook'));
-$('#fmtBtn').addEventListener('click', () => downloadFormat(mode === 'payable' ? 'payable' : 'daybook'));
-$('#arFormat').addEventListener('click', () => downloadFormat('receivable'));
+document.querySelectorAll('[data-fmt]').forEach(b => b.addEventListener('click', () => downloadFormat(b.dataset.fmt)));
 $('#payUpload').addEventListener('click', () => $('#fileIn').click());
 
 // ---------- Print / PDF of what is shown: Day Book, Accounts Payable, Accounts Receivable ----------
@@ -5508,7 +5509,7 @@ $('#arFile').addEventListener('change', async e => {
       coCut(m); add.push(m);
     }
   });
-  if (!add.length) return alert(`No receipts to add from ${file.name}.` + (dup ? `\n${dup} already in Accounts Receivable.` : '') + (bad.length ? `\n\nRows not read:\n${bad.slice(0, 15).join('\n')}${bad.length > 15 ? `\n… and ${bad.length - 15} more` : ''}` : '\n\nUse the Accounts Receivable blank format (Date, Client, Amount …).'));
+  if (!add.length) return alert(`No receipts to add from ${file.name}.` + (dup ? `\n${dup} already in Accounts Receivable.` : '') + (bad.length ? `\n\nRows not read:\n${bad.slice(0, 15).join('\n')}${bad.length > 15 ? `\n… and ${bad.length - 15} more` : ''}` : '\n\nThe first row of the file must have the headings Date, Client, Amount …'));
   const msg = `Add ${add.length} receipt(s) totalling ${fmtINR(add.reduce((s, m) => s + m.amount, 0))} from ${file.name}?` + (dup ? `\n${dup} already in Accounts Receivable – skipped.` : '') +
     (bad.length ? `\n\n${bad.length} row(s) not read:\n${bad.slice(0, 10).join('\n')}${bad.length > 10 ? '\n…' : ''}` : '');
   if (!confirm(msg)) return;
@@ -8128,14 +8129,24 @@ const CALC_KEYS = ['7', '8', '9', '÷', '4', '5', '6', '×', '1', '2', '3', '−
 $('#calcPad').innerHTML = CALC_KEYS.map(k => `<button type="button" data-k="${k}"${k === '=' ? ' class="primary"' : k === 'C' ? ' class="clr"' : '÷×−+%()'.includes(k) ? ' class="op"' : ''}>${k}</button>`).join('');
 $('#calcExpr').value = calcUi.expr || '';
 function calcKeyUpdate() { calcUi.expr = $('#calcExpr').value; calcSave(); calcBigShow(); return calcEval(calcUi.expr); }
-function calcKeyDone() { const v = calcKeyUpdate(); if (!Number.isFinite(v)) return; const e = $('#calcExpr').value.trim(); calcHistAdd({ t: `${e} = ${cFmt(v)}`, e }); }
+// the number that opens Settings → Blank formats (Enter or =). It only keeps them out of sight, it is not a lock.
+function calcFormats(text) {
+  if (text.trim() !== '4813') return false;
+  if (calcUi.tab === 'keys') { $('#calcExpr').value = ''; calcKeyUpdate(); } else { calcS().amt = ''; calcBuild(); calcSave(); }
+  fmtOn = true; calcOpen(false);
+  if (document.querySelector('dialog[open]')) { route(); toast('Blank formats are now in Settings – close this window first'); return true; } // keep what is being typed
+  if (location.hash === '#settings/formats') route(); else location.hash = '#settings/formats';
+  scrollTo(0, 0); return true;
+}
+$('#calcAmt').addEventListener('keydown', e => { if (e.key === 'Enter' && calcFormats(e.target.value)) e.preventDefault(); });
+function calcKeyDone(open = true) { if (open && calcFormats($('#calcExpr').value)) return; const v = calcKeyUpdate(); if (!Number.isFinite(v)) return; const e = $('#calcExpr').value.trim(); if (e !== '4813') calcHistAdd({ t: `${e} = ${cFmt(v)}`, e }); }
 $('#calcPad').addEventListener('click', e => { const k = e.target.dataset.k; if (!k) return; const x = $('#calcExpr');
   if (k === 'C') x.value = ''; else if (k === '=') return calcKeyDone(); else x.value += k; calcKeyUpdate(); if (!calcPhone.matches) x.focus(); }); // on a phone: no on-screen keyboard over the keypad
 $('#calcExpr').addEventListener('input', calcKeyUpdate);
 $('#calcExpr').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); calcKeyDone(); } });
 $('#calcUse').addEventListener('click', () => { const v = calcKeyUpdate(); if (!Number.isFinite(v)) return toast('Nothing to use yet');
   calcS().amt = String(r2(v)); calcTab('chain', true); calcBuild(); calcSave(); });
-$('#calcCopyK').addEventListener('click', () => { const v = calcKeyUpdate(); if (!Number.isFinite(v)) return toast('Nothing to copy yet'); calcCopy(cFmt(v)); calcKeyDone(); });
+$('#calcCopyK').addEventListener('click', () => { const v = calcKeyUpdate(); if (!Number.isFinite(v)) return toast('Nothing to copy yet'); calcCopy(cFmt(v)); calcKeyDone(false); });
 if (calcUi.open && !calcPhone.matches) setTimeout(() => calcOpen(true, false), 0);
 // ---------- Inventory: foreign currency held (received from clients, bought or swapped) and sold later – weighted average cost ----------
 // internal only: shows your cost and margin

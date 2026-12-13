@@ -269,7 +269,7 @@
   tr.cancelled td { color: #8a91a1; }
   tr.cancelled td:nth-child(10) { text-decoration: line-through; }
   .remind { display: flex; gap: 12px; align-items: center; justify-content: center; flex-wrap: wrap; background: var(--warnbg); color: var(--warn); padding: 8px 16px; border-bottom: 1px solid var(--line); font-size: 14px; }
-  .remind .note { margin-left: 8px; }
+  .remind .note { margin-left: 6px; } .remind button { padding: 5px 10px; font-size: 13px; } #utrRemind { gap: 8px; font-size: 13.5px; }
   .prio { display: inline-block; padding: 0 6px; border-radius: 4px; font-size: 11px; font-weight: 700; margin-top: 2px; background: var(--bad); color: #fff; letter-spacing: .03em; }
   .prio.low { background: #eceef2; color: #555d6e; }
   .ledger td:first-child { font-weight: 600; }
@@ -302,6 +302,7 @@
   label.f { display: block; margin: 10px 0 4px; color: var(--muted); font-size: 12px; }
   /* the day (Thu) in grey before a date: drawn only, so it is never copied, sorted or exported */
   .dow::before { content: attr(data-d); display: inline-block; min-width: 30px; color: #9aa3b2; font-size: 12px; }
+  #drText.sep::before { content: ' · '; white-space: pre; }
   .vpHead td { background: #f0f2f6; } #vpDlg thead th { cursor: default !important; text-decoration: none !important; } span.dateD { display: inline-flex !important; } .cbGrid .dateD { gap: 0; } .cbGrid .dateD input { min-width: 0; padding-left: 6px; padding-right: 4px; }
   .dateD { display: flex; align-items: center; gap: 4px; } .dateD .dow { flex: none; } .dateD input { flex: 1; min-width: 124px; } .dateD button { flex: none; } .dateD .dow::before { min-width: 26px; }
   dialog input, dialog select { width: 100%; }
@@ -365,15 +366,12 @@
 </header>
 
 <div id="utrRemind" class="remind" style="display:none">
-  <span id="utrTxt" title="Paid entries without a UTR or remarks. They are listed in Accounts Payable as “No UTR” but not counted until you add one.">⚠ <b id="utrCount"></b><span class="note" id="utrOldest"></span></span>
+  <span id="rmTxt">⚠ <span id="utrTxt" title="Paid entries without a UTR or remarks. They are listed in Accounts Payable as “No UTR” but not counted until you add one."><b id="utrCount"></b><span class="note" id="utrOldest"></span></span><span id="drText"></span></span>
   <button id="utrOpen" class="primary">Update UTR now</button>
   <button id="vpOpen" title="Entries your vendors still have to pay" style="display:none"></button>
-</div>
-<div id="dailyRemind" class="remind" style="display:none">
-  <span>⚠ <b id="drText"></b><span class="note" id="drNote"></span></span>
   <button id="drSend" class="primary">Remind clients</button>
   <button id="drSendV" class="primary">Remind vendors</button>
-  <button id="drSkip" title="Hide this until tomorrow">Skip today</button>
+  <button id="drSkip" title="Hide the client and vendor reminders until tomorrow">Skip today</button>
 </div>
 <main>
   <!-- ================= DASHBOARD ================= -->
@@ -5928,16 +5926,15 @@ function dailyDueV() {
 function renderDailyRemind() {
   const cfg = dailyCfg(), left = dailyDue().filter(x => !x.done), vl = dailyDueV();
   const show = (left.length || vl.length) && cfg.skip !== todayISO();
-  $('#dailyRemind').style.display = show ? '' : 'none';
+  $('#drText').style.display = $('#drSkip').style.display = show ? '' : 'none';
+  $('#drSend').style.display = show && left.length ? '' : 'none';
+  $('#drSendV').style.display = show && vl.length ? '' : 'none';
+  remindBar();
   if (!show) return;
-  const parts = [];
-  if (left.length) parts.push(`${left.length} client${left.length === 1 ? ' has' : 's have'} a balance due – ${fmtINR(left.reduce((s, x) => s + x.due, 0))}`);
-  if (vl.length) { const n = vl.reduce((s, x) => s + x.n, 0); parts.push(`${vl.length} vendor${vl.length === 1 ? ' has' : 's have'} pending work – ${n} payout${n === 1 ? '' : 's'}, ${fmtINR(vl.reduce((s, x) => s + x.amt, 0))}`); }
-  $('#drText').textContent = parts.join(' · ') + ' · not reminded today';
-  const names = [...left.map(x => x.c), ...vl.map(x => vendorLabel(x.code))];
-  $('#drNote').textContent = ` (${names.slice(0, 5).join(', ')}${names.length > 5 ? ' …' : ''})`;
-  $('#drSend').style.display = left.length ? '' : 'none';
-  $('#drSendV').style.display = vl.length ? '' : 'none';
+  const parts = [], tips = [], few = a => a.slice(0, 5).join(', ') + (a.length > 5 ? ' …' : ''); // names and amounts are in the tip
+  if (left.length) { const t = fmtINR(left.reduce((s, x) => s + x.due, 0)); parts.push(`${left.length} client${left.length === 1 ? ' owes' : 's owe'} ${t.replace(/\.00$/, '')}`); tips.push(`Clients with a balance due, not reminded today: ${few(left.map(x => x.c))} – ${t}`); }
+  if (vl.length) { const n = vl.reduce((s, x) => s + x.n, 0); parts.push(`${vl.length} vendor${vl.length === 1 ? ' has' : 's have'} ${n} pending`); tips.push(`Vendors with pending work, not reminded today: ${few(vl.map(x => vendorLabel(x.code)))} – ${n} payout${n === 1 ? '' : 's'}, ${fmtINR(vl.reduce((s, x) => s + x.amt, 0))}`); }
+  $('#drText').innerHTML = parts.map(p => `<b>${esc(p)}</b>`).join(' · '); $('#drText').title = tips.join('\n');
 }
 function sendVendorReminders() {
   const vl = dailyDueV().map(x => x.code);
@@ -7129,13 +7126,20 @@ function renderUtrRemind() {
   const vp = mode === 'daybook' && $('section[data-page="register"]').classList.contains('show') ? vpList().length : 0; // Vendor pending: in the Day Book only
   $('#vpOpen').style.display = vp ? '' : 'none'; $('#vpOpen').textContent = `Vendor pending (${vp})`;
   if ($('#vpDlg').open) vpRender();
-  $('#utrRemind').style.display = miss.length || vp ? '' : 'none';
   $('#utrTxt').style.display = $('#utrOpen').style.display = miss.length ? '' : 'none';
+  remindBar();
   if (!miss.length) return;
-  $('#utrCount').textContent = `${miss.length} paid entr${miss.length === 1 ? 'y needs' : 'ies need'} a UTR`;
+  $('#utrCount').textContent = `${miss.length} entr${miss.length === 1 ? 'y needs' : 'ies need'} a UTR`;
   const oldest = miss.map(r => dayKey(r.doneOn)).filter(Boolean).sort()[0];
   const days = oldest ? Math.round((new Date(todayISO()) - new Date(oldest)) / 864e5) : 0;
-  $('#utrOldest').textContent = oldest && days > 0 ? `oldest ${days} day${days > 1 ? 's' : ''}` : '';
+  $('#utrOldest').textContent = oldest && days > 0 ? `(oldest ${days} day${days > 1 ? 's' : ''})` : '';
+}
+// the one yellow line: UTR, clients and vendors. Shown when any of its buttons is needed.
+function remindBar() {
+  const on = s => $(s).style.display !== 'none', utr = on('#utrTxt'), dr = on('#drText');
+  $('#rmTxt').style.display = utr || dr ? '' : 'none';
+  $('#drText').classList.toggle('sep', utr && dr);
+  $('#utrRemind').style.display = utr || dr || on('#vpOpen') ? '' : 'none';
 }
 let utrList = [];
 function openUtr(rows) {

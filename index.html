@@ -1341,7 +1341,7 @@
   <div id="mnDirWrap" style="display:none"><label class="f">Type</label>
     <select id="mnDir"><option value="to">Paid to vendor</option><option value="from">Received from vendor (collection handed over)</option></select></div>
   <div class="grid2" style="grid-template-columns:1fr 1fr; gap:0 12px">
-    <div><label class="f">Date</label><input id="mnOn" type="date"></div>
+    <div><label class="f">Date</label><div class="dateD"><span class="dow"></span><input id="mnOn" type="date"></div></div>
     <div><label class="f">Mode</label><select id="mnMode"><option>E-Transfer</option><option>Cash</option><option>USDT</option><option>Cheque</option><option>Other currency</option></select></div>
   </div>
   <!-- foreign currency from a client: convert at a ₹ rate, or keep the currency and cut a commission in it -->
@@ -1393,7 +1393,7 @@
   <h3 id="rtTitle">Pay back</h3>
   <div class="bkInfo" id="rtHeld"></div>
   <div class="grid2" style="grid-template-columns:1fr 1fr; gap:0 12px">
-    <div><label class="f">Date</label><input id="rtOn" type="date" style="width:100%"></div>
+    <div><label class="f">Date</label><div class="dateD"><span class="dow"></span><input id="rtOn" type="date"></div></div>
     <div><label class="f">Paid by</label><select id="rtMode" style="width:100%"><option>E-Transfer</option><option>Bank transfer</option><option>Cash</option><option>Cheque</option><option>USDT</option></select></div>
     <div><label class="f">Amount paid back</label><input id="rtQty" type="number" step="any" min="0" style="width:100%"></div>
     <div><label class="f">Currency</label><select id="rtCur" style="width:100%"></select></div>
@@ -2954,7 +2954,14 @@ $('#selStatus').addEventListener('change', e => {
   openDone(ids, s);
 });
 // after a status is saved: go to the page where those entries now are (Done / Part → Accounts Payable, closed → Ledger, open again → Day Book)
+// from the Day Book: stay there (same filters, same place) while more than 5 open entries, or any received before today, are left to clear
+let dbLeft = ''; // " · 12 entries left in the Day Book", for the message
 function goAfterStatus(status, rs) {
+  dbLeft = '';
+  if (mode === 'daybook' && /^#(daybook|register)/.test(location.hash)) {
+    const open = data.filter(isOpen), t = todayISO();
+    if (open.length > 5 || open.some(r => receivedDay(r) < t)) { dbLeft = ` · ${open.length} entr${open.length > 1 ? 'ies' : 'y'} left in the Day Book`; return; }
+  }
   const to = ['done', 'part'].includes(status) ? 'payable' : ['returned', 'vback'].includes(status) ? 'daybook' : 'ledger';
   if (to === mode && location.hash.slice(1).split('/')[0] === to) return;
   const vs = [...new Set(rs.map(r => r.vendor || lastEvent(r)?.vendor || ''))];
@@ -2978,7 +2985,7 @@ function dStart(r, s) {
   const d = [receivedDay(r), ...(r.history || []).filter(h => ['part', 'returned'].includes(h.status)).map(h => dayKey(h.on))].filter(Boolean).sort().pop();
   return d && d < t ? d : t;
 }
-const dowSync = () => document.querySelectorAll('#doneDlg .dateD').forEach(x => x.querySelector('.dow').dataset.d = dow3(x.querySelector('input').value));
+const dowSync = () => document.querySelectorAll('.dateD').forEach(x => x.querySelector('.dow').dataset.d = dow3(x.querySelector('input').value));
 function dDates() { // fill the dates for the chosen status
   const s = $('#dStatus').value, rs = data.filter(r => editing.includes(r.id));
   if (!dTouched) {
@@ -3168,14 +3175,14 @@ function savePart(by) {
   });
   const lc = lines[lines.length - 1].company; if (lc) settings.lastCompany = lc;
   save(); $('#doneDlg').close(); renderAll(); goAfterStatus('part', [r]);
-  toast(`${lines.length} part${lines.length > 1 ? 's' : ''} saved (${fmtINR(tot)})` + (full ? ' – fully paid, moved to the Ledger' : ` – ${fmtINR(remaining(r))} still left in the Day Book`));
+  toast(`${lines.length} part${lines.length > 1 ? 's' : ''} saved (${fmtINR(tot)})` + (full ? ' – fully paid, moved to the Ledger' : ` – ${fmtINR(remaining(r))} still left in the Day Book`) + dbLeft);
 }
 $('#dStatus').addEventListener('change', syncStatusForm);
 // top date / company are copied to every row
 $('#dOn').addEventListener('change', () => { dTouched = true; if ($('#dOn').value) document.querySelectorAll('#dRows .rOn').forEach(i => i.value = $('#dOn').value); dOnHint(); dowSync(); dRateSync(); });
 $('#dToday').addEventListener('click', () => { $('#dOn').value = todayISO(); $('#dOn').dispatchEvent(new Event('change')); });
 $('#dRows').addEventListener('change', e => { if (e.target.classList.contains('rOn')) { dTouched = true; dOnHint(); } });
-$('#doneDlg').addEventListener('input', dowSync);
+['#doneDlg', '#mnDlg', '#rtDlg'].forEach(s => $(s).addEventListener('input', dowSync));
 $('#dCompany').addEventListener('change', e => document.querySelectorAll('#dRows .rComp').forEach(s => s.value = e.target.value));
 $('#dPay').addEventListener('change', e => { if (e.target.value) document.querySelectorAll('#dRows .rPay').forEach(s => s.value = e.target.value); syncStatusForm(); });
 $('#dCompLink').addEventListener('click', () => $('#doneDlg').close());
@@ -3207,7 +3214,7 @@ $('#dSave').addEventListener('click', () => {
     });
     pendingReport(rs, r => `Not completed by ${r.backFrom}${note ? ' – ' + note : ''}`, r => r.backFrom);
     save(); $('#doneDlg').close(); renderAll(); goAfterStatus('vback', rs);
-    toast(`${rs.length} row(s) back in the Day Book (URGENT – assign a vendor) · pending report made in Reports`);
+    toast(`${rs.length} row(s) back in the Day Book (URGENT – assign a vendor) · pending report made in Reports` + dbLeft);
     return;
   }
   if (status === 'xfer') {
@@ -3224,7 +3231,7 @@ $('#dSave').addEventListener('click', () => {
     });
     data.push(...copies);
     save(); $('#doneDlg').close(); renderAll(); goAfterStatus('xfer', data.filter(r => editing.includes(r.id)));
-    toast(`${copies.length} row(s) reassigned – reversed and re-entered in the Day Book` + (to ? ` with ${vendorLabel(to)}` : ' – assign a vendor (marked URGENT)'));
+    toast(`${copies.length} row(s) reassigned – reversed and re-entered in the Day Book` + (to ? ` with ${vendorLabel(to)}` : ' – assign a vendor (marked URGENT)') + dbLeft);
     return;
   }
   if (needsCompany(status) && settings.companies.length && Object.values(vals).some(v => !v.company)) { toast('Choose the company for every row'); return; }
@@ -3243,7 +3250,7 @@ $('#dSave').addEventListener('click', () => {
   });
   if (status === 'returned') pendingReport(data.filter(r => editing.includes(r.id)), r => `Returned from bank${lastEvent(r)?.note ? ' – ' + lastEvent(r).note : ''}`, r => r.vendor);
   save(); $('#doneDlg').close(); renderAll(); goAfterStatus(status, data.filter(r => editing.includes(r.id)));
-  toast(`${editing.length} row(s) set to ${STATUS[status].label}` + (status === 'done' ? ' – now in Accounts Payable' : status === 'returned' ? ' – back in the Day Book · pending report made in Reports' : ''));
+  toast(`${editing.length} row(s) set to ${STATUS[status].label}` + (status === 'done' ? ' – now in Accounts Payable' : status === 'returned' ? ' – back in the Day Book · pending report made in Reports' : '') + dbLeft);
 });
 
 // ---------- Dashboard ----------
@@ -6073,7 +6080,7 @@ function openMoney(kind, edit) {
   $('#mnSave').textContent = edit ? 'Save changes' : 'Save';
   mnSync(!edit);
   qaPrev = { mnParty: $('#mnParty').value, mnBy: $('#mnBy').value }; // "+ New…" cancelled → back to these
-  $('#mnDlg').showModal(); $('#mnParty').focus();
+  dowSync(); $('#mnDlg').showModal(); $('#mnParty').focus();
 }
 $('#mnMode').addEventListener('change', () => {
   const mode = $('#mnMode').value;
@@ -6337,7 +6344,7 @@ function renderReceivable() {
   const H = {}; shown.forEach(c => rtHeld(c).forEach(x => { H[x.cur] = r2((H[x.cur] || 0) + x.q); }));
   if (Object.keys(H).length) $('#arStats').insertAdjacentHTML('beforeend', `<div class="stat"><div class="k">Held for clients – to return</div><div class="v" style="font-size:18px">${Object.entries(H).map(([k, v]) => esc(bkAmt(v, k))).join('<br>')}</div><div class="s">balance after your commission, today</div></div>`);
   $('#arBackWrap').style.display = back.length ? '' : 'none';
-  $('#arBack').innerHTML = back.map(m => `<tr data-id="${esc(m.id)}"><td>${ymdToDmy(m.on)}</td><td>${esc(m.party)}</td><td>${esc(m.mode)}</td><td class="num"><b>${esc(rtAmt(m))}</b></td><td>${esc(bkName(m.bank) || (m.mode === 'Cash' ? 'cash' : 'not set'))}</td><td class="mono">${esc(m.ref || '')}</td><td>${esc(m.note || '')}</td><td>${esc(m.by || '')}</td><td><button class="rtEdit">Edit</button></td></tr>`).join('');
+  $('#arBack').innerHTML = back.map(m => `<tr data-id="${esc(m.id)}"><td>${dowTag(m.on)}${ymdToDmy(m.on)}</td><td>${esc(m.party)}</td><td>${esc(m.mode)}</td><td class="num"><b>${esc(rtAmt(m))}</b></td><td>${esc(bkName(m.bank) || (m.mode === 'Cash' ? 'cash' : 'not set'))}</td><td class="mono">${esc(m.ref || '')}</td><td>${esc(m.note || '')}</td><td>${esc(m.by || '')}</td><td><button class="rtEdit">Edit</button></td></tr>`).join('');
   $('#arBackFoot').innerHTML = back.length ? `<tr class="total"><td colspan="3">Total – ${back.length} paid back</td><td class="num">${esc(sumBy(back))}</td><td colspan="5"></td></tr>` : '';
   const bal = shown.map(c => { const a = ms.filter(m => m.party === c), co = coOf(c), rq = back.filter(m => m.party === c), q = f => r2(a.reduce((s, m) => s + (fxOf(m)?.cur === co ? f(m, fxOf(m)) : 0), 0)); return { c, co, gq: co && q((m, f) => +f.qty), cq: co && q((m, f) => (m.cComm || 0) / f.rate), back: rq.length ? sumBy(rq) : '', held: rtHeld(c), n: a.length, got: tot(a), ce: r2(a.reduce((s, m) => s + (m.cComm || 0), 0)), due: now.find(x => x.p === c)?.close || 0 }; })
     .filter(x => x.n || x.back || Math.abs(x.due) > 0.005);
@@ -6347,7 +6354,7 @@ function renderReceivable() {
       <td style="white-space:nowrap"><button class="primary arAddFor" style="padding:3px 10px; font-size:12px">+ Receipt</button>${x.held.length ? ' <button class="ok arRet" style="padding:3px 10px; font-size:12px">Pay back</button>' : ''} <a href="#accounts" class="arLedger note">Ledger</a></td></tr>`).join('') +
     (bal.length > 1 ? `<tr class="total"><td>Total</td><td class="num">${bal.reduce((s, x) => s + x.n, 0)}</td><td class="num">${fmtINR(bal.reduce((s, x) => s + x.got, 0))}</td><td class="num">${fmtINR(bal.reduce((s, x) => s + x.ce, 0))}</td><td class="num">${(t => `${fmtINR(Math.abs(t))}<div class="note">${t > 0.005 ? 'owed to you' : t < -0.005 ? 'advance held' : 'settled'}</div>`)(bal.reduce((s, x) => s + x.due, 0))}</td><td></td></tr>` : '');
   $('#arBalEmpty').style.display = bal.length ? 'none' : 'block';
-  $('#arRows').innerHTML = ms.map(m => `<tr data-id="${m.id}"${verified(m) ? '' : ' style="background:#fff8e6"'}><td>${ymdToDmy(m.on)}</td><td>${esc(m.party)}</td>
+  $('#arRows').innerHTML = ms.map(m => `<tr data-id="${m.id}"${verified(m) ? '' : ' style="background:#fff8e6"'}><td>${dowTag(m.on)}${ymdToDmy(m.on)}</td><td>${esc(m.party)}</td>
     <td><span class="pill done">${esc(m.mode === 'Other currency' ? (m.cur || 'Other') : m.mode || 'E-Transfer')}</span></td>
     <td class="mono">${esc(fxText(m))}${m.cc ? `<div class="note">${esc(ccTxt(m)).replace(' · ', '<br>')}</div>` : ''}</td><td class="num"><b>${fmtINR(m.amount)}</b></td><td class="mono">${esc(m.ref || '')}</td>
     <td>${m.collector ? esc(vendorLabel(m.collector)) : 'You'}${m.bank ? `<div class="note">${esc(bkName(m.bank))}</div>` : ''}</td>
@@ -7981,7 +7988,7 @@ function openRt(c, edit) {
   $('#rtCur').innerHTML = H.map(x => `<option>${esc(x.cur)}</option>`).join(''); $('#rtCur').value = edit ? f?.cur || 'INR' : H.some(x => x.cur === coOf(c)) ? coOf(c) : H[0].cur;
   $('#rtOn').value = edit?.on || todayISO(); $('#rtMode').value = edit?.mode || ($('#rtCur').value === 'USDT' ? 'USDT' : 'E-Transfer'); $('#rtRef').value = edit?.ref || ''; $('#rtNote').value = edit?.note || '';
   $('#rtQty').value = edit ? (f ? f.qty : edit.amount) : H.find(x => x.cur === $('#rtCur').value).q;
-  $('#rtDel').style.display = edit ? '' : 'none'; bkSet('#rtBank', edit?.bank, !edit); rtSync(); $('#rtDlg').showModal(); $('#rtQty').focus(); $('#rtQty').select();
+  $('#rtDel').style.display = edit ? '' : 'none'; bkSet('#rtBank', edit?.bank, !edit); rtSync(); dowSync(); $('#rtDlg').showModal(); $('#rtQty').focus(); $('#rtQty').select();
 }
 function rtSync() {
   const cur = $('#rtCur').value, held = rtHeld(rtFor, rtEd).find(x => x.cur === cur)?.q || 0, q = parseFloat($('#rtQty').value) || 0, left = r2(held - q), wait = r2(money.reduce((s, m) => s + (m.kind === 'in' && m.party === rtFor && !verified(m) && (fxOf(m)?.cur || 'INR') === cur ? +(fxOf(m)?.qty ?? m.amount) : 0), 0));

@@ -202,9 +202,6 @@
   .cs th.n, .cs td.n { text-align: right; }
   .cs .q { font-size: 12px; color: #1f5fa8; font-weight: 600; }
   .cs .qv { font-size: 15px; color: #1f5fa8; font-weight: 700; margin-top: 2px; }
-  .fxBar { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 8px; }
-  .fxBar .fxT { background: #eef6ff; border: 1px solid #cfe2ff; border-radius: 8px; padding: 6px 12px; font-size: 14px; }
-  .fxBar .fxT b { font-size: 16px; }
   .neSect { margin-top: 10px; padding: 8px 10px; border: 1px solid #e3e6ea; border-radius: 8px; background: #fafbfc; }
   .neTick { display: flex; gap: 6px; align-items: center; cursor: pointer; font-size: 14px; }
   .neTick input { width: auto; margin: 0; }
@@ -314,12 +311,16 @@
   .lineStats { display: flex; flex-wrap: wrap; align-items: baseline; gap: 3px 14px; margin: 0 2px 8px; font-size: 13px; font-variant-numeric: tabular-nums; } .lineStats > span { white-space: nowrap; } .lineStats i { font-style: normal; font-size: 12px; color: var(--muted); } #arToVerify { padding: 2px 10px; border-color: var(--warn); color: var(--warn); background: var(--warnbg); font-size: 13px; }
   .helpBox { margin: 0 0 8px; padding: 10px 12px; background: var(--card); border: 1px solid var(--line); border-radius: 8px; }
   #arRecWrap { max-height: var(--arH, 68vh); } #arRecWrap td { padding-top: 5px; padding-bottom: 5px; } #arRows td:first-child, #arRows td:nth-child(11), #arRows td:nth-child(8) { white-space: nowrap; } #arRows .link { font-size: 12px; margin-left: 6px; } #arRows td:nth-child(9) { white-space: normal; min-width: 120px; max-width: 150px; overflow-wrap: break-word; } #arRecWrap th, #arRecWrap td { padding-left: 7px; padding-right: 7px; }
-  #payWrap { max-height: var(--arH, 68vh); } #payWrap td { padding: 5px 7px; } #payWrap th { padding-left: 7px; padding-right: 7px; } #payRows td:first-child, #payRows td:nth-child(7), #payRows td:nth-child(13), #payRows td:nth-child(14) { white-space: nowrap; } #payRows .link { font-size: 12px; margin-left: 6px; }
-  #regBar.ap { flex-wrap: nowrap; margin-bottom: 8px; } #regBar.ap > * { flex: 1 1 auto; min-width: 0; } #regBar.ap #search { flex: 2 1 150px; } #payBal tr[data-code] { cursor: pointer; } #payBal tr.on td { background: #eef3ff; }
+  #payWrap, #regWrap { max-height: var(--arH, 68vh); } :is(#payWrap, #regWrap) td { padding: 5px 7px; } :is(#payWrap, #regWrap) th { padding-left: 7px; padding-right: 7px; }
+  #drop, #selBar .assignOnly { display: inline-flex; gap: 6px; align-items: center; } #selBar { flex-wrap: nowrap; overflow-x: auto; margin-bottom: 8px; gap: 8px; font-size: 13px; scrollbar-width: thin; } #selBar .assignOnly { gap: 4px; } #selBar > * { flex: none; } #selBar :is(button, select, input) { height: 36px; padding: 0 7px; font-size: 12.5px; } #selBar select { max-width: 112px; } #assignDate { width: 112px; } #assignInfo { white-space: nowrap; }
+  section.hover { outline: 2px dashed var(--accent); outline-offset: 6px; border-radius: 8px; background: #eef3ff; }
+  #rows :is(.rowRate, .rowCur) { padding-top: 3px; padding-bottom: 3px; }
+  .note.keepN { color: var(--warn); } .keepN button { margin-left: 6px; font-size: 12px; text-decoration: underline; } #payRows td:first-child, #payRows td:nth-child(7), #payRows td:nth-child(13), #payRows td:nth-child(14) { white-space: nowrap; } #payRows .link { font-size: 12px; margin-left: 6px; }
+  #regBar { flex-wrap: nowrap; margin-bottom: 8px; } #regBar > * { flex: 1 1 auto; min-width: 0; } #regBar #search { flex: 2 1 150px; } #payBal tr[data-code] { cursor: pointer; } #payBal tr.on td { background: #eef3ff; }
   #cuNew::placeholder, #cuNewS::placeholder { text-transform: none; }
   @media (max-width: 599.98px) { /* phone: filters and totals are one line each, swiped sideways */
     .oneLine, .lineStats { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; } .oneLine > *, .lineStats > * { flex: none; } .oneLine .grow { display: none; } .pgTabs button { padding-left: 9px; padding-right: 9px; font-size: 13px; white-space: nowrap; }
-    #regBar.ap { overflow-x: auto; padding-bottom: 4px; } #regBar.ap > *, #regBar.ap #search { flex: none; } #regBar.ap #search { width: 170px; }
+    #regBar { overflow-x: auto; padding-bottom: 4px; } #regBar > *, #regBar #search { flex: none; } #regBar #search { width: 170px; }
     #setTabs { overflow-x: auto; overflow-y: hidden; padding-bottom: 1px; } #setTabs a { flex: none; white-space: nowrap; }
     .fMenu > div { position: fixed; left: 16px; right: 16px; top: auto; bottom: 84px; width: auto; max-width: none; z-index: 1400; }
   }
@@ -703,6 +704,30 @@
 
   <!-- ================= REGISTER ================= -->
   <section data-page="register">
+    <div class="toolbar arBar" id="regTop" style="margin-top:4px">
+      <h2 style="margin:0 8px 0 0" id="regTitle">Day Book</h2>
+      <div class="seg pgTabs" id="payTabs"><button data-t="ent">Paid entries</button><button data-t="bal">Vendor balances</button></div>
+      <div class="seg pgTabs" id="lgTabs"><button data-t="ent">Entries</button><button data-t="bal">Daily balance</button></div>
+      <span id="drop"><button class="primary" id="pickFolder">Upload folder…</button><button id="pickFiles">Upload file(s)…</button><button id="addEntryBtn" class="ok">+ Add entry</button></span>
+      <input type="file" id="fileIn" accept=".xlsx,.xls,.csv,.pdf" multiple hidden>
+      <input type="file" id="folderIn" webkitdirectory multiple hidden>
+      <span class="grow"></span>
+      <button id="waFiltered" style="display:none">WhatsApp this vendor's list</button>
+      <button id="waRemind" style="display:none">Send reminder</button>
+      <button id="utrLedgerBtn" style="display:none">Update UTR…</button>
+      <button id="payHelpBtn" title="What this page shows" aria-label="Help" aria-expanded="false" aria-controls="payHelp">?</button>
+      <details class="fMenu" id="payFiles"><summary>Files <span aria-hidden="true">▾</span></summary><div>
+        <button id="payUpload" title="Upload your filled-in file of paid entries">Upload paid entries…</button>
+        <span class="note">Download the entries shown</span>
+        <select id="copyFor" autocomplete="off" title="Who the file is for – your margin is never shown to a client or vendor"><option value="client">For client (no vendor / margin)</option><option value="vendor">For vendor (no client rate / margin)</option><option value="internal">Internal – all columns</option></select>
+        <div class="arDl"><button id="xlsBtn" title="Save the entries shown as an Excel sheet">Excel</button><button id="csvBtn" title="Save the entries shown as a CSV file">CSV</button><button id="printBtn" title="Print the entries shown, or save them as PDF">Print / PDF</button></div>
+      </div></details>
+    </div>
+    <div class="note helpBox" id="payHelp" hidden>
+      <div data-m="daybook"><b>Upload:</b> drop a client folder or files anywhere on this page, or use the buttons. Excel, CSV or PDF order sheets. The folder name becomes the Client (a folder named by date, e.g. 2026-12-07, gives the Work Received date instead). Order IDs in the file are kept.<br><b>Ticked entries:</b> tick one or more and the filters change to the tools for them – status, vendor, client, rate, order numbers. “Clear” brings the filters back.<br><b>Rate:</b> CAD etc.: ₹ ÷ rate = CAD amount · INR: the rate is the commission % (0.5 = 0.5%).</div>
+      <div data-m="payable"><b>What is here:</b> work the vendor has confirmed paying (Done or part paid). Until then it stays in the Day Book. Click a vendor in Vendor balances to see only theirs.<br><b>Upload paid entries:</b> your filled-in file (Status = Done, Done on, UTR, Vendor…). Entries already in the Day Book are marked Done; new ones are added as paid.</div>
+      <div data-m="ledger"><b>Entries:</b> work that is closed – done, cancelled, reassigned or given twice. Tick entries to change their status or numbers.<br><b>Daily balance:</b> what came in and went out each day, with the opening and closing balance.</div>
+    </div>
     <div id="ledgerTop">
     <div class="toolbar" style="margin-top:8px">
       <h2 style="margin:0 12px 0 0">Balance</h2>
@@ -736,35 +761,8 @@
       </table>
       <div class="empty" id="lgDaysEmpty">No activity in this period.</div>
     </div>
-      <h2>Ledger entries</h2>
     </div>
-    <div id="payTop" style="display:none">
-      <div class="toolbar arBar" style="margin-top:4px">
-        <h2 style="margin:0 8px 0 0">Accounts Payable</h2>
-        <div class="seg pgTabs" id="payTabs"><button data-t="ent">Paid entries</button><button data-t="bal">Vendor balances</button></div>
-        <span class="grow"></span>
-        <button id="payHelpBtn" title="What this page shows, and how to upload paid entries" aria-label="Help" aria-expanded="false" aria-controls="payHelp">?</button>
-        <details class="fMenu" id="payFiles"><summary>Files <span aria-hidden="true">▾</span></summary><div>
-          <button id="payUpload" title="Upload your filled-in file of paid entries">Upload paid entries…</button>
-          <span class="note">Download the paid entries shown</span>
-          <div id="payCopy"></div>
-          <div class="arDl" id="payDl"></div>
-        </div></details>
-      </div>
-      <p class="note helpBox" id="payHelp" hidden><b>What is here:</b> work the vendor has confirmed paying (Done or part paid). Until then it stays in the Day Book. Click a vendor in Vendor balances to see only theirs.<br><b>Upload paid entries:</b> your filled-in file (Status = Done, Done on, UTR, Vendor…). Entries already in the Day Book are marked Done; new ones are added as paid.</p>
-    </div>
-    <div class="drop" id="drop">
-      <strong title="Excel, CSV or PDF order sheets. The folder name becomes the Client (a folder named by date, e.g. 2026-12-07, gives the Work Received date instead). Order IDs in the file are kept.">Drop a client folder or files here</strong>
-      <div class="btns">
-        <button class="primary" id="pickFolder">Upload folder…</button>
-        <button id="pickFiles">Upload file(s)…</button>
-        <button id="addEntryBtn" class="ok">+ Add entry manually</button>
-      </div>
-      <input type="file" id="fileIn" accept=".xlsx,.xls,.csv,.pdf" multiple hidden>
-      <input type="file" id="folderIn" webkitdirectory multiple hidden>
-    </div>
-
-    <div class="toolbar" id="regBar">
+    <div class="toolbar oneLine" id="regBar">
       <input id="search" placeholder="Search name, order, account, IFSC, UTR…" class="grow">
       <select id="fClient"></select>
       <select id="fCur" title="Currency"></select>
@@ -775,38 +773,21 @@
       <select id="fAge"></select>
       <select id="fCompany"></select>
       <input type="date" id="fDoneOn" title="Done on date">
-
       <select id="fStatus"></select>
-      <button id="markSelBtn" class="ok" disabled>Update status of ticked</button>
+    </div>
+    <div class="toolbar oneLine" id="selBar" style="display:none">
+      <b id="assignInfo"></b>
+      <button id="selClear" title="Untick all and show the filters again">Clear</button>
+      <button id="markSelBtn" class="ok" disabled>Update status</button>
       <select id="selStatus" disabled title="Change the status of the ticked entries – then go to that account">
-        <option value="">Status of ticked →</option><option value="done">Done</option><option value="part">Part paid</option><option value="returned">Returned</option>
+        <option value="">Set status…</option><option value="done">Done</option><option value="part">Part paid</option><option value="returned">Returned</option>
         <option value="cancelled">Cancelled</option><option value="twice">Given twice</option><option value="recovered">Recovered</option><option value="xfer">Reassign</option><option value="vback">Not completed by vendor</option></select>
-      <button id="rnBtn" disabled title="Give the ticked entries new order numbers from a number you choose (open or paid)">Renumber ticked…</button>
-      <button id="utrLedgerBtn" style="display:none">Update UTR…</button>
-      <select id="copyFor" autocomplete="off" title="Who the file is for – your margin is never shown to a client or vendor"><option value="client">For client (no vendor / margin)</option><option value="vendor">For vendor (no client rate / margin)</option><option value="internal">Internal – all columns</option></select>
-      <button id="printBtn" title="Print the entries shown, or save them as PDF">Print / PDF</button>
-      <button id="xlsBtn" title="Save the entries shown as an Excel sheet">Excel</button>
-      <button id="csvBtn" title="Save the entries shown as a CSV file">CSV</button>
+      <span class="assignOnly"><select id="assignVendor"></select><input type="date" id="assignDate" title="Assign date (used in the vendor order number)"><button id="assignBtn" class="primary" disabled>Assign</button></span>
+      <span class="assignOnly"><select id="assignClient"></select><button id="clientBtn" class="primary" disabled>Set</button></span>
+      <span class="assignOnly"><input id="bulkCur" list="neCurList" maxlength="6" placeholder="usual" title="Currency – leave blank for each client's usual currency (short codes: Settings → Currencies)" style="width:62px; text-transform:uppercase" autocomplete="off"><input id="bulkRate" type="number" step="0.0001" min="0" placeholder="₹ rate" title="₹ per 1 unit of the currency" style="width:70px"><button id="rateBtn" class="primary" disabled>Apply rate</button></span>
+      <button id="rnBtn" disabled title="Give the ticked entries new order numbers from a number you choose (open or paid)">Renumber…</button>
+      <span class="assignOnly"><button id="numberBtn" disabled title="Give order numbers to the ticked entries that have none">Give order nos.</button></span>
     </div>
-    <div class="toolbar" id="assignBar">
-      <span class="note">Assign ticked rows to</span>
-      <select id="assignVendor"></select>
-      <input type="date" id="assignDate" title="Assign date (used in the vendor order number)">
-      <button id="assignBtn" class="primary" disabled>Assign</button>
-      <span class="note" style="margin-left:12px">Set client</span>
-      <select id="assignClient"></select>
-      <button id="clientBtn" class="primary" disabled>Set</button>
-      <span class="note" style="margin-left:12px" title="CAD etc.: ₹ ÷ rate = CAD amount · INR: the rate is the commission % (0.5 = 0.5%)">Rate for ticked</span>
-      <input id="bulkCur" list="neCurList" maxlength="6" placeholder="usual" title="Currency – leave blank for each client's usual currency (short codes: Settings → Currencies)" style="width:70px; text-transform:uppercase" autocomplete="off">
-      <input id="bulkRate" type="number" step="0.0001" min="0" placeholder="₹ rate" title="₹ per 1 unit of the currency" style="width:86px">
-      <button id="rateBtn" class="primary" disabled>Apply rate</button>
-      <button id="numberBtn" disabled style="margin-left:12px">Give order numbers</button>
-      <span class="note" id="assignInfo"></span>
-      <span class="grow"></span>
-      <button id="waFiltered" style="display:none">WhatsApp this vendor's list</button>
-      <button id="waRemind" style="display:none">Send reminder</button>
-    </div>
-
     <div class="lineStats" id="payStats" style="display:none"></div>
     <div class="note" id="payHint" style="display:none; margin:4px 0 8px"></div>
     <div id="payBalBox" style="display:none">
@@ -824,7 +805,6 @@
       </table>
       <div class="empty" id="payEmpty">Nothing confirmed by vendors matches the filters. Mark work Done (or Part paid) in the Day Book when the vendor confirms.</div>
     </div>
-    <div id="fxBar" class="fxBar" style="display:none"></div>
     <div class="tablewrap tall" id="regWrap">
       <table>
         <thead>
@@ -841,7 +821,7 @@
       </table>
       <div class="empty" id="empty"></div>
     </div>
-    <p class="note">Click an account number, IFSC or amount to copy it.</p>
+    <p class="note" id="regNote">Click an account number, IFSC or amount to copy it.</p>
   </section>
 
   <!-- ================= REPORTS ================= -->
@@ -1943,14 +1923,15 @@ function goRegister(filters, toMode = 'daybook') {
 }
 
 // ---------- Upload ----------
-const drop = $('#drop');
+const drop = $('section[data-page="register"]'); // the whole Day Book page takes dropped folders and files
 $('#pickFiles').addEventListener('click', () => $('#fileIn').click());
 $('#pickFolder').addEventListener('click', () => $('#folderIn').click());
 $('#fileIn').addEventListener('change', e => { startUpload([...e.target.files].map(f => ({ file: f, path: f.name }))); e.target.value = ''; });
 $('#folderIn').addEventListener('change', e => { startUpload([...e.target.files].map(f => ({ file: f, path: f.webkitRelativePath || f.name }))); e.target.value = ''; });
-['dragenter','dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('hover'); }));
-['dragleave','drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('hover'); }));
+['dragenter','dragover'].forEach(ev => drop.addEventListener(ev, e => { if (mode !== 'daybook' || ![...e.dataTransfer?.types || []].includes('Files')) return; e.preventDefault(); drop.classList.add('hover'); }));
+['dragleave','drop'].forEach(ev => drop.addEventListener(ev, e => { if (ev === 'dragleave' && drop.contains(e.relatedTarget)) return; if (mode === 'daybook' && drop.classList.contains('hover')) e.preventDefault(); drop.classList.remove('hover'); }));
 drop.addEventListener('drop', async e => {
+  if (mode !== 'daybook' || !e.dataTransfer.files.length) return;
   const entries = [...e.dataTransfer.items].map(i => i.webkitGetAsEntry && i.webkitGetAsEntry()).filter(Boolean);
   const out = [];
   async function walk(entry, prefix) {
@@ -2600,27 +2581,27 @@ function renderPayable() {
   $('#payTabs [data-t="ent"]').textContent = `Paid entries (${L.length})`;
   pageFit();
 }
-// Accounts Payable tabs: paid entries or vendor balances – the page always opens on the entries
+// Accounts Payable tabs: paid entries or vendor balances; Ledger tabs: entries or daily balance – the pages always open on the entries
 let payTab = 'ent', payOwe = 0;
 function payShow(t) {
   if (t) payTab = t;
-  if (mode !== 'payable') return;
-  const ent = payTab === 'ent';
-  document.querySelectorAll('#payTabs button').forEach(b => b.classList.toggle('on', b.dataset.t === payTab));
-  $('#regBar').style.display = $('#payStats').style.display = $('#payWrap').style.display = ent ? '' : 'none';
-  $('#payBalBox').style.display = ent ? 'none' : '';
+  const show = (s, on) => { $(s).style.display = on ? '' : 'none'; }, pay = mode === 'payable', led = mode === 'ledger', ent = payTab === 'ent' || mode === 'daybook';
+  const tick = ent && !pay && !!document.querySelector('.sel:checked'); // ticked entries: their tools take the place of the filters
+  document.querySelectorAll('#payTabs button, #lgTabs button').forEach(b => b.classList.toggle('on', b.dataset.t === payTab));
+  show('#payTabs', pay); show('#lgTabs', led); show('#ledgerTop', led && !ent); show('#payBalBox', pay && !ent);
+  show('#regBar', ent && !tick); show('#selBar', tick); show('#payStats', ent); show('#payWrap', ent && pay); show('#regWrap', ent && !pay); show('#regNote', ent);
   pageFit();
 }
-// the filter boxes are shared with the Day Book and the Ledger: in Accounts Payable the file buttons sit in its Files menu
-function payLayout(on) {
-  const bar = $('#regBar'); if (bar.classList.contains('ap') === on) return;
-  bar.classList.toggle('ap', on);
-  if (on) { $('#payHelpBtn').before($('#utrLedgerBtn')); $('#payCopy').append($('#copyFor')); $('#payDl').append($('#xlsBtn'), $('#csvBtn'), $('#printBtn')); }
-  else { bar.append($('#utrLedgerBtn'), $('#copyFor'), $('#printBtn'), $('#xlsBtn'), $('#csvBtn')); bar.style.display = ''; $('#payStats').style.display = $('#payBalBox').style.display = 'none'; }
-  $('#rnBtn').style.display = $('#selStatus').style.display = on ? 'none' : ''; // nothing to tick in Accounts Payable
+// what differs between the three pages that share this section
+function regLayout() {
+  const day = mode === 'daybook', pay = mode === 'payable';
+  $('#regTitle').textContent = day ? 'Day Book' : pay ? 'Accounts Payable' : 'Ledger';
+  $('#drop').style.display = day ? '' : 'none'; $('#payUpload').style.display = pay ? '' : 'none'; $('#payFiles').style.display = day || pay ? '' : 'none';
+  document.querySelectorAll('.assignOnly').forEach(x => { x.style.display = day ? '' : 'none'; });
+  document.querySelectorAll('#payHelp [data-m]').forEach(x => { x.style.display = x.dataset.m === mode ? '' : 'none'; });
 }
-$('#payTabs').addEventListener('click', e => { if (e.target.dataset.t) payShow(e.target.dataset.t); });
-addEventListener('hashchange', () => { if (location.hash === '#payable') payShow('ent'); });
+['#payTabs', '#lgTabs'].forEach(s => $(s).addEventListener('click', e => { if (e.target.dataset.t) payShow(e.target.dataset.t); }));
+addEventListener('hashchange', () => { if (['#daybook', '#payable', '#ledger'].includes(location.hash)) payShow('ent'); });
 $('#payRows').addEventListener('click', e => {
   if (e.target.classList.contains('addUtr')) { const r = data.find(x => x.id === e.target.closest('tr').dataset.id); return r && openUtr([r]); } // the Update UTR window for this entry
   if (!e.target.classList.contains('hist')) return;
@@ -2721,12 +2702,8 @@ function fillSelect(sel, values, allLabel) {
 
 function renderRegister() {
   const daybook = mode === 'daybook', payable = mode === 'payable';
-  $('#drop').style.display = daybook ? '' : 'none';
-  $('#payTop').style.display = payable ? '' : 'none'; payLayout(payable);
-  $('#assignBar').style.display = daybook ? '' : 'none';
-  $('#ledgerTop').style.display = mode === 'ledger' ? '' : 'none';
+  regLayout();
   $('#fAge').style.display = daybook ? '' : 'none';
-  $('#printBtn').style.display = $('#xlsBtn').style.display = $('#csvBtn').style.display = daybook || payable ? '' : 'none';
   $('#fCompany').style.display = $('#fDoneOn').style.display = mode === 'ledger' ? '' : 'none';
   $('#utrLedgerBtn').style.display = !daybook && data.some(needsUtr) ? '' : 'none';
   $('#payHint').style.display = 'none';
@@ -2769,10 +2746,7 @@ function renderRegister() {
   $('#assignClient').innerHTML = (settings.clients.length ? '<option value="">Choose client…</option>' : '<option value="">Add clients in Settings first</option>') +
     settings.clients.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
   $('#assignClient').value = settings.clients.includes(ac) ? ac : '';
-  $('#waFiltered').style.display = $('#waRemind').style.display = vendorBy(fv.value) && !payable ? '' : 'none';
-  $('#payWrap').style.display = payable ? '' : 'none';
-  $('#regWrap').style.display = payable ? 'none' : '';
-  $('#markSelBtn').style.display = payable ? 'none' : '';
+  $('#waFiltered').style.display = $('#waRemind').style.display = vendorBy(fv.value) && daybook ? '' : 'none';
   $('#fDoneOn').style.display = mode === 'daybook' ? 'none' : '';
   $('#fDoneOn').title = payable ? 'Confirmed on' : 'Done on';
   if (payable) return renderPayable();
@@ -2811,9 +2785,11 @@ function renderRegister() {
   // totals per currency (e.g. CAD) of the rows shown – open rows count only what is still to pay
   const fxT = fxTotals(rows), inrOnly = rows.filter(r => !isFxEntry(r));
   const fxLine = fxT.map(t => `${t.cur} ${fmtNum(r2(t.qty))}`).join(' · ');
-  $('#fxBar').style.display = fxT.length && mode === 'daybook' ? '' : 'none';
-  $('#fxBar').innerHTML = fxT.map(t => `<div class="fxT">${esc(t.cur)} total <b>${fmtNum(r2(t.qty))}</b> <span class="note">= ${fmtINR(t.inr)} · ${t.n} entr${t.n > 1 ? 'ies' : 'y'}${t.rate ? ` · avg rate ₹${fmtNum(+t.rate.toFixed(2))}` : ''}</span></div>`).join('') +
-    (fxT.length && inrOnly.length ? `<div class="fxT">INR only <b>${fmtINR(sum(inrOnly))}</b> <span class="note">· ${inrOnly.length} entr${inrOnly.length > 1 ? 'ies' : 'y'}</span></div>` : '');
+  const some = (k, v, s = '', t = '') => `<span${t ? ` title="${t}"` : ''}><i>${k}</i> <b>${v}</b>${s ? ` <i>${s}</i>` : ''}</span>`, rs0 = v => fmtINR(v).replace(/\.00$/, ''), urg = mode === 'daybook' ? rows.filter(r => prioRank(r) < 9).length : 0;
+  $('#payStats').innerHTML = some('Entries', rows.length) + some('Total', rs0(sum(rows))) +
+    (mode === 'daybook' ? fxT.map(t => some(esc(t.cur), fmtNum(r2(t.qty)), `= ${rs0(t.inr)}${t.rate ? ` · avg ₹${fmtNum(+t.rate.toFixed(2))}` : ''}`, `${t.n} entr${t.n > 1 ? 'ies' : 'y'}`)).join('') + (fxT.length && inrOnly.length ? some('INR only', rs0(sum(inrOnly)), '', `${inrOnly.length} entr${inrOnly.length > 1 ? 'ies' : 'y'}`) : '') : '') +
+    (urg ? `<span style="color:var(--bad)">${urg} urgent / priority</span>` : '');
+  if (mode === 'ledger') $('#lgTabs [data-t="ent"]').textContent = `Entries (${rows.length})`;
   $('#rowsFoot').innerHTML = rows.length ? `<tr><td></td><td colspan="8">${rows.length} rows shown${rows.some(r => prioRank(r) < 9) ? ` · <span style="color:var(--bad)">${rows.filter(r => prioRank(r) < 9).length} urgent / priority</span>` : ''}</td><td class="num">${fmtINR(sum(rows))}</td><td colspan="2" class="mono" style="font-weight:600">${esc(fxLine)}</td><td colspan="6"></td></tr>` : '';
   $('#selAll').checked = false;
   updateSelBtn();
@@ -2830,9 +2806,10 @@ function updateSelBtn() {
   $('#numberBtn').disabled = !sel.length;
   $('#rnBtn').disabled = !sel.length;
   $('#rateBtn').disabled = !sel.length;
-  $('#assignInfo').textContent = sel.length ? `${sel.length} ticked · ${fmtINR(amt)}` : 'Tick rows first';
-  $('#markSelBtn').textContent = sel.length ? `Update status of ${sel.length} ticked (${fmtINR(amt)})` : 'Update status of ticked';
+  $('#assignInfo').textContent = sel.length ? `${sel.length} ticked · ${fmtINR(amt)}` : '';
+  payShow();
 }
+$('#selClear').addEventListener('click', () => { document.querySelectorAll('.sel:checked, #selAll').forEach(c => { c.checked = false; }); updateSelBtn(); });
 
 $('#search').addEventListener('input', renderRegister);
 ['#fClient','#fCur','#fRecv','#fBank','#fPay','#fVendor','#fStatus','#fAge','#fCompany','#fDoneOn'].forEach(s => $(s).addEventListener('change', renderRegister));
@@ -6149,7 +6126,7 @@ function openMoney(kind, edit) {
   $('#mnTitle').textContent = kind === 'in' ? 'Receipt from client' : 'Payment to / from vendor';
   $('#mnPartyLbl').textContent = kind === 'in' ? 'Client' : 'Vendor';
   $('#mnParty').classList.toggle('vTint', kind !== 'in'); $('#mnParty').innerHTML = '<option value="">Choose…</option>' + parties.map(([v, l]) => `<option value="${esc(v)}">${esc(l)}</option>`).join('');
-  $('#mnOn').value = todayISO(); $('#mnAmt').value = ''; $('#mnRef').value = ''; $('#mnNote').value = ''; $('#mnBal').textContent = '';
+  keepTyped = false; keepStart(kind, ''); $('#mnAmt').value = ''; $('#mnRef').value = ''; $('#mnNote').value = ''; $('#mnBal').textContent = '';
   $('#mnQty').value = ''; $('#mnRate').value = settings.lastUsdtRate || '';
   $('#mnMode').value = settings.lastMode?.[kind] || 'E-Transfer';
   $('#mnDir').value = 'to';
@@ -6299,7 +6276,7 @@ function balanceOf(kind, p) {
   return x ? x.close : 0;
 }
 $('#mnParty').addEventListener('change', e => {
-  const p = e.target.value;
+  const p = e.target.value; if (!mnEdit) keepStart(mnKind, p);
   const cb = p && mnKind === 'in' ? curBalText(clientCurBal(p)) : '';
   $('#mnBal').textContent = p ? `Balance ${mnKind === 'in' ? 'due from this client' : 'due to this vendor'}: ${fmtINR(balanceOf(mnKind, p))}${cb ? ' · ' + cb : ''}` : '';
   const co = mnKind === 'in' && coOf(p);
@@ -6396,7 +6373,7 @@ $('#mnSave').addEventListener('click', () => {
     }
   }
   { const bk = bkVal('#mnBank'), ce = cash.find(e => e.moneyId === m.id); if (bk) m.bank = bk; if (ce?.acct === 'bank') { if (bk) ce.bankId = bk; else delete ce.bankId; } } // a linked Cash Book entry follows
-  if (mnEdit) money[money.indexOf(mnEdit)] = m; else money.push(m);
+  if (mnEdit) money[money.indexOf(mnEdit)] = m; else { money.push(m); keepSet(mnKind, party, on); }
   save(); $('#mnDlg').close(); renderAll();
   if (m.cc) return toast(`Receipt of ${fxText(m)} ${mnEdit ? 'updated' : 'saved'} · ${ccTxt(m)}`);
   toast(`${mnKind === 'in' ? 'Receipt' : m.dir === 'from' ? 'Money from vendor' : 'Payment'} of ${fmtINR(amount)} (${moneyMode(m).split(' · ')[0]}) ${mnEdit ? 'updated' : 'saved'}` + (m.cComm ? ` · comm earned ${fmtINR(m.cComm)}` : '') + (m.vComm ? ` · vendor comm ${fmtINR(m.vComm)}` : ''));
@@ -6477,7 +6454,7 @@ function arShow(t) {
 }
 // the entries table (Accounts Receivable, Accounts Payable) takes the rest of the screen
 function pageFit() {
-  ['#arRecWrap', '#payWrap'].forEach(s => { const w = $(s); if (w.offsetParent) w.style.setProperty('--arH', Math.round(Math.max(innerHeight - (w.getBoundingClientRect().top + scrollY) - 16, innerHeight * .6)) + 'px'); });
+  ['#arRecWrap', '#payWrap', '#regWrap'].forEach(s => { const w = $(s); if (w.offsetParent) w.style.setProperty('--arH', Math.round(Math.max(innerHeight - (w.getBoundingClientRect().top + scrollY) - 16, innerHeight * .6)) + 'px'); });
 }
 addEventListener('resize', pageFit);
 addEventListener('hashchange', () => { if (location.hash === '#receivable') arShow('rec'); });
@@ -6524,6 +6501,26 @@ $('#arRows').addEventListener('click', e => {
   if (e.target.classList.contains('mnEdit')) openMoney('in', m);
 });
 
+// ---------- the next entry or receipt of a client (payment of a vendor) starts on the date last used for them – until the day is over ----------
+const KEEP = { ne: '#neRecv', in: '#mnOn', out: '#mnOn' };
+let keepTyped = false; // the date was changed by hand in this window: leave it
+const keepOf = (k, p) => { const x = p && settings.keepDate?.[k + '|' + p]; return x && x.on === todayISO() ? x.d : ''; };
+function keepSet(k, p, d) {
+  const K = Object.fromEntries(Object.entries(settings.keepDate || {}).filter(([, x]) => x.on === todayISO()));
+  if (d && d !== todayISO()) K[k + '|' + p] = { d, on: todayISO() }; else delete K[k + '|' + p];
+  settings.keepDate = K; keepTyped = false;
+}
+function keepNote(k, p) { const i = $(KEEP[k]), n = document.querySelector(`.keepN[data-for="${i.id}"]`); n.hidden = !(keepOf(k, p) && i.value === keepOf(k, p)); }
+function keepStart(k, p) { if (!keepTyped) $(KEEP[k]).value = keepOf(k, p) || todayISO(); keepNote(k, p); dowSync(); }
+const keepNow = id => id === 'neRecv' ? ['ne', neEdit ? '' : $('#neClient').value] : [mnKind, mnEdit ? '' : $('#mnParty').value];
+['neRecv', 'mnOn'].forEach(id => {
+  const i = $('#' + id);
+  (id === 'mnOn' ? i.closest('.dateD') : i).insertAdjacentHTML('afterend', `<div class="note keepN" data-for="${id}" hidden>Same date as last entry<button type="button" class="link" title="Use today's date">Today</button></div>`);
+  ['input', 'change'].forEach(ev => i.addEventListener(ev, () => { keepTyped = true; keepNote(...keepNow(id)); }));
+});
+document.querySelectorAll('.keepN button').forEach(b => b.addEventListener('click', () => { const i = $('#' + b.parentNode.dataset.for); i.value = todayISO(); i.dispatchEvent(new Event('change', { bubbles: true })); dowSync(); }));
+$('#neDlg').addEventListener('change', e => { if (e.target.id === 'neClient' && !neEdit) keepStart('ne', e.target.value); }, true); // before the order number is worked out
+
 // ---------- Manual Day Book entry ----------
 let neAdded = 0, neEdit = null; // neEdit = the record being edited (null when adding)
 function neMode(edit) {
@@ -6560,7 +6557,7 @@ function openEditEntry(r) {
   neMode(r);
   neClientOpts(r.client);
   $('#neClient').value = r.client || '';
-  $('#neRecv').value = dayKey(r.workReceivedOn) || receivedDay(r);
+  $('#neRecv').value = dayKey(r.workReceivedOn) || receivedDay(r); keepNote('ne', '');
   $('#nePay').value = payModeOf(r);
   $('#neSno').value = r.sno ?? ''; $('#neOrder').value = r.orderNumber || '';
   $('#neName').value = r.name || ''; $('#neAcct').value = r.accountNumber || ''; $('#neIfsc').value = r.ifsc || '';
@@ -6590,7 +6587,7 @@ function openNewEntry() {
   const cs = settings.clients;
   neClientOpts();
   $('#neClient').value = cs.includes(settings.lastClient) ? settings.lastClient : '';
-  $('#neRecv').value = todayISO();
+  keepTyped = false; keepStart('ne', $('#neClient').value);
   neVendorOpts(''); $('#neVendor').disabled = false;
   $('#nePay').value = 'bank';
   $('#neCur').value = defCur() !== 'INR' && chargeBy($('#neClient').value) !== 'comm' ? defCur() : ''; $('#neRate').value = ''; $('#neVRate').value = ''; neFxFrom = 'inr'; // commission client → INR
@@ -7169,6 +7166,7 @@ function neSave(more) {
   derive(rec);
   const v = $('#neVendor').value; if (v) assignVendor([rec], v, todayISO());
   const said = neSectApply(rec, sect);
+  keepSet('ne', c, ymd); keepNote('ne', c);
   data.push(rec); settings.lastClient = c; if (parseInt(rec.sno) >= 0) settings.lastSno = parseInt(rec.sno); buildBanks(); save();
   neAdded++;
   toast(`Added ${name} · ${fmtINR(amount)}` + (fx ? ` (${entryFx(rec)})` : '') + (rec.orderNumber ? ` · ${rec.orderNumber}` : '') + (rec.vendorOrder ? ` · ${rec.vendorOrder}` : '') + (said.length ? ' · ' + said.join(' · ') : ''));

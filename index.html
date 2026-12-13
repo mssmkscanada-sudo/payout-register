@@ -307,6 +307,19 @@
   .dateD { display: flex; align-items: center; gap: 4px; } .dateD .dow { flex: none; } .dateD input { flex: 1; min-width: 124px; } .dateD button { flex: none; } .dateD .dow::before { min-width: 26px; }
   dialog input, dialog select { width: 100%; }
   dialog .cm select { width: auto; }
+  /* Accounts Receivable: tabs, one line of filters, one line of totals, the rest of the screen for the entries */
+  .arBar { margin-bottom: 8px; position: relative; } .arBar .grow { min-width: 0; } #arSearch { width: 170px; }
+  #arFiles summary { list-style: none; cursor: pointer; padding: 7px 12px; border: 1px solid var(--line); border-radius: 6px; background: #fff; white-space: nowrap; } #arFiles summary::-webkit-details-marker { display: none; } #arFiles[open] summary { background: #eef3ff; color: var(--accent); }
+  #arFiles > div { position: absolute; right: 0; top: calc(100% + 4px); z-index: 20; width: 270px; max-width: 100%; display: grid; gap: 8px; padding: 12px; background: #fff; border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 8px 24px rgba(20, 30, 60, .16); } #arFiles select { width: 100%; } .arDl { display: flex; gap: 6px; } .arDl button { flex: 1; white-space: nowrap; }
+  #arStats { display: flex; flex-wrap: wrap; align-items: baseline; gap: 3px 14px; margin: 0 2px 8px; font-size: 13px; font-variant-numeric: tabular-nums; } #arStats > span { white-space: nowrap; } #arStats i { font-style: normal; font-size: 12px; color: var(--muted); } #arToVerify { padding: 2px 10px; border-color: var(--warn); color: var(--warn); background: var(--warnbg); font-size: 13px; }
+  #arHelp { margin: 0 0 8px; padding: 10px 12px; background: var(--card); border: 1px solid var(--line); border-radius: 8px; }
+  #arRecWrap { max-height: var(--arH, 68vh); } #arRecWrap td { padding-top: 5px; padding-bottom: 5px; } #arRows td:first-child, #arRows td:nth-child(11), #arRows td:nth-child(8) { white-space: nowrap; } #arRows .link { font-size: 12px; margin-left: 6px; } #arRows td:nth-child(9) { white-space: normal; min-width: 120px; max-width: 150px; overflow-wrap: break-word; } #arRecWrap th, #arRecWrap td { padding-left: 7px; padding-right: 7px; }
+  #cuNew::placeholder, #cuNewS::placeholder { text-transform: none; }
+  @media (max-width: 599.98px) { /* phone: filters and totals are one line each, swiped sideways */
+    #arFilters, #arStats { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; } #arFilters > *, #arStats > * { flex: none; } #arFilters .grow { display: none; } #arTabs button { padding-left: 9px; padding-right: 9px; font-size: 13px; white-space: nowrap; }
+    #setTabs { overflow-x: auto; overflow-y: hidden; padding-bottom: 1px; } #setTabs a { flex: none; white-space: nowrap; }
+    #arFiles > div { position: fixed; left: 16px; right: 16px; top: auto; bottom: 84px; width: auto; max-width: none; z-index: 1400; }
+  }
   /* client lists light blue, vendor lists light orange; a little stronger once one is chosen. vTint: a list that is showing vendors just now */
   :is(#fClient, #assignClient, #arClient, #csClient, #plParty, #clClient, #dbClient, #nxClient, #rpClientF, #rpClNowC, #bdClient, #upClient, #neClient, #mnParty) { background-color: #edf4ff; border-color: #c3d6f8; }
   :is(#fClient, #assignClient, #arClient, #csClient, #plParty, #clClient, #dbClient, #nxClient, #rpClientF, #rpClNowC, #bdClient, #upClient, #neClient, #mnParty):has(option:checked:not([value=""])) { background-color: #d5e4ff; border-color: #9dbcf2; }
@@ -774,7 +787,7 @@
       <select id="assignClient"></select>
       <button id="clientBtn" class="primary" disabled>Set</button>
       <span class="note" style="margin-left:12px" title="CAD etc.: ₹ ÷ rate = CAD amount · INR: the rate is the commission % (0.5 = 0.5%)">Rate for ticked</span>
-      <input id="bulkCur" list="neCurList" maxlength="6" placeholder="usual" title="Currency – leave blank for each client's usual currency (DT = USDT)" style="width:70px; text-transform:uppercase" autocomplete="off">
+      <input id="bulkCur" list="neCurList" maxlength="6" placeholder="usual" title="Currency – leave blank for each client's usual currency (short codes: Settings → Currencies)" style="width:70px; text-transform:uppercase" autocomplete="off">
       <input id="bulkRate" type="number" step="0.0001" min="0" placeholder="₹ rate" title="₹ per 1 unit of the currency" style="width:86px">
       <button id="rateBtn" class="primary" disabled>Apply rate</button>
       <button id="numberBtn" disabled style="margin-left:12px">Give order numbers</button>
@@ -900,43 +913,37 @@
 
   <!-- ================= ACCOUNTS RECEIVABLE ================= -->
   <section data-page="receivable">
-    <div class="toolbar" style="margin-top:8px">
-      <h2 style="margin:0 12px 0 0">Accounts Receivable</h2>
-      <div class="seg" id="arQuick">
-        <button data-q="today">Today</button><button data-q="month">This month</button><button data-q="lastmonth">Last month</button><button data-q="all">All</button>
-      </div>
-      <label class="note">From <input type="date" id="arFrom"></label>
-      <label class="note">To <input type="date" id="arTo"></label>
+    <div class="toolbar arBar" style="margin-top:4px">
+      <h2 style="margin:0 8px 0 0">Accounts Receivable</h2>
+      <div class="seg" id="arTabs"><button data-t="rec">Receipts</button><button data-t="bal">Client balances</button><button data-t="back">Paid back</button></div>
       <span class="grow"></span>
+      <label class="note arDate">From <input type="date" id="arFrom"></label>
+      <label class="note arDate">To <input type="date" id="arTo"></label>
+      <select id="arPer" title="Period" autocomplete="off"><option value="today">Today</option><option value="month">This month</option><option value="lastmonth">Last month</option><option value="all">All dates</option><option value="custom">Choose dates…</option></select>
       <button id="arAdd" class="primary">+ Receipt from client</button>
     </div>
-    <div class="toolbar">
+    <div class="toolbar arBar" id="arFilters">
       <select id="arClient"></select>
       <select id="arCur" title="Currency"></select>
-      <select id="arMode"><option value="">All modes</option><option>E-Transfer</option><option>Cash</option><option>Cheque</option><option>USDT</option><option>Other currency</option></select>
-      <select id="arBy"></select>
-      <select id="arVer" title="Verification"><option value="">Verified + to verify</option><option value="no">To verify</option><option value="yes">Verified</option></select>
-      <input id="arSearch" placeholder="Search ref, note, currency…" style="width:220px">
+      <select id="arMode" class="arF"><option value="">All modes</option><option>E-Transfer</option><option>Cash</option><option>Cheque</option><option>USDT</option><option>Other currency</option></select>
+      <select id="arBy" class="arF"></select>
+      <select id="arVer" class="arF" title="Verification"><option value="">Verified + to verify</option><option value="no">To verify</option><option value="yes">Verified</option></select>
+      <input id="arSearch" class="arF" placeholder="Search ref, note, currency…">
       <button id="arVerAll" class="ok" title="Verify every receipt shown that is still waiting">Verify all shown</button>
       <span class="grow"></span>
-      <button id="arUpload" title="Upload a filled-in receipts format">Upload receipts…</button>
-      <input type="file" id="arFile" accept=".xlsx,.xls,.csv" hidden>
-      <select id="arCopy" autocomplete="off" title="Who the file is for – your margin is never shown to a client or vendor"><option value="client">For client (no vendor / margin)</option><option value="vendor">For vendor (no client commission)</option><option value="internal">Internal – all columns</option></select>
-      <button id="arExcel">Excel</button>
-      <button id="arCsv">CSV</button>
-      <button id="arPrint" title="Print the receipts shown, or save them as PDF">Print / PDF</button>
+      <button id="arHelpBtn" title="How receipts are verified and counted" aria-label="Help" aria-expanded="false" aria-controls="arHelp">?</button>
+      <details id="arFiles"><summary>Files <span aria-hidden="true">▾</span></summary><div>
+        <button id="arUpload" title="Upload a filled-in receipts format">Upload receipts…</button>
+        <input type="file" id="arFile" accept=".xlsx,.xls,.csv" hidden>
+        <span class="note">Download the receipts shown</span>
+        <select id="arCopy" autocomplete="off" title="Who the file is for – your margin is never shown to a client or vendor"><option value="client">For client (no vendor / margin)</option><option value="vendor">For vendor (no client commission)</option><option value="internal">Internal – all columns</option></select>
+        <div class="arDl"><button id="arExcel">Excel</button><button id="arCsv">CSV</button><button id="arPrint" title="Print the receipts shown, or save them as PDF">Print / PDF</button></div>
+      </div></details>
     </div>
-    <div class="stats" id="arStats"></div>
-    <h2>Client balances <span class="note" style="font-weight:400">— received in the period above, and what each client owes now</span></h2>
-    <div class="tablewrap" style="margin-bottom:14px">
-      <table class="ledger">
-        <thead><tr><th>Client</th><th class="num">Receipts</th><th class="num">Received ₹ (period)</th><th class="num">Comm earned on collections</th><th class="num">Balance due now</th><th></th></tr></thead>
-        <tbody id="arBal"></tbody>
-      </table>
-      <div class="empty" id="arBalEmpty">No clients yet.</div>
-    </div>
-    <h2>Receipts</h2>
-    <div class="tablewrap tall">
+    <p class="note" id="arHelp" hidden><b>Verification:</b> a new receipt waits as <b>To verify</b> and is not counted anywhere yet. Check it against your bank / wallet and click <b>Verify</b> – it is then credited to the client and settles their Accounts Payable entries, oldest first (they show <b>Client paid</b>).<br>Every receipt is credited to the client on its date, in rupees. For USDT and other currencies enter the quantity and the rate – the rupee amount is worked out. Receipts also show in Accounts and in the client's ledger.</p>
+    <div id="arStats"></div>
+    <div data-art="rec">
+    <div class="tablewrap" id="arRecWrap">
       <table>
         <thead><tr><th>Date</th><th>Client</th><th>Mode</th><th>Foreign amount</th><th class="num">Amount ₹</th><th>Ref / Cheque / TxID</th><th>Collected by</th><th>Commission</th><th>Note</th><th>By</th><th>Verified</th><th></th></tr></thead>
         <tbody id="arRows"></tbody>
@@ -944,11 +951,24 @@
       </table>
       <div class="empty" id="arEmpty">No receipts match. Click “+ Receipt from client” to punch one.</div>
     </div>
-    <div id="arBackWrap" style="display:none; margin-top:24px"><h2>Paid back to clients <span class="note" style="font-weight:400">— balances collected by clients in the period above</span></h2>
-    <div class="tablewrap" style="margin-bottom:14px"><table>
+    </div>
+    <div data-art="bal">
+    <p class="note" style="margin:0 0 8px">Received in the period chosen, and what each client owes now</p>
+    <div class="tablewrap">
+      <table class="ledger">
+        <thead><tr><th>Client</th><th class="num">Receipts</th><th class="num">Received ₹ (period)</th><th class="num">Comm earned on collections</th><th class="num">Balance due now</th><th></th></tr></thead>
+        <tbody id="arBal"></tbody>
+      </table>
+      <div class="empty" id="arBalEmpty">No clients yet.</div>
+    </div>
+    </div>
+    <div data-art="back">
+    <p class="note" style="margin:0 0 8px">Balances collected by clients in the period chosen</p>
+    <div class="tablewrap"><table>
       <thead><tr><th>Date</th><th>Client</th><th>Paid by</th><th class="num">Amount</th><th>Bank</th><th>Reference</th><th>Note</th><th>By</th><th></th></tr></thead>
-      <tbody id="arBack"></tbody><tfoot id="arBackFoot"></tfoot></table></div></div>
-    <p class="note"><b>Verification:</b> a new receipt waits as <b>To verify</b> and is not counted anywhere yet. Check it against your bank / wallet and click <b>Verify</b> – it is then credited to the client and settles their Accounts Payable entries, oldest first (they show <b>Client paid</b>).<br>Every receipt is credited to the client on its date, in rupees. For USDT and other currencies enter the quantity and the rate – the rupee amount is worked out. Receipts also show in Accounts and in the client's ledger.</p>
+      <tbody id="arBack"></tbody><tfoot id="arBackFoot"></tfoot></table>
+      <div class="empty" id="arBackEmpty">Nothing paid back in this period.</div></div>
+    </div>
   </section>
 
   <!-- ================= ACCOUNTS ================= -->
@@ -1042,6 +1062,7 @@
       <a href="#settings/vendors" data-stab="vendors">Vendors</a>
       <a href="#settings/banks" data-stab="banks">Banks</a>
       <a href="#settings/mybanks" data-stab="mybanks">My bank accounts</a>
+      <a href="#settings/currencies" data-stab="currencies">Currencies</a>
       <a href="#settings/cashbook" data-stab="cashbook">Cash Book</a>
       <a href="#settings/formats" data-stab="formats" id="fmtTab" style="display:none">Blank formats</a>
       <a href="#settings/danger" data-stab="danger" class="dz">Danger</a>
@@ -1194,6 +1215,17 @@
         <p class="note">Edit a bank name and it is used everywhere. “Look up branches online” checks each IFSC code with the free Razorpay IFSC service (only the IFSC codes are sent) and fills in branch &amp; city.</p>
       </div>
     </div>
+    <div class="card stab" data-stab="currencies">
+      <h2 style="margin:0 0 6px">Currencies</h2>
+      <div class="note" style="margin-bottom:10px">Type a short code in any currency box and the full currency is filled in – e.g. C becomes CAD. The full currency is what is saved and printed. These currencies are also the ones offered in the lists.</div>
+      <div class="toolbar" style="margin:0 0 10px">
+        <input id="cuNew" placeholder="Currency, e.g. CHF" maxlength="6" aria-label="Currency" style="width:150px; text-transform:uppercase" autocomplete="off">
+        <input id="cuNewS" placeholder="Short code" maxlength="4" aria-label="Short code" style="width:110px; text-transform:uppercase" autocomplete="off">
+        <input id="cuNewN" placeholder="Name, e.g. Swiss Franc" aria-label="Name" style="width:200px" autocomplete="off">
+        <button id="cuAdd" class="primary">+ Add currency</button>
+      </div>
+      <div class="tablewrap"><table><thead><tr><th>Short code</th><th>Currency</th><th>Name</th><th class="num">Last rate ₹</th><th></th></tr></thead><tbody id="cuRows"></tbody></table></div>
+    </div>
     <div class="card stab" data-stab="mybanks">
       <div class="toolbar" style="margin:0 0 6px"><h2 style="margin:0" class="grow">My bank accounts</h2><button id="bkAdd" class="primary">+ Bank account</button></div>
       <div class="note" style="margin-bottom:10px">Your own accounts, where money comes in and goes out. Choose one on each receipt and payment; its statement is under Accounts → Bank accounts. A USDT wallet can be added too, with currency USDT.</div>
@@ -1280,7 +1312,7 @@
       <datalist id="calcCurs"><option>INR</option><option>CAD</option><option>USD</option><option>USDT</option><option>AED</option><option>GBP</option><option>EUR</option><option>AUD</option><option>SAR</option><option>QAR</option><option>KWD</option><option>OMR</option><option>SGD</option><option>NZD</option></datalist>
       <div id="calcSteps"></div>
       <div class="cBtns"><button type="button" id="calcAdd">+ Add step</button><button type="button" id="calcCopy">Copy result</button><button type="button" id="calcCopyAll">Copy working</button></div>
-      <div class="note" style="margin-top:8px">Rates fill in from the last rate used for that pair, else from your ₹ rates. Type over any rate – it is remembered. "DT" = USDT.</div>
+      <div class="note" style="margin-top:8px">Rates fill in from the last rate used for that pair, else from your ₹ rates. Type over any rate – it is remembered. Short codes work here too (Settings → Currencies).</div>
     </div>
     <div id="calcKeys" style="display:none">
       <input id="calcExpr" type="text" placeholder="e.g. 5000*0.3712" aria-label="Sum to work out" autocomplete="off">
@@ -1820,7 +1852,7 @@ function route() {
     document.querySelectorAll('#exTabs a').forEach(a => a.classList.toggle('active', a.dataset.xt === (nx ? 'client' : 'main')));
   }
   if (page === 'settings') {
-    const tabs = ['general', 'companies', 'clients', 'vendors', 'banks', 'mybanks', 'cashbook', 'danger', ...(fmtOn ? ['formats'] : [])];
+    const tabs = ['general', 'companies', 'clients', 'vendors', 'banks', 'mybanks', 'currencies', 'cashbook', 'danger', ...(fmtOn ? ['formats'] : [])];
     $('#fmtTab').style.display = fmtOn ? '' : 'none';
     // Danger opens only when asked for by its own tab – never as the remembered tab
     const t = tabs.includes(sub) ? sub : (tabs.includes(settingsTab) && settingsTab !== 'danger' ? settingsTab : 'general');
@@ -2198,7 +2230,7 @@ function buildRows(s) {
       vendorRaw: String(get('vendor')).trim(),
       status: statusFromText(get('status')) || '',
       rateRaw: parseFloat(String(get('rate')).replace(/[₹,\s]|rs\.?/gi, '')) || 0,
-      curRaw: String(get('currency')).trim().toUpperCase(),
+      curRaw: cNorm(get('currency')),
       companyRaw: String(get('company')).trim(),
     });
   }
@@ -3590,6 +3622,7 @@ $('#agingTable').addEventListener('click', e => {
 
 // ---------- Settings ----------
 function renderSettings() {
+  renderCurs();
   bkSettings();
   $('#setMe').value = settings.me;
   $('#setBiz').value = settings.bizName || ''; $('#setBizPhone').value = settings.bizPhone || '';
@@ -3770,7 +3803,7 @@ $('#dzGo').addEventListener('click', async () => {
 $('#setMe').addEventListener('input', e => { settings.me = e.target.value.trim(); save(); renderWho(); });
 $('#setBiz').addEventListener('input', e => { settings.bizName = e.target.value.trim(); save(); });
 $('#setBizPhone').addEventListener('input', e => { settings.bizPhone = e.target.value.trim(); save(); });
-$('#setDefCur').addEventListener('input', e => { settings.defCur = e.target.value.trim().toUpperCase(); save(); });
+$('#setDefCur').addEventListener('input', e => { settings.defCur = cNorm(e.target.value); save(); });
 $('#setFolderLevel').addEventListener('change', e => { settings.folderLevel = e.target.value; save(); });
 $('#setPrefer').addEventListener('change', e => { settings.prefer = e.target.value; save(); });
 $('#addClient').addEventListener('click', () => {
@@ -5539,7 +5572,7 @@ $('#arFile').addEventListener('change', async e => {
       if (!row.some(v => String(v).trim() !== '')) continue;
       const line = `${sn} row ${i + 1}`, num = v => parseFloat(String(v).replace(/[₹,\s]|rs\.?/gi, '')) || 0;
       const party = String(get('party')).trim(), d = parseAnyDate(get('on')), on = d ? dayKey(d) : '';
-      let cur = String(get('cur')).trim().toUpperCase(); const mode = rcMode(get('mode'), cur); if (mode === 'USDT') cur = 'USDT';
+      let cur = cNorm(get('cur')); const mode = rcMode(get('mode'), cur); if (mode === 'USDT') cur = 'USDT';
       const fx = cur && cur !== 'INR', qty = num(get('qty')), rate = num(get('rate')) || (fx && coOf(party) === cur ? ccSaved(cur) || 0 : 0); // one-currency client: no rate needed
       const amount = r2(num(get('amount')) || (fx ? qty * rate : 0));
       if (!party || !on) { bad.push(`${line}: ${!party ? 'no client' : 'no date'}`); continue; }
@@ -6102,14 +6135,14 @@ function openMoney(kind, edit) {
 $('#mnMode').addEventListener('change', () => {
   const mode = $('#mnMode').value;
   if (mode === 'USDT') { $('#mnCur').value = 'USDT'; $('#mnRate').value = settings.lastUsdtRate || ''; }
-  else if ($('#mnCur').value.trim().toUpperCase() === 'USDT') { $('#mnCur').value = mnKind === 'in' ? defCur() : 'INR'; $('#mnRate').value = settings.fxRates?.[mnCurOf()] || ''; }
+  else if (cNorm($('#mnCur').value) === 'USDT') { $('#mnCur').value = mnKind === 'in' ? defCur() : 'INR'; $('#mnRate').value = settings.fxRates?.[mnCurOf()] || ''; }
   ccLast();
   mnSync(false);
 });
 // USDT and foreign currencies are entered as quantity × rate
 const isFx = mode => mode === 'USDT' || mode === 'Other currency';
 // the receipt window's currency: USDT for the USDT mode, else what is typed (INR when empty)
-const mnCurOf = () => $('#mnMode').value === 'USDT' ? 'USDT' : ($('#mnCur').value.trim().toUpperCase() || 'INR');
+const mnCurOf = () => $('#mnMode').value === 'USDT' ? 'USDT' : (cNorm($('#mnCur').value) || 'INR');
 // any mode can be in a foreign currency (Cash CAD, E-Transfer CAD…); USDT keeps its own fields
 const fxOf = m => m.mode === 'USDT' && m.usdt ? { cur: 'USDT', qty: m.usdt, rate: m.usdtRate } : m.fxQty && m.cur && m.cur !== 'INR' ? { cur: m.cur, qty: m.fxQty, rate: m.fxRate } : null;
 const fxText = m => { const f = fxOf(m); return f && (m.cc || m.kind === 'ret') ? `${fmtNum(+f.qty)} ${f.cur}` : f ? `${(+f.qty).toLocaleString('en-IN', { maximumFractionDigits: 6 })} ${f.cur} @ ₹${f.rate}` : ''; };
@@ -6333,7 +6366,7 @@ function arFiltered() {
 function renderReceivable() {
   settings.arPeriod ||= 'month';
   if (settings.arPeriod !== 'custom') [$('#arFrom').value, $('#arTo').value] = periodDates(settings.arPeriod);
-  document.querySelectorAll('#arQuick button').forEach(b => b.classList.toggle('on', b.dataset.q === settings.arPeriod));
+  $('#arPer').value = settings.arPeriod; document.querySelectorAll('.arDate').forEach(l => { l.style.display = settings.arPeriod === 'custom' ? '' : 'none'; });
   const E = acctEntries();
   const clients = [...new Set([...settings.clients, ...E.map(e => e.client), ...money.filter(m => m.kind === 'in').map(m => m.party)].filter(Boolean))].sort();
   const keep = (sel, html) => { const v = $(sel).value; $(sel).innerHTML = html; if ([...$(sel).options].some(o => o.value === v)) $(sel).value = v; };
@@ -6343,14 +6376,14 @@ function renderReceivable() {
   const ms = arLast = arFiltered();
   const tot = a => r2(a.reduce((s, m) => s + m.amount, 0));
   // totals per mode; foreign quantities per currency
-  const stat = (k, v, s) => `<div class="stat"><div class="k">${k}</div><div class="v">${fmtINR(v)}</div><div class="s">${s}</div></div>`;
+  const stat = (k, v, s) => `<span><i>${k}</i> <b>${fmtINR(v).replace(/\.00$/, '')}</b> <i>${s}</i></span>`;
   const waiting = money.filter(m => m.kind === 'in' && !verified(m));
-  $('#arStats').innerHTML = (waiting.length ? `<div class="stat" style="border-color:var(--warn);cursor:pointer" id="arToVerify" title="Show them"><div class="k">To verify</div><div class="v" style="color:var(--warn)">${fmtINR(tot(waiting))}</div><div class="s">${waiting.length} receipt(s) – not counted yet</div></div>` : '') +
-    stat('Total received', tot(ms), `${ms.length} receipt(s)`) + AR_MODES.map(md => {
+  $('#arStats').innerHTML = (waiting.length ? `<button id="arToVerify" title="Not counted yet – click to show them">To verify ${waiting.length} · ${fmtINR(tot(waiting)).replace(/\.00$/, '')}</button>` : '') +
+    stat('Total', tot(ms), '') + AR_MODES.map(md => {
     const a = ms.filter(m => (m.mode || 'E-Transfer') === md); if (!a.length) return '';
     const byCur = {}; a.forEach(m => { const f = fxOf(m); if (f) byCur[f.cur] = (byCur[f.cur] || 0) + +f.qty; });
     const fx = Object.entries(byCur).map(([c, q]) => `${(+q.toFixed(6)).toLocaleString('en-IN')} ${c}`).join(' · ');
-    return stat(md, tot(a), fx || `${a.length} receipt(s)`);
+    return stat(md, tot(a), esc(fx));
   }).join('');
   // client balances: received in the period + balance due as of today
   const now = acBook(E, 'c', () => false, () => true);
@@ -6359,8 +6392,8 @@ function renderReceivable() {
   const back = money.filter(m => m.kind === 'ret' && (!$('#arFrom').value || m.on >= $('#arFrom').value) && (!$('#arTo').value || m.on <= $('#arTo').value) && (!$('#arClient').value || m.party === $('#arClient').value) && (!$('#arCur').value || (fxOf(m)?.cur || 'INR') === $('#arCur').value)).sort((a, b) => b.on.localeCompare(a.on) || String(b.at).localeCompare(String(a.at)));
   const rtAmt = m => bkAmt(fxOf(m)?.qty ?? m.amount, fxOf(m)?.cur || 'INR'), sumBy = a => { const o = {}; a.forEach(m => { const f = fxOf(m), k = f?.cur || 'INR'; o[k] = r2((o[k] || 0) + (f ? +f.qty : m.amount)); }); return Object.entries(o).map(([k, v]) => bkAmt(v, k)).join(' · '); };
   const H = {}; shown.forEach(c => rtHeld(c).forEach(x => { H[x.cur] = r2((H[x.cur] || 0) + x.q); }));
-  if (Object.keys(H).length) $('#arStats').insertAdjacentHTML('beforeend', `<div class="stat"><div class="k">Held for clients – to return</div><div class="v" style="font-size:18px">${Object.entries(H).map(([k, v]) => esc(bkAmt(v, k))).join('<br>')}</div><div class="s">balance after your commission, today</div></div>`);
-  $('#arBackWrap').style.display = back.length ? '' : 'none';
+  if (Object.keys(H).length) $('#arStats').insertAdjacentHTML('beforeend', `<span title="Held for clients, to return: balance after your commission, today"><i>Held</i> <b>${Object.entries(H).map(([k, v]) => esc(bkAmt(v, k))).join(' · ')}</b></span>`);
+  $('#arBackEmpty').style.display = back.length ? 'none' : 'block';
   $('#arBack').innerHTML = back.map(m => `<tr data-id="${esc(m.id)}"><td>${dowTag(m.on)}${ymdToDmy(m.on)}</td><td>${esc(m.party)}</td><td>${esc(m.mode)}</td><td class="num"><b>${esc(rtAmt(m))}</b></td><td>${esc(bkName(m.bank) || (m.mode === 'Cash' ? 'cash' : 'not set'))}</td><td class="mono">${esc(m.ref || '')}</td><td>${esc(m.note || '')}</td><td>${esc(m.by || '')}</td><td><button class="rtEdit">Edit</button></td></tr>`).join('');
   $('#arBackFoot').innerHTML = back.length ? `<tr class="total"><td colspan="3">Total – ${back.length} paid back</td><td class="num">${esc(sumBy(back))}</td><td colspan="5"></td></tr>` : '';
   const bal = shown.map(c => { const a = ms.filter(m => m.party === c), co = coOf(c), rq = back.filter(m => m.party === c), q = f => r2(a.reduce((s, m) => s + (fxOf(m)?.cur === co ? f(m, fxOf(m)) : 0), 0)); return { c, co, gq: co && q((m, f) => +f.qty), cq: co && q((m, f) => (m.cComm || 0) / f.rate), back: rq.length ? sumBy(rq) : '', held: rtHeld(c), n: a.length, got: tot(a), ce: r2(a.reduce((s, m) => s + (m.cComm || 0), 0)), due: now.find(x => x.p === c)?.close || 0 }; })
@@ -6371,19 +6404,41 @@ function renderReceivable() {
       <td style="white-space:nowrap"><button class="primary arAddFor" style="padding:3px 10px; font-size:12px">+ Receipt</button>${x.held.length ? ' <button class="ok arRet" style="padding:3px 10px; font-size:12px">Pay back</button>' : ''} <a href="#accounts" class="arLedger note">Ledger</a></td></tr>`).join('') +
     (bal.length > 1 ? `<tr class="total"><td>Total</td><td class="num">${bal.reduce((s, x) => s + x.n, 0)}</td><td class="num">${fmtINR(bal.reduce((s, x) => s + x.got, 0))}</td><td class="num">${fmtINR(bal.reduce((s, x) => s + x.ce, 0))}</td><td class="num">${(t => `${fmtINR(Math.abs(t))}<div class="note">${t > 0.005 ? 'owed to you' : t < -0.005 ? 'advance held' : 'settled'}</div>`)(bal.reduce((s, x) => s + x.due, 0))}</td><td></td></tr>` : '');
   $('#arBalEmpty').style.display = bal.length ? 'none' : 'block';
+  [['rec', 'Receipts', ms], ['bal', 'Client balances', bal], ['back', 'Paid back', back]].forEach(([t, l, a]) => { $(`#arTabs [data-t="${t}"]`).textContent = `${l} (${a.length})`; });
   $('#arRows').innerHTML = ms.map(m => `<tr data-id="${m.id}"${verified(m) ? '' : ' style="background:#fff8e6"'}><td>${dowTag(m.on)}${ymdToDmy(m.on)}</td><td>${esc(m.party)}</td>
     <td><span class="pill done">${esc(m.mode === 'Other currency' ? (m.cur || 'Other') : m.mode || 'E-Transfer')}</span></td>
     <td class="mono">${esc(fxText(m))}${m.cc ? `<div class="note">${esc(ccTxt(m)).replace(' · ', '<br>')}</div>` : ''}</td><td class="num"><b>${fmtINR(m.amount)}</b></td><td class="mono">${esc(m.ref || '')}</td>
     <td>${m.collector ? esc(vendorLabel(m.collector)) : 'You'}${m.bank ? `<div class="note">${esc(bkName(m.bank))}</div>` : ''}</td>
     <td class="note">${[m.cComm ? `+ ${fmtINR(m.cComm)} earned` : '', m.vComm ? `− ${fmtINR(m.vComm)} to vendor` : ''].filter(Boolean).join('<br>')}</td>
     <td>${esc(m.note || '')}</td><td>${esc(m.by || '')}${m.editedAt ? `<div class="note">edited ${esc(fmtDateTime(m.editedAt))}</div>` : ''}</td>
-    <td>${verified(m) ? `<span class="pill done">Verified</span>${m.verifiedAt ? `<div class="note">${esc([m.verifiedBy, fmtDateTime(m.verifiedAt)].filter(Boolean).join(' · '))}</div><button class="link mnUnver" title="Back to To verify">undo</button>` : ''}`
-      : `<span class="pill pending">To verify</span><div class="note">not counted yet</div><button class="ok mnVer" style="padding:3px 10px;font-size:12px">Verify</button>`}</td>
+    <td>${verified(m) ? `<span class="pill done">Verified</span>${m.verifiedAt ? `<button class="link mnUnver" title="Back to To verify">undo</button><div class="note">${esc([m.verifiedBy, fmtDateTime(m.verifiedAt)].filter(Boolean).join(' · '))}</div>` : ''}`
+      : `<span class="pill pending">To verify</span> <button class="ok mnVer" style="padding:2px 10px;font-size:12px">Verify</button><div class="note">not counted yet</div>`}</td>
     <td style="white-space:nowrap"><button class="mnEdit" title="Edit">Edit</button></td></tr>`).join('');
   $('#arFoot').innerHTML = ms.length ? `<tr class="total"><td colspan="4">Total – ${ms.length} receipt(s)${ms.some(m => !verified(m)) ? `<div class="note">${ms.filter(m => !verified(m)).length} to verify (${fmtINR(tot(ms.filter(m => !verified(m))))})</div>` : ''}</td><td class="num">${fmtINR(tot(ms))}</td><td colspan="2"></td><td class="note">${fmtINR(ms.reduce((s, m) => s + (m.cComm || 0), 0))} earned</td><td colspan="4"></td></tr>` : '';
-  $('#arVerAll').style.display = ms.some(m => !verified(m)) ? '' : 'none';
   $('#arEmpty').style.display = ms.length ? 'none' : 'block';
+  arShow();
 }
+// the tab shown: receipts, client balances or paid back – the page always opens on the receipts
+let arTab = 'rec';
+function arShow(t) {
+  if (t) arTab = t;
+  document.querySelectorAll('#arTabs button').forEach(b => b.classList.toggle('on', b.dataset.t === arTab));
+  document.querySelectorAll('[data-art]').forEach(d => { d.style.display = d.dataset.art === arTab ? '' : 'none'; });
+  document.querySelectorAll('.arF').forEach(x => { x.style.display = arTab === 'back' ? 'none' : ''; }); // these do not apply to money paid back
+  $('#arVerAll').style.display = arTab === 'rec' && arLast.some(m => !verified(m)) ? '' : 'none';
+  arFit();
+}
+// the receipts table takes the rest of the screen
+function arFit() {
+  const w = $('#arRecWrap'); if (!w.offsetParent) return;
+  w.style.setProperty('--arH', Math.round(Math.max(innerHeight - (w.getBoundingClientRect().top + scrollY) - 16, innerHeight * .6)) + 'px');
+}
+addEventListener('resize', arFit);
+addEventListener('hashchange', () => { if (location.hash === '#receivable') arShow('rec'); });
+$('#arTabs').addEventListener('click', e => { if (e.target.dataset.t) arShow(e.target.dataset.t); });
+$('#arHelpBtn').addEventListener('click', () => { const h = $('#arHelp'); h.hidden = !h.hidden; $('#arHelpBtn').setAttribute('aria-expanded', !h.hidden); arFit(); });
+document.addEventListener('click', e => { const f = $('#arFiles'); if (f.open && (!f.contains(e.target) || e.target.closest('button'))) f.open = false; });
+$('#arFiles').addEventListener('keydown', e => { if (e.key === 'Escape' && $('#arFiles').open) { $('#arFiles').open = false; $('#arFiles summary').focus(); } });
 // verify receipts: from now on they count, and settle the client's Accounts Payable entries oldest first
 function verifyReceipts(list) {
   const paidN = () => [...clientSettlement().values()].filter(s => s.due < 0.01).length, before = paidN();
@@ -6404,8 +6459,8 @@ $('#arVerAll').addEventListener('click', () => {
   if (confirm(`Verify ${list.length} receipt(s) totalling ${fmtINR(list.reduce((s, m) => s + m.amount, 0))}?\n\nCheck them against your bank / wallet first – they will be credited to the clients.`)) verifyReceipts(list);
 });
 $('#arVer').addEventListener('change', renderReceivable);
-$('#arStats').addEventListener('click', e => { if (e.target.closest('#arToVerify')) { $('#arVer').value = 'no'; settings.arPeriod = 'all'; save(); renderReceivable(); } });
-$('#arQuick').addEventListener('click', e => { if (e.target.dataset.q) { settings.arPeriod = e.target.dataset.q; save(); renderReceivable(); } });
+$('#arStats').addEventListener('click', e => { if (e.target.closest('#arToVerify')) { $('#arVer').value = 'no'; settings.arPeriod = 'all'; arTab = 'rec'; save(); renderReceivable(); } });
+$('#arPer').addEventListener('change', e => { settings.arPeriod = e.target.value; save(); renderReceivable(); });
 ['#arFrom', '#arTo'].forEach(s => $(s).addEventListener('change', () => { settings.arPeriod = 'custom'; save(); renderReceivable(); }));
 ['#arClient', '#arCur', '#arMode', '#arBy'].forEach(s => $(s).addEventListener('change', renderReceivable));
 $('#arSearch').addEventListener('input', renderReceivable);
@@ -6559,7 +6614,7 @@ function neRcSync(prefill) {
     if (prefill) $('#neRcMode').value = entFx ? (cur === 'USDT' ? 'USDT' : 'Other currency') : (settings.lastMode?.in && settings.lastMode.in !== 'Other currency' && settings.lastMode.in !== 'USDT' ? settings.lastMode.in : 'E-Transfer');
     const mode = $('#neRcMode').value;
     if (isFx(mode)) {
-      const rc = mode === 'USDT' ? 'USDT' : (entFx ? cur : $('#neRcCur').value.trim().toUpperCase());
+      const rc = mode === 'USDT' ? 'USDT' : (entFx ? cur : cNorm($('#neRcCur').value));
       $('#neRcCur').value = rc;
       if (entFx && rc === cur) { $('#neRcQty').value = $('#neFxAmt').value; $('#neRcRate').value = $('#neRate').value; }
       else if (!$('#neRcRate').value) $('#neRcRate').value = (rc === 'USDT' ? settings.lastUsdtRate : settings.fxRates?.[rc]) || '';
@@ -6568,7 +6623,7 @@ function neRcSync(prefill) {
   }
   const mode = $('#neRcMode').value, fx = isFx(mode);
   if (mode === 'USDT') $('#neRcCur').value = 'USDT';
-  const rcur = $('#neRcCur').value.trim().toUpperCase() || 'currency';
+  const rcur = cNorm($('#neRcCur').value) || 'currency';
   document.querySelectorAll('#neRcBox .neRcFx').forEach(el => el.style.display = fx ? '' : 'none');
   $('#neRcCur').readOnly = mode === 'USDT';
   $('#neRcQtyLbl').textContent = `Amount in ${rcur}`; $('#neRcRateLbl').textContent = `Rate ₹ per ${rcur}`;
@@ -6591,7 +6646,7 @@ $('#nePdOn').addEventListener('change', nePdSync);
 ['#nePdRef', '#nePdNote', '#nePdRate'].forEach(s => $(s).addEventListener('input', nePdSync));
 $('#neRcOn').addEventListener('change', () => neRcSync(false));
 $('#neRcMode').addEventListener('change', () => { neRcFollow = false; $('#neRcRate').value = ''; if (!isFx($('#neRcMode').value)) $('#neRcAmt').value = $('#neRcAmt').value || neEntryAmt() || ''; else { const rc = $('#neRcMode').value === 'USDT' ? 'USDT' : $('#neRcCur').value.trim().toUpperCase(); $('#neRcRate').value = (rc === 'USDT' ? settings.lastUsdtRate : settings.fxRates?.[rc]) || ''; } neRcSync(false); });
-$('#neRcCur').addEventListener('input', () => { neRcFollow = false; const rc = $('#neRcCur').value.trim().toUpperCase(); $('#neRcRate').value = settings.fxRates?.[rc] || ''; neRcSync(false); });
+$('#neRcCur').addEventListener('input', () => { neRcFollow = false; const rc = cNorm($('#neRcCur').value); $('#neRcRate').value = settings.fxRates?.[rc] || ''; neRcSync(false); });
 ['#neRcQty', '#neRcRate', '#neRcAmt'].forEach(s => $(s).addEventListener('input', () => { neRcFollow = false; neRcSync(false); }));
 // the entry's own boxes: keep both sections in step
 ['input', 'change'].forEach(t => $('#neDlg').addEventListener(t, e => { if (e.target.closest('#nePdWrap, #neRcWrap')) return; nePdSync(); if ($('#neRcOn').checked || neRcFollow) neRcSync(false); }));
@@ -6608,7 +6663,7 @@ function neSectRead(client) {
   }
   if ($('#neRcOn').checked) {
     neRcSync(false);
-    const d = $('#neRcDate').value, mode = $('#neRcMode').value, amount = Math.round((parseFloat($('#neRcAmt').value) || 0) * 100) / 100, cur = $('#neRcCur').value.trim().toUpperCase();
+    const d = $('#neRcDate').value, mode = $('#neRcMode').value, amount = Math.round((parseFloat($('#neRcAmt').value) || 0) * 100) / 100, cur = cNorm($('#neRcCur').value);
     if (!d) { $('#neRcDate').focus(); toast('Choose the Received on date'); return false; }
     if (d > todayISO()) { $('#neRcDate').focus(); toast('Received on is in the future – please check'); return false; }
     if (mode === 'Other currency' && !cur) { $('#neRcCur').focus(); toast('Enter the currency received, e.g. CAD'); return false; }
@@ -6660,7 +6715,7 @@ $('#nePay').addEventListener('change', nePaySync);
 // the entry is in that currency only when a rate is typed – no rate (or INR) = rupees only.
 const defCur = () => (settings.defCur || 'INR').toUpperCase();
 const neCurDefault = () => chargeBy($('#neClient').value) === 'comm' ? 'INR' : defCur() !== 'INR' ? defCur() : 'CAD';
-const neCurOf = () => ($('#neCur').value.trim().toUpperCase() || neCurDefault());
+const neCurOf = () => (cNorm($('#neCur').value) || neCurDefault());
 const neIsFx = () => neCurOf() !== 'INR' && (parseFloat($('#neRate').value) || 0) > 0;
 let neFxFrom = 'inr'; // 'fx' = amount in currency typed, 'inr' = ₹ typed
 function neFxSync(prefill) {
@@ -6747,7 +6802,7 @@ function rowRateCells(r) {
 function rowRateSave(tr) {
   const r = data.find(x => x.id === tr.dataset.id); if (!r || !isOpen(r)) return;
   const rate = parseFloat(tr.querySelector('.rowRate').value) || 0;
-  let cur = tr.querySelector('.rowCur').value.trim().toUpperCase() || (defCur() !== 'INR' ? defCur() : 'CAD');
+  let cur = cNorm(tr.querySelector('.rowCur').value) || (defCur() !== 'INR' ? defCur() : 'CAD');
   if (!rate && cur !== 'INR' && !isFxEntry(r) && tr.querySelector('.rowCur').value.trim()) { tr.querySelector('.rowRate').focus(); return; } // currency typed first – wait for the rate
   // INR + rate: the rate is the commission % (amount × % = commission in ₹, no currency amount)
   if (cur === 'INR' && rate > 0) {
@@ -6787,7 +6842,7 @@ function setEntryRate(r, cur, rate, from) {
 // Day Book bar: one rate for all ticked lines (open lines only; paid lines keep the rate they were paid at; commission clients stay in rupees)
 // currency INR → the number is the commission % (amount × % = commission in ₹); any other currency → ₹ ÷ rate = that currency
 function bulkModeSync() {
-  const c = $('#bulkCur').value.trim().toUpperCase() === 'INR';
+  const c = cNorm($('#bulkCur').value) === 'INR';
   $('#bulkRate').placeholder = c ? '% e.g. 0.5' : '₹ rate'; $('#bulkRate').title = c ? 'INR: commission % of the amount (0.5 = 0.5%)' : '₹ per 1 unit of the currency';
   $('#rateBtn').textContent = c ? 'Apply %' : 'Apply rate';
 }
@@ -6944,7 +6999,7 @@ function neCheck() {
 ['#neClient', '#neRecv'].forEach(s => $(s).addEventListener('change', neRefresh));
 // a commission client starts on INR (the rate box = commission %); a currency carried over from the last entry is cleared
 $('#neClient').addEventListener('change', () => {
-  if (chargeBy($('#neClient').value) === 'comm' && !(neEdit && isFxEntry(neEdit)) && $('#neCur').value.trim().toUpperCase() !== 'INR') { $('#neCur').value = ''; $('#neRate').value = ''; $('#neVRate').value = ''; }
+  if (chargeBy($('#neClient').value) === 'comm' && !(neEdit && isFxEntry(neEdit)) && cNorm($('#neCur').value) !== 'INR') { $('#neCur').value = ''; $('#neRate').value = ''; $('#neVRate').value = ''; }
   neFxSync(false);
 });
 ['#neAcct', '#neIfsc', '#neAmt', '#neBankName'].forEach(s => $(s).addEventListener('input', neCheck));
@@ -7644,7 +7699,7 @@ function cbReset() {
 }
 function cbLoad(e) {
   cbEdit = e; $('#cbFormTitle').textContent = `Edit entry – ${CB_TYPES[e.type]}`; $('#cbSave').textContent = 'Save changes 🔒'; $('#cbCancelEdit').style.display = $('#cbDelete').style.display = '';
-  $('#cbOn').value = e.on; $('#cbTime').value = e.time || ''; $('#cbParty').value = e.party || ''; $('#cbQty').value = e.qty; $('#cbCur').value = e.cur || 'INR'; $('#cbRate').value = e.rate;
+  $('#cbOn').value = e.on; $('#cbTime').value = e.time || ''; $('#cbParty').value = e.party || ''; $('#cbQty').value = e.qty; fillCurs(e.cur); $('#cbCur').value = e.cur || 'INR'; $('#cbRate').value = e.rate;
   $('#cbAcct').value = e.acct; $('#cbTo').value = e.to || 'bank'; $('#cbMode').value = e.mode || 'Cash'; $('#cbRef').value = e.ref || ''; $('#cbStatus').value = e.status; $('#cbNote').value = e.note || '';
   if (e.cat && !cbCats().includes(e.cat)) $('#cbCat').insertAdjacentHTML('beforeend', `<option>${esc(e.cat)}</option>`); $('#cbCat').value = e.cat || cbCats()[0];
   if (!cbPeople().includes(e.handled)) $('#cbBy').insertAdjacentHTML('beforeend', `<option>${esc(e.handled || '')}</option>`); $('#cbBy').value = e.handled || 'Self';
@@ -8062,10 +8117,62 @@ $('#rtDel').addEventListener('click', () => { if (!rtEd || !confirm(`Delete this
 $('#arBack').addEventListener('click', e => { const m = e.target.classList.contains('rtEdit') && money.find(x => x.id === e.target.closest('tr').dataset.id); if (m) openRt(m.party, m); });
 window.rtReady = true;
 
+// ---------- Currencies and their short codes (Settings → Currencies) ----------
+function curs() {
+  return settings.curs || [['CAD', 'C', 'Canadian Dollar'], ['USD', 'U', 'US Dollar'], ['USDT', 'DT', 'Tether'], ['AED', 'A', 'UAE Dirham'], ['GBP', 'G', 'British Pound'], ['EUR', 'E', 'Euro'], ['INR', 'R', 'Indian Rupee'], ['AUD', '', 'Australian Dollar'],
+    ['SAR', '', 'Saudi Riyal'], ['QAR', '', 'Qatari Riyal'], ['KWD', '', 'Kuwaiti Dinar'], ['OMR', '', 'Omani Rial'], ['SGD', '', 'Singapore Dollar'], ['NZD', '', 'New Zealand Dollar']].map(([c, s, n]) => ({ c, s, n }));
+}
+const curFixed = c => c === 'INR' || c === 'USDT'; // the books need these two
+// why a short code cannot be used ('' = fine)
+function curShortBad(s, own) {
+  if (s && !/^[A-Z0-9]{1,4}$/.test(s)) return 'A short code is 1 to 4 letters or digits';
+  const x = s && curs().find(x => x.c !== own && (x.s === s || x.c === s));
+  return x ? `${s} is already used for ${x.c}` : '';
+}
+// the currency lists under the boxes, and the Cash Book's drop-down (an old entry keeps a currency that was removed)
+function fillCurs(extra) {
+  const L = curs(), opt = x => `<option value="${esc(x.c)}">${esc([x.s, x.n].filter(Boolean).join(' – '))}</option>`;
+  $('#neCurList').innerHTML = $('#calcCurs').innerHTML = L.map(opt).join(''); $('#mnCurList').innerHTML = L.filter(x => x.c !== 'USDT').map(opt).join('');
+  const s = $('#cbCur'), v = extra || s.value || 'INR', all = [...new Set(['INR', ...L.map(x => x.c), v])];
+  s.innerHTML = all.map(c => `<option>${esc(c)}</option>`).join(''); s.value = v;
+}
+function renderCurs() {
+  fillCurs();
+  $('#cuRows').innerHTML = curs().map(x => { const r = x.c === 'INR' ? 0 : lastRateOf(x.c); return `<tr data-c="${esc(x.c)}"><td><input class="cuS mono" value="${esc(x.s)}" maxlength="4" aria-label="Short code for ${esc(x.c)}" style="width:80px; text-transform:uppercase" autocomplete="off"></td><td><b>${esc(x.c)}</b></td><td><input class="cuN" value="${esc(x.n)}" aria-label="Name of ${esc(x.c)}" style="width:200px" autocomplete="off"></td><td class="num">${r ? fmtINR(r) : '–'}</td><td>${curFixed(x.c) ? '<span class="note">always on the list</span>' : '<button class="cuDel">Remove</button>'}</td></tr>`; }).join('');
+}
+$('#cuRows').addEventListener('change', e => {
+  const L = curs(), x = L.find(x => x.c === e.target.closest('tr')?.dataset.c); if (!x) return;
+  if (e.target.classList.contains('cuS')) {
+    const s = e.target.value.trim().toUpperCase(), bad = curShortBad(s, x.c);
+    if (bad) { e.target.value = x.s; return toast(bad); }
+    x.s = s;
+  } else x.n = e.target.value.trim();
+  settings.curs = L; save(); fillCurs(); toast(x.s ? `${x.s} = ${x.c} saved` : `${x.c} saved – no short code`);
+});
+$('#cuRows').addEventListener('click', e => {
+  const c = e.target.classList.contains('cuDel') && e.target.closest('tr').dataset.c; if (!c) return;
+  if (!confirm(`Remove ${c} from the currency lists? Old entries in ${c} stay as they are.`)) return;
+  settings.curs = curs().filter(x => x.c !== c); save(); renderCurs(); toast(`${c} removed from the lists`);
+});
+$('#cuAdd').addEventListener('click', () => {
+  const c = $('#cuNew').value.trim().toUpperCase(), s = $('#cuNewS').value.trim().toUpperCase(), L = curs(), own = L.find(x => x.c === c || x.s === c);
+  const bad = !/^[A-Z]{2,6}$/.test(c) ? 'Type the currency in letters, e.g. CHF' : own ? (own.c === c ? `${c} is already on the list` : `${c} is the short code of ${own.c}`) : s === c ? 'The short code must differ from the currency' : curShortBad(s);
+  if (bad) { $('#cuNew').focus(); return toast(bad); }
+  settings.curs = [...L, { c, s, n: $('#cuNewN').value.trim() }]; save(); renderCurs();
+  ['#cuNew', '#cuNewS', '#cuNewN'].forEach(i => { $(i).value = ''; }); $('#cuNew').focus(); toast(`${c} added`);
+});
+['#cuNew', '#cuNewS', '#cuNewN'].forEach(i => $(i).addEventListener('keydown', e => { if (e.key === 'Enter') $('#cuAdd').click(); }));
+// leaving a currency box turns a short code into its currency, before anything else reads the box
+document.addEventListener('change', e => {
+  const t = e.target; if (!t.matches?.('input[list="neCurList"], input[list="mnCurList"], input[list="calcCurs"], .cUcur')) return;
+  const v = cNorm(t.value); if (v === t.value.trim().toUpperCase()) return;
+  t.value = v; t.dispatchEvent(new Event('input', { bubbles: true }));
+}, true);
+
 // ---------- Floating calculator: currency chain (AED → CAD → INR …) and a keypad. Saves nothing into the books. ----------
 // Rates are written "1 FROM = rate TO". A rate typed is remembered for that pair; otherwise it comes from the reverse pair,
-// else from your ₹ rates (₹ per FROM ÷ ₹ per TO). "DT" is read as USDT.
-const cNorm = c => { c = String(c || '').trim().toUpperCase(); return c === 'DT' ? 'USDT' : c; };
+// else from your ₹ rates (₹ per FROM ÷ ₹ per TO). Short codes (C = CAD, DT = USDT…) are read as their currency.
+function cNorm(c) { c = String(c || '').trim().toUpperCase(); const L = curs(); return c && !L.some(x => x.c === c) && L.find(x => x.s === c)?.c || c; }
 const inrPer = c => c === 'INR' ? 1 : c === 'USDT' ? +settings.lastUsdtRate || 0 : +(settings.fxRates?.[c] || 0);
 function calcRateFor(a, b) {
   if (!a || !b) return 0; if (a === b) return 1; const R = settings.calcRates || {};
@@ -8519,6 +8626,7 @@ $('#ivXls').addEventListener('click', () => ivExport('xlsx'));
 $('#ivPdf').addEventListener('click', () => ivExport('pdf'));
 
 function renderAll() {
+  fillCurs();
   renderWho();
   renderUtrRemind();
   renderDailyRemind();

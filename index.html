@@ -228,7 +228,7 @@
   button:disabled { opacity: .5; cursor: default; }
   input, select { font: inherit; padding: 7px 10px; border: 1px solid var(--line); border-radius: 6px; background: #fff; }
   .card { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 16px; }
-  .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 16px; }
+  .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr)); gap: 16px; }
   .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin-bottom: 16px; }
   .stat { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 12px 16px; }
   .stat .k { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
@@ -302,6 +302,7 @@
   label.f { display: block; margin: 10px 0 4px; color: var(--muted); font-size: 12px; }
   /* the day (Thu) in grey before a date: drawn only, so it is never copied, sorted or exported */
   .dow::before { content: attr(data-d); display: inline-block; min-width: 30px; color: #9aa3b2; font-size: 12px; }
+  .vpHead td { background: #f0f2f6; } #vpDlg thead th { cursor: default !important; text-decoration: none !important; } span.dateD { display: inline-flex !important; } .cbGrid .dateD { gap: 0; } .cbGrid .dateD input { min-width: 0; padding-left: 6px; padding-right: 4px; }
   .dateD { display: flex; align-items: center; gap: 4px; } .dateD .dow { flex: none; } .dateD input { flex: 1; min-width: 124px; } .dateD button { flex: none; } .dateD .dow::before { min-width: 26px; }
   dialog input, dialog select { width: 100%; }
   dialog .cm select { width: auto; }
@@ -364,8 +365,9 @@
 </header>
 
 <div id="utrRemind" class="remind" style="display:none">
-  <span>⚠ <b id="utrCount"></b> paid entries have no UTR or remarks yet – they are listed in Accounts Payable as “No UTR” but not counted until you add one<span class="note" id="utrOldest"></span></span>
+  <span id="utrTxt" title="Paid entries without a UTR or remarks. They are listed in Accounts Payable as “No UTR” but not counted until you add one.">⚠ <b id="utrCount"></b><span class="note" id="utrOldest"></span></span>
   <button id="utrOpen" class="primary">Update UTR now</button>
+  <button id="vpOpen" title="Entries your vendors still have to pay" style="display:none"></button>
 </div>
 <div id="dailyRemind" class="remind" style="display:none">
   <span>⚠ <b id="drText"></b><span class="note" id="drNote"></span></span>
@@ -492,7 +494,7 @@
     <div class="toolbar" style="margin:0 0 10px">
       <h2 style="margin:0 12px 0 0">Daily cash book</h2>
       <span class="note grow">Receipts from clients and payments to / from vendors are also saved in Accounts Receivable / payments to vendors.</span>
-      <button id="cbPrev" title="Previous day">‹</button><input type="date" id="cbDate"><button id="cbNext" title="Next day">›</button><button id="cbToday">Today</button>
+      <button id="cbPrev" title="Previous day">‹</button><span class="dateD"><span class="dow"></span><input type="date" id="cbDate"></span><button id="cbNext" title="Next day">›</button><button id="cbToday">Today</button>
     </div>
     <div class="cbTop">
       <div class="card cbBal"><div class="note" id="cbBalLbl">Balance now</div><div class="cbBig" id="cbBalNow">₹0</div><div class="note" id="cbBalSplit"></div></div>
@@ -509,7 +511,7 @@
         <div class="seg cbTypes" id="cbTypes"><button data-t="in" class="on">Money received</button><button data-t="out">Money given</button><button data-t="exp">Expense</button><button data-t="xfer">Transfer</button></div>
         <div class="note" id="cbLock" style="display:none; margin:8px 0; padding:8px; background:var(--warnbg); border-radius:6px"></div>
         <div class="cbGrid">
-          <div><label class="f">Date</label><input type="date" id="cbOn"></div>
+          <div><label class="f">Date</label><div class="dateD"><span class="dow"></span><input type="date" id="cbOn"></div></div>
           <div><label class="f">Time</label><input type="time" id="cbTime"></div>
           <div class="cbFull" id="cbPartyWrap"><label class="f" id="cbPartyLbl">Received from (client / vendor)</label><input id="cbParty" list="cbPartyList" autocomplete="off" placeholder="Client, vendor or any name"><datalist id="cbPartyList"></datalist>
             <div class="note" id="cbLinkNote"></div></div>
@@ -1509,6 +1511,19 @@
     </table>
   </div>
   <div class="actions"><span class="note" style="margin-right:auto">Fill in the ones you have – the rest stay on the reminder.</span><button id="utrCancel">Close</button><button id="utrSave" class="ok">Save UTRs</button></div>
+</dialog>
+
+<!-- Vendor pending: open entries that are with a vendor, grouped by vendor (own use) -->
+<dialog id="vpDlg" style="max-width:900px">
+  <h3>Vendor pending</h3>
+  <div class="note" id="vpInfo"></div>
+  <div class="tablewrap" style="max-height:60vh; margin-top:8px">
+    <table>
+      <thead><tr><th>Order</th><th>Client</th><th>Name</th><th>Work Received on</th><th class="num">Still to pay</th><th></th></tr></thead>
+      <tbody id="vpRows"></tbody>
+    </table>
+  </div>
+  <div class="actions"><button id="vpClose">Close</button></div>
 </dialog>
 
 <!-- Renumber order numbers: ticked entries (Day Book / Ledger) or one client's month (Settings) -->
@@ -2961,6 +2976,7 @@ function goAfterStatus(status, rs) {
   if (mode === 'daybook' && /^#(daybook|register)/.test(location.hash)) {
     const open = data.filter(isOpen), t = todayISO();
     if (open.length > 5 || open.some(r => receivedDay(r) < t)) { dbLeft = ` · ${open.length} entr${open.length > 1 ? 'ies' : 'y'} left in the Day Book`; return; }
+    if ($('#vpDlg').open) return; // working through the Vendor pending window
   }
   const to = ['done', 'part'].includes(status) ? 'payable' : ['returned', 'vback'].includes(status) ? 'daybook' : 'ledger';
   if (to === mode && location.hash.slice(1).split('/')[0] === to) return;
@@ -7110,12 +7126,16 @@ $('#neDlg').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target
 const needsUtr = r => unconfirmed(r).length > 0;
 function renderUtrRemind() {
   const miss = data.filter(needsUtr);
-  $('#utrRemind').style.display = miss.length ? '' : 'none';
+  const vp = mode === 'daybook' && $('section[data-page="register"]').classList.contains('show') ? vpList().length : 0; // Vendor pending: in the Day Book only
+  $('#vpOpen').style.display = vp ? '' : 'none'; $('#vpOpen').textContent = `Vendor pending (${vp})`;
+  if ($('#vpDlg').open) vpRender();
+  $('#utrRemind').style.display = miss.length || vp ? '' : 'none';
+  $('#utrTxt').style.display = $('#utrOpen').style.display = miss.length ? '' : 'none';
   if (!miss.length) return;
-  $('#utrCount').textContent = miss.length;
+  $('#utrCount').textContent = `${miss.length} paid entr${miss.length === 1 ? 'y needs' : 'ies need'} a UTR`;
   const oldest = miss.map(r => dayKey(r.doneOn)).filter(Boolean).sort()[0];
   const days = oldest ? Math.round((new Date(todayISO()) - new Date(oldest)) / 864e5) : 0;
-  $('#utrOldest').textContent = oldest ? `oldest done ${ymdToDmy(oldest)}${days ? ` (${days} day${days > 1 ? 's' : ''} ago)` : ' (today)'}` : '';
+  $('#utrOldest').textContent = oldest && days > 0 ? `oldest ${days} day${days > 1 ? 's' : ''}` : '';
 }
 let utrList = [];
 function openUtr(rows) {
@@ -7138,6 +7158,26 @@ $('#utrRows').addEventListener('keydown', e => {
   (all[i + 1] || $('#utrSave')).focus();
 });
 $('#utrOpen').addEventListener('click', () => openUtr());
+// ----- Vendor pending: what the vendors still have to pay, grouped by vendor -----
+const vpList = () => data.filter(r => isOpen(r) && r.vendor);
+function vpRender() {
+  const L = vpList(), G = [...new Set(L.map(r => r.vendor))].map(v => ({ v, rows: L.filter(r => r.vendor === v).sort((a, b) => receivedDay(a).localeCompare(receivedDay(b))) })).sort((a, b) => vendorLabel(a.v).localeCompare(vendorLabel(b.v), undefined, { numeric: true }));
+  const left = rs => fmtINR(r2(rs.reduce((s, r) => s + remaining(r), 0))), n = k => `${k} entr${k === 1 ? 'y' : 'ies'}`;
+  if (!L.length) { $('#vpDlg').close(); return; }
+  $('#vpInfo').textContent = `${n(L.length)} with ${G.length} vendor${G.length === 1 ? '' : 's'} · ${left(L)} still to pay. Oldest first.`;
+  $('#vpRows').innerHTML = G.map(g => `<tr class="vpHead"><td colspan="4"><b>${esc(vendorLabel(g.v))}</b> <span class="note">· ${n(g.rows.length)}</span></td><td class="num"><b>${left(g.rows)}</b></td><td><button class="vpShow" data-v="${esc(g.v)}">Show in Day Book</button></td></tr>` +
+    g.rows.map(r => { const a = ageDays(r); return `<tr data-id="${r.id}"><td>${esc(r.orderNumber || '')}</td><td>${esc(r.client)}</td><td>${esc(r.name)}${prioPill(r)}</td>
+      <td>${dowTag(r.workReceivedOn)}${esc(r.workReceivedOn)}<div class="note"${a > 7 ? ' style="color:var(--bad)"' : ''}>${a ? `${a} day${a > 1 ? 's' : ''} old` : 'today'}</div></td>
+      <td class="num">${fmtINR(remaining(r))}${paidSoFar(r) ? `<div class="note">balance of ${fmtINR(r.amount)}</div>` : ''}</td>
+      <td><button class="ok vpSt">Status…</button>${statusOf(r) === 'returned' ? ' <span class="pill returned">Returned</span>' : ''}</td></tr>`; }).join('')).join('');
+}
+$('#vpOpen').addEventListener('click', () => { $('#vpDlg').showModal(); vpRender(); });
+$('#vpClose').addEventListener('click', () => $('#vpDlg').close());
+$('#vpDlg thead').addEventListener('click', e => e.stopPropagation()); // grouped by vendor: not sorted by the headings
+$('#vpRows').addEventListener('click', e => {
+  if (e.target.classList.contains('vpSt')) openDone([e.target.closest('tr').dataset.id]);
+  else if (e.target.classList.contains('vpShow')) { $('#vpDlg').close(); goRegister({ vendor: e.target.dataset.v }, 'daybook'); }
+});
 $('#utrLedgerBtn').addEventListener('click', () => openUtr(filtered()));
 $('#utrCancel').addEventListener('click', () => $('#utrDlg').close());
 $('#utrSave').addEventListener('click', () => {
@@ -7592,7 +7632,7 @@ function cbReset() {
   ['#cbParty', '#cbQty', '#cbRef', '#cbNote'].forEach(s => $(s).value = '');
   $('#cbCur').value = 'INR'; $('#cbStatus').value = 'done'; $('#cbAcct').value = 'cash'; $('#cbMode').value = 'Cash'; $('#cbBy').value = 'Self';
   bkSet('#cbBank', '', true); bkSet('#cbToBank', '', true);
-  cbSetType(cbType); document.querySelectorAll('#cbRows tr').forEach(tr => tr.classList.remove('cbSel'));
+  cbSetType(cbType); dowSync(); document.querySelectorAll('#cbRows tr').forEach(tr => tr.classList.remove('cbSel'));
 }
 function cbLoad(e) {
   cbEdit = e; $('#cbFormTitle').textContent = `Edit entry – ${CB_TYPES[e.type]}`; $('#cbSave').textContent = 'Save changes 🔒'; $('#cbCancelEdit').style.display = $('#cbDelete').style.display = '';
@@ -7600,8 +7640,9 @@ function cbLoad(e) {
   $('#cbAcct').value = e.acct; $('#cbTo').value = e.to || 'bank'; $('#cbMode').value = e.mode || 'Cash'; $('#cbRef').value = e.ref || ''; $('#cbStatus').value = e.status; $('#cbNote').value = e.note || '';
   if (e.cat && !cbCats().includes(e.cat)) $('#cbCat').insertAdjacentHTML('beforeend', `<option>${esc(e.cat)}</option>`); $('#cbCat').value = e.cat || cbCats()[0];
   if (!cbPeople().includes(e.handled)) $('#cbBy').insertAdjacentHTML('beforeend', `<option>${esc(e.handled || '')}</option>`); $('#cbBy').value = e.handled || 'Self';
-  bkSet('#cbBank', e.bankId); bkSet('#cbToBank', e.toBank); cbSetType(e.type);
+  bkSet('#cbBank', e.bankId); bkSet('#cbToBank', e.toBank); cbSetType(e.type); dowSync();
 }
+$('#cbOn').addEventListener('input', dowSync);
 $('#cbTypes').addEventListener('click', e => { const t = e.target.closest('button')?.dataset.t; if (t) cbSetType(t); });
 ['#cbQty', '#cbRate', '#cbParty'].forEach(s => $(s).addEventListener('input', cbCalc));
 $('#cbStatus').addEventListener('change', cbCalc);
@@ -7706,7 +7747,7 @@ const cbStatusTxt = e => e.status === 'pending' ? 'Pending' : e.status === 'canc
 function renderCash() {
   if (!$('#cbDate').value) $('#cbDate').value = todayISO();
   if (!$('#cbMonth').value) $('#cbMonth').value = cbDay().slice(0, 7);
-  cbFill(); if (!cbEdit && !$('#cbOn').value) cbReset();
+  cbFill(); if (!cbEdit && !$('#cbOn').value) cbReset(); dowSync();
   const X = cbDayCalc(cbDay()), d = X.d;
   $('#cbBalLbl').textContent = `${d === todayISO() ? 'Balance now' : 'Closing balance'} · ${new Date(d + 'T12:00').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}`;
   $('#cbBalNow').textContent = fmtINR(X.cl.cash + X.cl.bank);

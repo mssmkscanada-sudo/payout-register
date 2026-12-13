@@ -242,7 +242,7 @@
   .drop .btns { margin-top: 10px; display: flex; gap: 8px; justify-content: center; }
   .tablewrap { background: var(--card); border: 1px solid var(--line); border-radius: 8px; overflow: auto; }
   .tablewrap.tall { max-height: 68vh; }
-  /* a second left-right scroll bar under the headings (Day Book, Accounts Payable) */
+  /* a second left-right scroll bar under the headings (Day Book, Accounts Payable, Accounts Receivable) */
   .hsBox { position: relative; }
   .hsBar { position: absolute; z-index: 2; overflow-x: scroll; overflow-y: hidden; background: #f0f2f6; display: none; }
   .hsBar > div { height: 1px; }
@@ -939,7 +939,7 @@
       </table>
       <div class="empty" id="arEmpty">No receipts match. Click “+ Receipt from client” to punch one.</div>
     </div>
-    <div id="arBackWrap" style="display:none"><h2>Paid back to clients <span class="note" style="font-weight:400">— balances collected by clients in the period above</span></h2>
+    <div id="arBackWrap" style="display:none; margin-top:24px"><h2>Paid back to clients <span class="note" style="font-weight:400">— balances collected by clients in the period above</span></h2>
     <div class="tablewrap" style="margin-bottom:14px"><table>
       <thead><tr><th>Date</th><th>Client</th><th>Paid by</th><th class="num">Amount</th><th>Bank</th><th>Reference</th><th>Note</th><th>By</th><th></th></tr></thead>
       <tbody id="arBack"></tbody><tfoot id="arBackFoot"></tfoot></table></div></div>
@@ -2581,8 +2581,8 @@ function regSortMark() {
   });
 }
 // the same left-right scroll bar also under the headings; both move together
-['#regWrap', '#payWrap'].forEach(s => {
-  const wrap = $(s), table = wrap.querySelector('table'), box = document.createElement('div'), bar = document.createElement('div');
+['#regWrap', '#payWrap', '#arBal', '#arRows', '#arBack'].forEach(s => {
+  const wrap = $(s).closest('.tablewrap'), table = wrap.querySelector('table'), box = document.createElement('div'), bar = document.createElement('div');
   box.className = 'hsBox'; wrap.before(box); box.append(wrap, bar);
   bar.className = 'hsBar'; bar.innerHTML = '<div></div>'; bar.setAttribute('aria-hidden', 'true'); bar.tabIndex = -1;
   const size = () => {

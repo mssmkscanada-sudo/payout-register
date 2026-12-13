@@ -309,16 +309,19 @@
   dialog .cm select { width: auto; }
   /* Accounts Receivable: tabs, one line of filters, one line of totals, the rest of the screen for the entries */
   .arBar { margin-bottom: 8px; position: relative; } .arBar .grow { min-width: 0; } #arSearch { width: 170px; }
-  #arFiles summary { list-style: none; cursor: pointer; padding: 7px 12px; border: 1px solid var(--line); border-radius: 6px; background: #fff; white-space: nowrap; } #arFiles summary::-webkit-details-marker { display: none; } #arFiles[open] summary { background: #eef3ff; color: var(--accent); }
-  #arFiles > div { position: absolute; right: 0; top: calc(100% + 4px); z-index: 20; width: 270px; max-width: 100%; display: grid; gap: 8px; padding: 12px; background: #fff; border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 8px 24px rgba(20, 30, 60, .16); } #arFiles select { width: 100%; } .arDl { display: flex; gap: 6px; } .arDl button { flex: 1; white-space: nowrap; }
-  #arStats { display: flex; flex-wrap: wrap; align-items: baseline; gap: 3px 14px; margin: 0 2px 8px; font-size: 13px; font-variant-numeric: tabular-nums; } #arStats > span { white-space: nowrap; } #arStats i { font-style: normal; font-size: 12px; color: var(--muted); } #arToVerify { padding: 2px 10px; border-color: var(--warn); color: var(--warn); background: var(--warnbg); font-size: 13px; }
-  #arHelp { margin: 0 0 8px; padding: 10px 12px; background: var(--card); border: 1px solid var(--line); border-radius: 8px; }
+  .fMenu summary { list-style: none; cursor: pointer; padding: 7px 12px; border: 1px solid var(--line); border-radius: 6px; background: #fff; white-space: nowrap; } .fMenu summary::-webkit-details-marker { display: none; } .fMenu[open] summary { background: #eef3ff; color: var(--accent); }
+  .fMenu > div { position: absolute; right: 0; top: calc(100% + 4px); z-index: 20; width: 270px; max-width: 100%; display: grid; gap: 8px; padding: 12px; background: #fff; border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 8px 24px rgba(20, 30, 60, .16); } .fMenu select { width: 100%; } .arDl { display: flex; gap: 6px; } .arDl button { flex: 1; white-space: nowrap; }
+  .lineStats { display: flex; flex-wrap: wrap; align-items: baseline; gap: 3px 14px; margin: 0 2px 8px; font-size: 13px; font-variant-numeric: tabular-nums; } .lineStats > span { white-space: nowrap; } .lineStats i { font-style: normal; font-size: 12px; color: var(--muted); } #arToVerify { padding: 2px 10px; border-color: var(--warn); color: var(--warn); background: var(--warnbg); font-size: 13px; }
+  .helpBox { margin: 0 0 8px; padding: 10px 12px; background: var(--card); border: 1px solid var(--line); border-radius: 8px; }
   #arRecWrap { max-height: var(--arH, 68vh); } #arRecWrap td { padding-top: 5px; padding-bottom: 5px; } #arRows td:first-child, #arRows td:nth-child(11), #arRows td:nth-child(8) { white-space: nowrap; } #arRows .link { font-size: 12px; margin-left: 6px; } #arRows td:nth-child(9) { white-space: normal; min-width: 120px; max-width: 150px; overflow-wrap: break-word; } #arRecWrap th, #arRecWrap td { padding-left: 7px; padding-right: 7px; }
+  #payWrap { max-height: var(--arH, 68vh); } #payWrap td { padding: 5px 7px; } #payWrap th { padding-left: 7px; padding-right: 7px; } #payRows td:first-child, #payRows td:nth-child(7), #payRows td:nth-child(13), #payRows td:nth-child(14) { white-space: nowrap; } #payRows .link { font-size: 12px; margin-left: 6px; }
+  #regBar.ap { flex-wrap: nowrap; margin-bottom: 8px; } #regBar.ap > * { flex: 1 1 auto; min-width: 0; } #regBar.ap #search { flex: 2 1 150px; } #payBal tr[data-code] { cursor: pointer; } #payBal tr.on td { background: #eef3ff; }
   #cuNew::placeholder, #cuNewS::placeholder { text-transform: none; }
   @media (max-width: 599.98px) { /* phone: filters and totals are one line each, swiped sideways */
-    #arFilters, #arStats { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; } #arFilters > *, #arStats > * { flex: none; } #arFilters .grow { display: none; } #arTabs button { padding-left: 9px; padding-right: 9px; font-size: 13px; white-space: nowrap; }
+    .oneLine, .lineStats { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; } .oneLine > *, .lineStats > * { flex: none; } .oneLine .grow { display: none; } .pgTabs button { padding-left: 9px; padding-right: 9px; font-size: 13px; white-space: nowrap; }
+    #regBar.ap { overflow-x: auto; padding-bottom: 4px; } #regBar.ap > *, #regBar.ap #search { flex: none; } #regBar.ap #search { width: 170px; }
     #setTabs { overflow-x: auto; overflow-y: hidden; padding-bottom: 1px; } #setTabs a { flex: none; white-space: nowrap; }
-    #arFiles > div { position: fixed; left: 16px; right: 16px; top: auto; bottom: 84px; width: auto; max-width: none; z-index: 1400; }
+    .fMenu > div { position: fixed; left: 16px; right: 16px; top: auto; bottom: 84px; width: auto; max-width: none; z-index: 1400; }
   }
   /* client lists light blue, vendor lists light orange; a little stronger once one is chosen. vTint: a list that is showing vendors just now */
   :is(#fClient, #assignClient, #arClient, #csClient, #plParty, #clClient, #dbClient, #nxClient, #rpClientF, #rpClNowC, #bdClient, #upClient, #neClient, #mnParty) { background-color: #edf4ff; border-color: #c3d6f8; }
@@ -735,13 +738,20 @@
     </div>
       <h2>Ledger entries</h2>
     </div>
-    <div id="payTop" style="display:none; margin-top:8px">
-      <h2 style="margin:0 0 6px">Accounts Payable <span class="note" style="font-weight:normal">— work the vendor has confirmed paying (Done or part paid). Until then it stays in the Day Book. Click a vendor to see only theirs.</span></h2>
-      <div class="stats" id="payCards"></div>
-      <div class="toolbar" style="margin:-4px 0 6px">
-        <button id="payUpload">Upload paid entries…</button>
-        <span class="note grow">Upload your filled-in file of paid entries here (Status = Done, Done on, UTR, Vendor…). Entries already in the Day Book are marked Done; new ones are added as paid.</span>
+    <div id="payTop" style="display:none">
+      <div class="toolbar arBar" style="margin-top:4px">
+        <h2 style="margin:0 8px 0 0">Accounts Payable</h2>
+        <div class="seg pgTabs" id="payTabs"><button data-t="ent">Paid entries</button><button data-t="bal">Vendor balances</button></div>
+        <span class="grow"></span>
+        <button id="payHelpBtn" title="What this page shows, and how to upload paid entries" aria-label="Help" aria-expanded="false" aria-controls="payHelp">?</button>
+        <details class="fMenu" id="payFiles"><summary>Files <span aria-hidden="true">▾</span></summary><div>
+          <button id="payUpload" title="Upload your filled-in file of paid entries">Upload paid entries…</button>
+          <span class="note">Download the paid entries shown</span>
+          <div id="payCopy"></div>
+          <div class="arDl" id="payDl"></div>
+        </div></details>
       </div>
+      <p class="note helpBox" id="payHelp" hidden><b>What is here:</b> work the vendor has confirmed paying (Done or part paid). Until then it stays in the Day Book. Click a vendor in Vendor balances to see only theirs.<br><b>Upload paid entries:</b> your filled-in file (Status = Done, Done on, UTR, Vendor…). Entries already in the Day Book are marked Done; new ones are added as paid.</p>
     </div>
     <div class="drop" id="drop">
       <strong title="Excel, CSV or PDF order sheets. The folder name becomes the Client (a folder named by date, e.g. 2026-12-07, gives the Work Received date instead). Order IDs in the file are kept.">Drop a client folder or files here</strong>
@@ -754,7 +764,7 @@
       <input type="file" id="folderIn" webkitdirectory multiple hidden>
     </div>
 
-    <div class="toolbar">
+    <div class="toolbar" id="regBar">
       <input id="search" placeholder="Search name, order, account, IFSC, UTR…" class="grow">
       <select id="fClient"></select>
       <select id="fCur" title="Currency"></select>
@@ -797,7 +807,15 @@
       <button id="waRemind" style="display:none">Send reminder</button>
     </div>
 
+    <div class="lineStats" id="payStats" style="display:none"></div>
     <div class="note" id="payHint" style="display:none; margin:4px 0 8px"></div>
+    <div id="payBalBox" style="display:none">
+    <p class="note" style="margin:0 0 8px">What you owe each vendor now. Click a vendor to see only their paid entries. Pay them in <a href="#accounts">Accounts</a>.</p>
+    <div class="tablewrap"><table class="ledger">
+      <thead><tr><th>Vendor</th><th class="num">Entries</th><th class="num">Confirmed ₹</th><th class="num">Commission ₹</th><th class="num">Paid ₹</th><th class="num">Confirmed today ₹</th><th class="num">Balance now</th></tr></thead>
+      <tbody id="payBal"></tbody></table>
+      <div class="empty" id="payBalEmpty">No vendor balances yet.</div></div>
+    </div>
     <div class="tablewrap tall" id="payWrap" style="display:none">
       <table>
         <thead><tr><th>Confirmed on</th><th>Client</th><th>Order</th><th>Name</th><th>Account</th><th>Vendor</th><th>Type</th><th class="num">Amount ₹</th><th class="num">Comm earned</th><th class="num">Comm payable</th><th class="num">Margin</th><th>Company / Paid by</th><th>UTR</th><th>Entry now</th></tr></thead>
@@ -915,14 +933,14 @@
   <section data-page="receivable">
     <div class="toolbar arBar" style="margin-top:4px">
       <h2 style="margin:0 8px 0 0">Accounts Receivable</h2>
-      <div class="seg" id="arTabs"><button data-t="rec">Receipts</button><button data-t="bal">Client balances</button><button data-t="back">Paid back</button></div>
+      <div class="seg pgTabs" id="arTabs"><button data-t="rec">Receipts</button><button data-t="bal">Client balances</button><button data-t="back">Paid back</button></div>
       <span class="grow"></span>
       <label class="note arDate">From <input type="date" id="arFrom"></label>
       <label class="note arDate">To <input type="date" id="arTo"></label>
       <select id="arPer" title="Period" autocomplete="off"><option value="today">Today</option><option value="month">This month</option><option value="lastmonth">Last month</option><option value="all">All dates</option><option value="custom">Choose dates…</option></select>
       <button id="arAdd" class="primary">+ Receipt from client</button>
     </div>
-    <div class="toolbar arBar" id="arFilters">
+    <div class="toolbar arBar oneLine" id="arFilters">
       <select id="arClient"></select>
       <select id="arCur" title="Currency"></select>
       <select id="arMode" class="arF"><option value="">All modes</option><option>E-Transfer</option><option>Cash</option><option>Cheque</option><option>USDT</option><option>Other currency</option></select>
@@ -932,7 +950,7 @@
       <button id="arVerAll" class="ok" title="Verify every receipt shown that is still waiting">Verify all shown</button>
       <span class="grow"></span>
       <button id="arHelpBtn" title="How receipts are verified and counted" aria-label="Help" aria-expanded="false" aria-controls="arHelp">?</button>
-      <details id="arFiles"><summary>Files <span aria-hidden="true">▾</span></summary><div>
+      <details class="fMenu" id="arFiles"><summary>Files <span aria-hidden="true">▾</span></summary><div>
         <button id="arUpload" title="Upload a filled-in receipts format">Upload receipts…</button>
         <input type="file" id="arFile" accept=".xlsx,.xls,.csv" hidden>
         <span class="note">Download the receipts shown</span>
@@ -940,8 +958,8 @@
         <div class="arDl"><button id="arExcel">Excel</button><button id="arCsv">CSV</button><button id="arPrint" title="Print the receipts shown, or save them as PDF">Print / PDF</button></div>
       </div></details>
     </div>
-    <p class="note" id="arHelp" hidden><b>Verification:</b> a new receipt waits as <b>To verify</b> and is not counted anywhere yet. Check it against your bank / wallet and click <b>Verify</b> – it is then credited to the client and settles their Accounts Payable entries, oldest first (they show <b>Client paid</b>).<br>Every receipt is credited to the client on its date, in rupees. For USDT and other currencies enter the quantity and the rate – the rupee amount is worked out. Receipts also show in Accounts and in the client's ledger.</p>
-    <div id="arStats"></div>
+    <p class="note helpBox" id="arHelp" hidden><b>Verification:</b> a new receipt waits as <b>To verify</b> and is not counted anywhere yet. Check it against your bank / wallet and click <b>Verify</b> – it is then credited to the client and settles their Accounts Payable entries, oldest first (they show <b>Client paid</b>).<br>Every receipt is credited to the client on its date, in rupees. For USDT and other currencies enter the quantity and the rate – the rupee amount is worked out. Receipts also show in Accounts and in the client's ledger.</p>
+    <div class="lineStats" id="arStats"></div>
     <div data-art="rec">
     <div class="tablewrap" id="arRecWrap">
       <table>
@@ -1218,6 +1236,7 @@
     <div class="card stab" data-stab="currencies">
       <h2 style="margin:0 0 6px">Currencies</h2>
       <div class="note" style="margin-bottom:10px">Type a short code in any currency box and the full currency is filled in – e.g. C becomes CAD. The full currency is what is saved and printed. These currencies are also the ones offered in the lists.</div>
+      <div class="toolbar" style="margin:0 0 10px"><label for="cuRc">New receipts start in</label><select id="cuRc"></select><span class="note">You can still change it on each receipt</span></div>
       <div class="toolbar" style="margin:0 0 10px">
         <input id="cuNew" placeholder="Currency, e.g. CHF" maxlength="6" aria-label="Currency" style="width:150px; text-transform:uppercase" autocomplete="off">
         <input id="cuNewS" placeholder="Short code" maxlength="4" aria-label="Short code" style="width:110px; text-transform:uppercase" autocomplete="off">
@@ -2553,9 +2572,9 @@ function renderPayable() {
     if (e.rev || e.noUtr) return '';
     const s = ST.get(e.ev);
     if (!s) return '<div class="note">returned by bank – client not charged</div>';
-    return s.due < 0.01 ? '<div style="margin-top:3px"><span class="pill done" title="Settled by receipts verified in Accounts Receivable">Client paid</span></div>'
-      : s.got > 0.005 ? `<div style="margin-top:3px"><span class="pill returned">Client part paid</span><div class="note">${fmtINR(s.due)} still due</div></div>`
-      : `<div style="margin-top:3px"><span class="pill pending">Client to pay</span><div class="note">${fmtINR(s.due)}</div></div>`;
+    return s.due < 0.01 ? ' <span class="pill done" title="Settled by receipts verified in Accounts Receivable">Client paid</span>'
+      : s.got > 0.005 ? ` <span class="pill returned">Client part paid</span><div class="note">${fmtINR(s.due)} still due</div>`
+      : ` <span class="pill pending">Client to pay</span><div class="note">${fmtINR(s.due)}</div>`;
   };
   $('#payRows').innerHTML = L.map(e => {
     const r = e.r, st = statusOf(r), mg = e.cComm - e.vComm + (e.fx || 0);
@@ -2566,15 +2585,42 @@ function renderPayable() {
       <td>${esc(r.name)}</td><td class="mono">${esc(payModeOf(r) === 'bank' ? r.accountNumber : payText(r))}</td><td>${esc(e.vendor ? vendorLabel(e.vendor) : 'own company')}</td><td>${type}${clientPaid(e)}</td>
       ${n(e.amount).replace('</td>', fxNote + '</td>')}${n(e.cComm)}${n(e.vComm)}<td class="num" style="color:${mg < 0 ? 'var(--bad)' : 'var(--ok)'}">${fmtINR(mg)}${e.fx ? `<div class="note">incl. rate ${fmtINR(e.fx)}</div>` : ''}</td>
       <td>${esc(e.ev.company || '')}${e.ev.mode ? `<div class="note">${esc(PAYMODES[e.ev.mode] || '')}</div>` : ''}</td>
-      <td class="mono">${e.rev ? `<span class="note">${esc(e.ev.note || '')}</span>` : e.ev.ref ? esc(e.ev.ref) : (e.ev.mode || payModeOf(r)) === 'cash' ? '<span class="note">cash</span>' : '<span class="flag" style="margin:0">No UTR</span><div class="note">not counted until the UTR is added</div><button class="link addUtr">Add UTR…</button>'}</td>
-      <td><span class="pill ${STATUS[st].cls}">${STATUS[st].label}</span>${isOpen(r) && paidSoFar(r) ? `<div class="note" style="color:var(--bad)">${fmtINR(remaining(r))} left in Day Book</div>` : ''}<div><button class="link hist" title="History of this entry">history</button></div></td></tr>`;
+      <td class="mono">${e.rev ? `<span class="note">${esc(e.ev.note || '')}</span>` : e.ev.ref ? esc(e.ev.ref) : (e.ev.mode || payModeOf(r)) === 'cash' ? '<span class="note">cash</span>' : '<span class="flag" style="margin:0">No UTR</span><button class="link addUtr">Add UTR…</button><div class="note">not counted until added</div>'}</td>
+      <td><span class="pill ${STATUS[st].cls}">${STATUS[st].label}</span><button class="link hist" title="History of this entry">history</button>${isOpen(r) && paidSoFar(r) ? `<div class="note" style="color:var(--bad)">${fmtINR(remaining(r))} left in Day Book</div>` : ''}</td></tr>`;
   }).join('');
+  payShow();
   // totals: confirmed payments only – those still waiting for a UTR are listed, not counted
   const C = L.filter(e => !e.noUtr), nu = L.length - C.length;
   const S = k => C.reduce((s, e) => s + (e[k] || 0), 0), mg = S('cComm') - S('vComm') + S('fx');
   $('#payFoot').innerHTML = L.length ? `<tr class="total"><td colspan="7">${eCount(C)} payments · ${C.filter(e => e.part && !e.rev).length} parts${C.some(e => e.rev) ? ` · ${C.filter(e => e.rev).length} returned` : ''}${nu ? `<div class="note" style="color:var(--bad)">+ ${nu} awaiting UTR (${fmtINR(L.filter(e => e.noUtr).reduce((s, e) => s + e.amount, 0))}) – not in the totals</div>` : ''}</td>
     <td class="num">${fmtINR(S('amount'))}</td><td class="num">${fmtINR(S('cComm'))}</td><td class="num">${fmtINR(S('vComm'))}</td><td class="num">${fmtINR(mg)}</td><td colspan="3"></td></tr>` : '';
+  const one = (k, v, t = '') => `<span${t ? ` title="${t}"` : ''}><i>${k}</i> <b>${fmtINR(v).replace(/\.00$/, '')}</b></span>`;
+  $('#payStats').innerHTML = one('Total payable', payOwe, 'To all vendors, now') + `<span><i>Entries</i> <b>${eCount(C)}</b></span>` + one('Amount', S('amount')) + one('Comm earned', S('cComm')) + one('Comm payable', S('vComm')) + one('Margin', mg, 'Only on your screen – never in client or vendor files') +
+    (nu ? `<span style="color:var(--bad)" title="Not in the totals until the UTR is added">${nu} awaiting UTR</span>` : '');
+  $('#payTabs [data-t="ent"]').textContent = `Paid entries (${L.length})`;
+  pageFit();
 }
+// Accounts Payable tabs: paid entries or vendor balances – the page always opens on the entries
+let payTab = 'ent', payOwe = 0;
+function payShow(t) {
+  if (t) payTab = t;
+  if (mode !== 'payable') return;
+  const ent = payTab === 'ent';
+  document.querySelectorAll('#payTabs button').forEach(b => b.classList.toggle('on', b.dataset.t === payTab));
+  $('#regBar').style.display = $('#payStats').style.display = $('#payWrap').style.display = ent ? '' : 'none';
+  $('#payBalBox').style.display = ent ? 'none' : '';
+  pageFit();
+}
+// the filter boxes are shared with the Day Book and the Ledger: in Accounts Payable the file buttons sit in its Files menu
+function payLayout(on) {
+  const bar = $('#regBar'); if (bar.classList.contains('ap') === on) return;
+  bar.classList.toggle('ap', on);
+  if (on) { $('#payHelpBtn').before($('#utrLedgerBtn')); $('#payCopy').append($('#copyFor')); $('#payDl').append($('#xlsBtn'), $('#csvBtn'), $('#printBtn')); }
+  else { bar.append($('#utrLedgerBtn'), $('#copyFor'), $('#printBtn'), $('#xlsBtn'), $('#csvBtn')); bar.style.display = ''; $('#payStats').style.display = $('#payBalBox').style.display = 'none'; }
+  $('#rnBtn').style.display = $('#selStatus').style.display = on ? 'none' : ''; // nothing to tick in Accounts Payable
+}
+$('#payTabs').addEventListener('click', e => { if (e.target.dataset.t) payShow(e.target.dataset.t); });
+addEventListener('hashchange', () => { if (location.hash === '#payable') payShow('ent'); });
 $('#payRows').addEventListener('click', e => {
   if (e.target.classList.contains('addUtr')) { const r = data.find(x => x.id === e.target.closest('tr').dataset.id); return r && openUtr([r]); } // the Update UTR window for this entry
   if (!e.target.classList.contains('hist')) return;
@@ -2676,7 +2722,7 @@ function fillSelect(sel, values, allLabel) {
 function renderRegister() {
   const daybook = mode === 'daybook', payable = mode === 'payable';
   $('#drop').style.display = daybook ? '' : 'none';
-  $('#payTop').style.display = payable ? '' : 'none';
+  $('#payTop').style.display = payable ? '' : 'none'; payLayout(payable);
   $('#assignBar').style.display = daybook ? '' : 'none';
   $('#ledgerTop').style.display = mode === 'ledger' ? '' : 'none';
   $('#fAge').style.display = daybook ? '' : 'none';
@@ -2684,16 +2730,16 @@ function renderRegister() {
   $('#fCompany').style.display = $('#fDoneOn').style.display = mode === 'ledger' ? '' : 'none';
   $('#utrLedgerBtn').style.display = !daybook && data.some(needsUtr) ? '' : 'none';
   $('#payHint').style.display = 'none';
-  // Accounts Payable: one card per vendor – what you owe them now (confirmed payouts + their commission − paid to them)
+  // Accounts Payable: one line per vendor – what you owe them now (confirmed payouts + their commission − paid to them)
   if (payable) {
     const fvNow = $('#fVendor').dataset.want !== undefined ? $('#fVendor').dataset.want : $('#fVendor').value;
     const E = acctEntries(), P = acBook(E, 'v', () => false, () => true), tk = todayISO();
-    $('#payCards').innerHTML = P.map(x => {
-      const es = E.filter(e => e.vendor === x.p), today = es.filter(e => e.day === tk).reduce((s, e) => s + e.vAmount, 0);
-      return `<div class="stat payCard" data-code="${esc(x.p)}" style="cursor:pointer${fvNow === x.p ? ';outline:2px solid var(--accent)' : ''}"><div class="k">${esc(vendorLabel(x.p))}</div>
-        <div class="v"${x.close < -0.005 ? ' style="color:var(--ok)"' : ''}>${fmtINR(Math.abs(x.close))}</div>
-        <div class="s">${x.close < -0.005 ? 'vendor owes you' : 'you owe'} · confirmed ${fmtINR(x.pay)} (${x.n}) + comm ${fmtINR(x.comm)} − paid ${fmtINR(x.paid + x.coll)}${today ? ` · today ${fmtINR(today)}` : ''}</div></div>`;
-    }).join('') + `<div class="stat"><div class="k">Total payable</div><div class="v">${fmtINR(P.reduce((s, x) => s + x.close, 0))}</div><div class="s">to all vendors · pay them in <a href="#accounts">Accounts</a></div></div>`;
+    payOwe = P.reduce((s, x) => s + x.close, 0);
+    const bal = v => `<b${v < -0.005 ? ' style="color:var(--ok)"' : ''}>${fmtINR(Math.abs(v))}</b><div class="note">${v > 0.005 ? 'you owe' : v < -0.005 ? 'vendor owes you' : 'settled'}</div>`, sum = k => P.reduce((s, x) => s + k(x), 0);
+    const today = x => E.filter(e => e.vendor === x.p && e.day === tk).reduce((s, e) => s + e.vAmount, 0);
+    $('#payBal').innerHTML = P.map(x => `<tr data-code="${esc(x.p)}" title="Show their paid entries"${fvNow === x.p ? ' class="on"' : ''}><td>${esc(vendorLabel(x.p))}</td><td class="num">${x.n}</td><td class="num">${fmtINR(x.pay)}</td><td class="num">${fmtINR(x.comm)}</td><td class="num">${fmtINR(x.paid + x.coll)}</td><td class="num">${fmtINR(today(x))}</td><td class="num">${bal(x.close)}</td></tr>`).join('') +
+      (P.length > 1 ? `<tr class="total"><td>Total</td><td class="num">${sum(x => x.n)}</td><td class="num">${fmtINR(sum(x => x.pay))}</td><td class="num">${fmtINR(sum(x => x.comm))}</td><td class="num">${fmtINR(sum(x => x.paid + x.coll))}</td><td class="num">${fmtINR(sum(today))}</td><td class="num">${bal(payOwe)}</td></tr>` : '');
+    $('#payBalEmpty').style.display = P.length ? 'none' : 'block'; $('#payTabs [data-t="bal"]').textContent = `Vendor balances (${P.length})`;
   }
   fillSelect($('#fCompany'), settings.companies, 'All companies');
   // status options per mode
@@ -2983,9 +3029,9 @@ $('#assignBtn').addEventListener('click', () => {
   const nos = rs.map(r => r.vendorOrder).filter(Boolean).sort();
   toast(code === '-' ? `Vendor removed from ${ids.length} row(s)` : `${ids.length} row(s) assigned to ${vendorLabel(code)} · file “${rpBase(reports[0])}” made in Reports. They move to Accounts Payable when the vendor confirms (Done).`);
 });
-$('#payCards').addEventListener('click', e => {
-  const c = e.target.closest('.payCard'); if (!c) return;
-  $('#fVendor').value = $('#fVendor').value === c.dataset.code ? '' : c.dataset.code; renderRegister();
+$('#payBal').addEventListener('click', e => {
+  const c = e.target.closest('tr[data-code]'); if (!c) return;
+  $('#fVendor').value = c.dataset.code; payTab = 'ent'; renderRegister();
 });
 $('#waFiltered').addEventListener('click', () => openWhatsApp($('#fVendor').value));
 $('#waRemind').addEventListener('click', () => { waQueue = []; openWhatsApp($('#fVendor').value, 'remind'); });
@@ -6112,8 +6158,9 @@ function openMoney(kind, edit) {
   $('#mnInOnly').style.display = kind === 'in' ? '' : 'none';
   $('#mnBy').innerHTML = '<option value="">You (into your account / hand)</option>' + settings.vendors.map(v => `<option value="${esc(v.code)}">Vendor ${esc(v.code + ' – ' + v.name)}</option>`).join('') + QA_NEW('vendor');
   if (kind === 'in') $('#mnParty').insertAdjacentHTML('beforeend', QA_NEW('client'));
-  // receipts start in your default currency (e.g. CAD) with its last rate; vendor payments in ₹
-  $('#mnCur').value = $('#mnMode').value === 'USDT' ? 'USDT' : kind === 'in' ? defCur() : 'INR';
+  // new receipts start in the currency chosen in Settings → Currencies (CAD) with its last rate, whatever the last one was in; vendor payments in ₹
+  if (kind === 'in' && !edit) { if (rcCur() === 'USDT') $('#mnMode').value = 'USDT'; else if ($('#mnMode').value === 'USDT') $('#mnMode').value = 'E-Transfer'; }
+  $('#mnCur').value = $('#mnMode').value === 'USDT' ? 'USDT' : kind === 'in' ? rcCur() : 'INR';
   if ($('#mnMode').value !== 'USDT') $('#mnRate').value = settings.fxRates?.[mnCurOf()] || '';
   if (edit) {
     if (!parties.some(([v]) => v === edit.party)) $('#mnParty').insertAdjacentHTML('afterbegin', `<option value="${esc(edit.party)}">${esc(edit.party)}</option>`);
@@ -6135,7 +6182,7 @@ function openMoney(kind, edit) {
 $('#mnMode').addEventListener('change', () => {
   const mode = $('#mnMode').value;
   if (mode === 'USDT') { $('#mnCur').value = 'USDT'; $('#mnRate').value = settings.lastUsdtRate || ''; }
-  else if (cNorm($('#mnCur').value) === 'USDT') { $('#mnCur').value = mnKind === 'in' ? defCur() : 'INR'; $('#mnRate').value = settings.fxRates?.[mnCurOf()] || ''; }
+  else if (cNorm($('#mnCur').value) === 'USDT') { $('#mnCur').value = mnKind === 'in' && rcCur() !== 'USDT' ? rcCur() : 'INR'; $('#mnRate').value = settings.fxRates?.[mnCurOf()] || ''; }
   ccLast();
   mnSync(false);
 });
@@ -6426,19 +6473,18 @@ function arShow(t) {
   document.querySelectorAll('[data-art]').forEach(d => { d.style.display = d.dataset.art === arTab ? '' : 'none'; });
   document.querySelectorAll('.arF').forEach(x => { x.style.display = arTab === 'back' ? 'none' : ''; }); // these do not apply to money paid back
   $('#arVerAll').style.display = arTab === 'rec' && arLast.some(m => !verified(m)) ? '' : 'none';
-  arFit();
+  pageFit();
 }
-// the receipts table takes the rest of the screen
-function arFit() {
-  const w = $('#arRecWrap'); if (!w.offsetParent) return;
-  w.style.setProperty('--arH', Math.round(Math.max(innerHeight - (w.getBoundingClientRect().top + scrollY) - 16, innerHeight * .6)) + 'px');
+// the entries table (Accounts Receivable, Accounts Payable) takes the rest of the screen
+function pageFit() {
+  ['#arRecWrap', '#payWrap'].forEach(s => { const w = $(s); if (w.offsetParent) w.style.setProperty('--arH', Math.round(Math.max(innerHeight - (w.getBoundingClientRect().top + scrollY) - 16, innerHeight * .6)) + 'px'); });
 }
-addEventListener('resize', arFit);
+addEventListener('resize', pageFit);
 addEventListener('hashchange', () => { if (location.hash === '#receivable') arShow('rec'); });
 $('#arTabs').addEventListener('click', e => { if (e.target.dataset.t) arShow(e.target.dataset.t); });
-$('#arHelpBtn').addEventListener('click', () => { const h = $('#arHelp'); h.hidden = !h.hidden; $('#arHelpBtn').setAttribute('aria-expanded', !h.hidden); arFit(); });
-document.addEventListener('click', e => { const f = $('#arFiles'); if (f.open && (!f.contains(e.target) || e.target.closest('button'))) f.open = false; });
-$('#arFiles').addEventListener('keydown', e => { if (e.key === 'Escape' && $('#arFiles').open) { $('#arFiles').open = false; $('#arFiles summary').focus(); } });
+['#arHelp', '#payHelp'].forEach(s => $(s + 'Btn').addEventListener('click', () => { const h = $(s); h.hidden = !h.hidden; $(s + 'Btn').setAttribute('aria-expanded', !h.hidden); pageFit(); }));
+document.addEventListener('click', e => document.querySelectorAll('.fMenu[open]').forEach(f => { if (!f.contains(e.target) || e.target.closest('button')) f.open = false; }));
+document.querySelectorAll('.fMenu').forEach(f => f.addEventListener('keydown', e => { if (e.key === 'Escape' && f.open) { f.open = false; f.querySelector('summary').focus(); } }));
 // verify receipts: from now on they count, and settle the client's Accounts Payable entries oldest first
 function verifyReceipts(list) {
   const paidN = () => [...clientSettlement().values()].filter(s => s.due < 0.01).length, before = paidN();
@@ -8122,6 +8168,7 @@ function curs() {
   return settings.curs || [['CAD', 'C', 'Canadian Dollar'], ['USD', 'U', 'US Dollar'], ['USDT', 'DT', 'Tether'], ['AED', 'A', 'UAE Dirham'], ['GBP', 'G', 'British Pound'], ['EUR', 'E', 'Euro'], ['INR', 'R', 'Indian Rupee'], ['AUD', '', 'Australian Dollar'],
     ['SAR', '', 'Saudi Riyal'], ['QAR', '', 'Qatari Riyal'], ['KWD', '', 'Kuwaiti Dinar'], ['OMR', '', 'Omani Rial'], ['SGD', '', 'Singapore Dollar'], ['NZD', '', 'New Zealand Dollar']].map(([c, s, n]) => ({ c, s, n }));
 }
+const rcCur = () => cNorm(settings.rcCur) || 'CAD'; // the currency a new receipt starts in
 const curFixed = c => c === 'INR' || c === 'USDT'; // the books need these two
 // why a short code cannot be used ('' = fine)
 function curShortBad(s, own) {
@@ -8138,8 +8185,10 @@ function fillCurs(extra) {
 }
 function renderCurs() {
   fillCurs();
+  $('#cuRc').innerHTML = [...new Set([...curs().map(x => x.c), rcCur()])].map(c => `<option>${esc(c)}</option>`).join(''); $('#cuRc').value = rcCur();
   $('#cuRows').innerHTML = curs().map(x => { const r = x.c === 'INR' ? 0 : lastRateOf(x.c); return `<tr data-c="${esc(x.c)}"><td><input class="cuS mono" value="${esc(x.s)}" maxlength="4" aria-label="Short code for ${esc(x.c)}" style="width:80px; text-transform:uppercase" autocomplete="off"></td><td><b>${esc(x.c)}</b></td><td><input class="cuN" value="${esc(x.n)}" aria-label="Name of ${esc(x.c)}" style="width:200px" autocomplete="off"></td><td class="num">${r ? fmtINR(r) : '–'}</td><td>${curFixed(x.c) ? '<span class="note">always on the list</span>' : '<button class="cuDel">Remove</button>'}</td></tr>`; }).join('');
 }
+$('#cuRc').addEventListener('change', e => { settings.rcCur = e.target.value; save(); toast(`New receipts start in ${rcCur()}`); });
 $('#cuRows').addEventListener('change', e => {
   const L = curs(), x = L.find(x => x.c === e.target.closest('tr')?.dataset.c); if (!x) return;
   if (e.target.classList.contains('cuS')) {

@@ -564,7 +564,7 @@
           <thead><tr><th>Time</th><th>Type</th><th>Details</th><th class="num">In</th><th class="num">Out</th><th class="num">Balance</th></tr></thead>
           <tbody id="cbRows"></tbody></table>
           <div class="empty" id="cbEmpty">No entries for this day yet. Add the first one with the form.</div></div>
-        <div class="note" style="margin-top:6px">Click an entry to change it. To stop an entry counting, set its status to Cancelled. Deleting is only in Settings → Danger.</div>
+        <div class="note" style="margin-top:6px">Click an entry to change it. To stop an entry counting, set its status to Cancelled. Changing the date of many entries and deleting are in Settings → Edit / Delete.</div>
       </div>
     </div>
     <div class="grid2" style="margin-top:16px">
@@ -1066,7 +1066,7 @@
       <a href="#settings/currencies" data-stab="currencies">Currencies</a>
       <a href="#settings/cashbook" data-stab="cashbook">Cash Book</a>
       <a href="#settings/formats" data-stab="formats" id="fmtTab" style="display:none">Blank formats</a>
-      <a href="#settings/danger" data-stab="danger" class="dz">Danger</a>
+      <a href="#settings/danger" data-stab="danger" class="dz">Edit / Delete</a>
     </div>
     <div class="card stab" data-stab="general">
       <div class="setrow">
@@ -1260,10 +1260,11 @@
     </div>
     <div id="dzView" class="stab" data-stab="danger">
       <div class="card" style="border-color:var(--bad)">
+        <p style="margin:0 0 6px"><b>Change the date</b> – tick the entries, click <b>Change date of ticked…</b>, choose the new date and type <b>EDIT</b>. Only the date changes.</p>
         <p style="margin:0 0 10px"><b style="color:var(--bad)">Delete entries</b> – this is the only place where entries can be deleted. Nothing is deleted until you tick the entries, check them in the review and type <b>DELETE</b>.
           If you only want an entry to stop counting, set its status to <b>Cancelled</b> in the Day Book instead – that keeps the record.</p>
         <div class="toolbar" style="margin:0 0 8px">
-          <select id="dzKind" title="What to delete">
+          <select id="dzKind" title="Which entries to change or delete">
             <option value="entries">Payments – Day Book &amp; Accounts Payable</option>
             <option value="money">Receipts (AR) &amp; payments to vendors</option>
             <option value="cash">Cash Book entries</option>
@@ -1287,7 +1288,9 @@
         </div>
         <div style="display:flex; gap:12px; align-items:center; flex-wrap:wrap; margin-top:10px">
           <span class="note grow" id="bdInfo"></span>
+          <button id="edUndo" hidden>Undo date change</button>
           <button id="dzClearTicks">Untick all</button>
+          <button id="edBtn" class="primary" disabled>Change date of ticked…</button>
           <button id="bdBtn" class="danger" disabled>Review &amp; delete ticked…</button>
         </div>
       </div>
@@ -1358,7 +1361,24 @@
 </dialog>
 
 <!-- Receipt / payment -->
-<!-- Danger: check before deleting -->
+<!-- Edit / Delete: a new date for the ticked entries -->
+<dialog id="edDlg" style="max-width:820px">
+  <h3>Change the date</h3>
+  <div class="toolbar" style="margin:0 0 8px; gap:8px 16px">
+    <label id="edWhichL">Which date <select id="edWhich" autocomplete="off"><option value="recv">Work received</option><option value="done">Done on</option></select></label>
+    <label>New date <input type="date" id="edDate" autocomplete="off"></label>
+  </div>
+  <div id="edSum"></div>
+  <div class="tablewrap" style="max-height:300px; margin:8px 0"><table><thead><tr><th>Old date</th><th>New date</th><th id="edWho">Client</th><th>Details</th><th class="num">Amount ₹</th></tr></thead><tbody id="edRows"></tbody></table></div>
+  <div id="edWarn"></div>
+  <p class="note">Amount, rate, commission, UTR, vendor and status stay the same. <button type="button" id="edBackup">Download a backup first</button></p>
+  <label>Type <b>EDIT</b> to confirm <input id="edType" autocomplete="off" style="width:140px; margin-left:6px"></label>
+  <div class="actions" style="margin-top:12px; display:flex; gap:8px; justify-content:flex-end">
+    <button type="button" id="edCancel">Cancel</button>
+    <button type="button" id="edGo" class="primary" disabled>Change the date</button>
+  </div>
+</dialog>
+<!-- Edit / Delete: check before deleting -->
 <dialog id="dzDlg" style="max-width:760px">
   <h3 style="color:var(--bad)">Check before deleting</h3>
   <div id="dzSum"></div>
@@ -3691,7 +3711,7 @@ function renderSettings() {
   renderBulkDelete();
 }
 
-// ---- Settings → Danger: the only place entries can be deleted – tick them, check them, type DELETE ----
+// ---- Settings → Edit / Delete: the only place entries can be deleted – tick them, check them, type DELETE (or EDIT to change their date) ----
 const dzTicked = new Set(); // ids ticked for deleting (entries or money, by the kind shown)
 const DZ_MAX = 500;
 const dzKind = () => $('#dzKind').value;
@@ -3773,10 +3793,75 @@ function dzRender() {
 }
 function dzInfo(total, shown) {
   const t = dzTickedList(), amt = t.reduce((s, x) => s + (+(x.amount ?? x.inr) || 0), 0);
-  $('#bdBtn').disabled = !t.length;
+  $('#bdBtn').disabled = $('#edBtn').disabled = !t.length; $('#edUndo').hidden = !edLast;
   $('#bdInfo').innerHTML = `${total} shown${total > shown ? ` (first ${shown} listed – narrow the filters to see the rest)` : ''} · ` +
-    (t.length ? `<b style="color:var(--bad)">${t.length} ticked – ${fmtINR(amt)}</b>` : 'tick the entries to delete');
+    (t.length ? `<b style="color:var(--bad)">${t.length} ticked – ${fmtINR(amt)}</b>` : 'tick the entries to change or delete');
 }
+// ----- a new date for the ticked entries: choose it, check old → new, type EDIT -----
+var edLast = null; // the last change, for Undo: [{ src, id, was, now, … }]
+const edDoneEv = r => isPaid(r) ? [...r.history].reverse().find(e => e.status === 'done') : null;
+const edMode = () => dzKind() === 'entries' ? $('#edWhich').value : dzKind();
+const edOld = (x, k) => k === 'recv' ? dayKey(x.workReceivedOn) : k === 'done' ? dayKey(edDoneEv(x)?.on) : x.on;
+// the ticked entries: skip = why one is left as it is
+function edList() {
+  const k = edMode(), d = $('#edDate').value;
+  return dzTickedList().map(x => { const old = edOld(x, k); return { x, old, skip: k === 'done' && !edDoneEv(x) ? 'not paid yet – stays as it is' : d && old === d ? 'already this date' : '' }; });
+}
+function edShow() {
+  const k = edMode(), d = $('#edDate').value, L = edList(), go = L.filter(l => !l.skip), future = d > todayISO(), w = [], dm = v => v ? ymdToDmy(v) : '–';
+  $('#edWhichL').style.display = dzKind() === 'entries' ? '' : 'none'; $('#edWho').textContent = k === 'cash' ? 'Type' : k === 'money' ? 'Client / Vendor' : 'Client';
+  $('#edSum').innerHTML = `<p style="margin:0"><b>${go.length}</b> of ${L.length} ticked will get a new ${k === 'recv' ? '<b>Work received</b> date' : k === 'done' ? '<b>Done on</b> date' : 'date'}${d ? `: <b>${dm(d)}</b>` : ' – choose it above'}.</p>`;
+  $('#edRows').innerHTML = L.map(({ x, old, skip }) => `<tr${skip ? ' style="opacity:.55"' : ''}><td>${dm(old)}</td><td>${skip ? `<span class="note">${skip}</span>` : `<b>${d ? '→ ' + dm(d) : ''}</b>`}</td>` +
+    (k === 'cash' ? `<td>${esc(CB_TYPES[x.type])}</td><td>${esc(cbDetail(x))}</td>` : k === 'money' ? `<td>${esc(x.kind === 'out' ? vendorLabel(x.party) : x.party)}</td><td>${esc(moneyMode(x))}</td>`
+      : `<td>${esc(x.client || '')}</td><td>${esc([x.orderNumber, x.name].filter(Boolean).join(' · '))}</td>`) + `<td class="num">${fmtINR(x.amount ?? x.inr)}</td></tr>`).join('');
+  if (future) w.push('This date is in the future – choose today or an earlier date.');
+  else if (d && go.length) {
+    const n = f => go.filter(f).length, lk = x => k === 'cash' ? x.moneyId && money.find(m => m.id === x.moneyId) : k === 'money' ? cash.find(e => e.moneyId === x.id) : null;
+    const si = n(({ x }) => k === 'done' ? edDoneEv(x).si : k === 'money' ? x.si : k === 'cash' ? lk(x)?.si : 0), lks = n(({ x }) => lk(x));
+    if (si) w.push(`${si} ${si === 1 ? 'is' : 'are'} in a client statement already issued – that statement and the client's copy may no longer match.`);
+    if (lks) w.push(k === 'cash' ? `${lks} linked receipt(s) / vendor payment(s) get the new date too.` : `${lks} linked Cash Book entr${lks === 1 ? 'y gets' : 'ies get'} the new date too.`);
+    if (k === 'cash' || k === 'money') {
+      const cl = [...new Set([d, ...go.map(l => l.old)].filter(cbClosed))]; if (cl.length) w.push(`Closed Cash Book day(s): ${cl.sort().map(dm).join(', ')} – the balances carried forward from there may change.`);
+      if (cbStart().on && d < cbStart().on && (k === 'cash' || lks)) w.push(`The Cash Book starts on ${dm(cbStart().on)} – entries before that day are not counted in it.`);
+    }
+    const odd = n(({ x }) => k === 'recv' ? edDoneEv(x) && d > dayKey(edDoneEv(x).on) : k === 'done' && d < receivedDay(x)); if (odd) w.push(`${odd} would be paid before the work was received – check the date.`);
+    w.push('Balances, ledgers and reports for the old and the new date will change.');
+  }
+  $('#edWarn').innerHTML = w.map(s => `<div class="flag" style="display:block; margin:4px 0">${esc(s)}</div>`).join('');
+  $('#edGo').disabled = !d || future || !go.length || $('#edType').value.trim().toUpperCase() !== 'EDIT';
+}
+$('#edBtn').addEventListener('click', () => { if (!dzTickedList().length) return; $('#edWhich').value = 'recv'; $('#edDate').value = ''; $('#edDate').max = todayISO(); $('#edType').value = ''; edShow(); $('#edDlg').showModal(); $('#edDate').focus(); });
+['#edWhich', '#edDate', '#edType'].forEach(s => ['input', 'change'].forEach(ev => $(s).addEventListener(ev, edShow)));
+$('#edCancel').addEventListener('click', () => $('#edDlg').close());
+$('#edBackup').addEventListener('click', () => $('#exportBtn').click());
+$('#edGo').addEventListener('click', async () => {
+  edShow(); if ($('#edGo').disabled) return;
+  const k = edMode(), d = $('#edDate').value, ids = new Set(edList().filter(l => !l.skip).map(l => l.x.id)), U = [];
+  if (k === 'cash' && !(await cbPwOk('change Cash Book dates'))) return; // as for deleting
+  const setOn = (src, x) => { if (x.on !== d) { U.push({ src, id: x.id, was: x.on, now: d }); x.on = d; } };
+  if (k === 'recv') data.forEach(r => { if (ids.has(r.id)) { U.push({ src: 'recv', id: r.id, was: r.workReceivedOn, now: ymdToDmy(d) }); r.workReceivedOn = ymdToDmy(d); } });
+  else if (k === 'done') data.forEach(r => { const ev = ids.has(r.id) && edDoneEv(r); if (!ev) return;
+    const t = parseAnyDate(ev.on) || new Date(), [y, m, dd] = d.split('-').map(Number), now = new Date(y, m - 1, dd, t.getHours(), t.getMinutes(), t.getSeconds()).toISOString();
+    const u = { src: 'done', id: r.id, at: r.history.indexOf(ev), was: ev.on, now }, amt = ev.amount ?? r.amount, v = ev.vendor ?? r.vendor ?? '', was = dayKey(ev.on);
+    // the commission stays what it was, also when another rate applies on the new date
+    const keep = (f, on) => { if (ev[f] === undefined && on(was) !== on(d)) { ev[f] = on(was); (u.kept ||= []).push(f); } };
+    if (!evFx(ev, r)) keep('cComm', day => commCalc(entCommOn(r, day), amt));
+    if (v) keep('vComm', day => commCalc(vendorCommOn(v, day), toVendor(r, amt)));
+    ev.on = now; derive(r); U.push(u); });
+  else if (k === 'money') { money.forEach(m => { if (ids.has(m.id)) setOn('money', m); }); cash.forEach(e => { if (e.moneyId && ids.has(e.moneyId)) setOn('cash', e); }); }
+  else { const mids = new Set(); cash.forEach(e => { if (ids.has(e.id)) { setOn('cash', e); if (e.moneyId) mids.add(e.moneyId); } }); money.forEach(m => { if (mids.has(m.id)) setOn('money', m); }); }
+  edLast = { U, n: ids.size }; dzTicked.clear(); save(); $('#edDlg').close(); renderAll(); renderBulkDelete();
+  toast(`Date changed on ${ids.size} entr${ids.size === 1 ? 'y' : 'ies'} – Undo is below the list`);
+});
+$('#edUndo').addEventListener('click', () => {
+  if (!edLast) return; let n = 0, left = 0;
+  edLast.U.forEach(u => { // an entry deleted or changed again since then is left alone
+    const x = (u.src === 'cash' ? cash : u.src === 'money' ? money : data).find(y => y.id === u.id), o = x && u.src === 'done' ? x.history?.[u.at] : x, f = u.src === 'recv' ? 'workReceivedOn' : 'on';
+    if (!o || o[f] !== u.now) { left++; return; }
+    o[f] = u.was; (u.kept || []).forEach(c => delete o[c]); if (u.src === 'done') derive(x); n++;
+  });
+  edLast = null; save(); renderAll(); renderBulkDelete(); toast(left ? `Old dates are back – ${left} changed since then and left as they are` : 'Old dates are back');
+});
 $('#dzKind').addEventListener('change', () => { dzTicked.clear(); ['#bdClient', '#bdRecv', '#bdVendor'].forEach(s => $(s).value = ''); $('#bdScope').dataset.want = ''; $('#dzSearch').value = ''; renderBulkDelete(); });
 ['#bdClient', '#bdRecv', '#bdVendor'].forEach(s => $(s).addEventListener('change', dzRender));
 $('#bdScope').addEventListener('change', e => { e.target.dataset.want = e.target.value; dzRender(); });

@@ -169,6 +169,7 @@
   #dzRows tr.tick { background: #fdecec; }
   section[data-page="summary"].nxOn > :not(#exTabs):not(#nxView) { display: none !important; }
   section[data-page="summary"]:not(.nxOn) > #nxView { display: none; }
+  #nxDates:not([hidden]) { display: inline-flex; flex-wrap: wrap; gap: 6px 10px; } #nxDates label { white-space: nowrap; }
   #nxOut h3 { margin: 18px 0 6px; font-size: 15px; }
   #nxOut table { width: auto; min-width: 420px; }
   #nxOut tr.tot td { font-weight: 700; background: #f3f3f3; }
@@ -407,6 +408,8 @@
       <div class="toolbar" style="margin:0 0 10px">
         <h2 style="margin:0 12px 0 0" id="nxTitle">Client account report</h2>
         <label><b>Client</b> <select id="nxClient" style="min-width:180px"></select></label>
+        <label><b>Dates</b> <select id="nxPer" autocomplete="off"><option value="">All dates</option><option value="today">Today</option><option value="yesterday">Yesterday</option><option value="month">This month</option><option value="lastmonth">Last month</option><option value="fy">This year (Apr–Mar)</option><option value="custom">Choose dates…</option></select></label>
+        <span id="nxDates" hidden><label>From <input type="date" id="nxFrom" autocomplete="off"></label> <label>To <input type="date" id="nxTo" autocomplete="off"></label></span>
         <span class="note grow" id="nxAsOf"></span>
         <select id="nxCopy" autocomplete="off" title="Who the file is for – your margin is never shown to a client"><option value="client">For client (no vendor / margin)</option><option value="internal">Internal – all figures</option></select>
         <button id="nxPdf" class="primary">PDF</button>
@@ -6950,11 +6953,11 @@ function clientMainCur(c) {
 // ---------- CAD view: weighted average rates per client, and ₹ figures in the client's currency ----------
 // work rate = ₹ of the work ÷ its CAD (each payment at its own rate, open work at the entry's rate)
 // received rate = ₹ received ÷ CAD received (verified receipts in that currency). Weighted (total ÷ total), not a plain average.
-function rateStats(client) {
-  const W = workSplit(client ? data.filter(r => r.client === client) : data).tot, o = {};
+function rateStats(client, inP) { // inP: only work received / money received on those dates
+  const W = workSplit(data.filter(r => (!client || r.client === client) && (!inP || inP(receivedDay(r))))).tot, o = {};
   const z = c => o[c] ||= { cur: c, wInr: 0, wQ: 0, rInr: 0, rQ: 0 };
   Object.keys(W.wIn).forEach(c => { const x = z(c); x.wInr += W.wIn[c]; x.wQ += W.wCur[c] || 0; });
-  money.forEach(m => { if (m.kind !== 'in' || !verified(m) || (client && m.party !== client) || m.cc) return; const f = fxOf(m); if (!f || !(+f.qty > 0)) return; const x = z(f.cur); x.rInr += m.amount; x.rQ += +f.qty; });
+  money.forEach(m => { if (m.kind !== 'in' || !verified(m) || (client && m.party !== client) || m.cc || (inP && !inP(m.on))) return; const f = fxOf(m); if (!f || !(+f.qty > 0)) return; const x = z(f.cur); x.rInr += m.amount; x.rQ += +f.qty; });
   return Object.values(o).map(x => ({ ...x, wRate: x.wQ > 0.005 ? x.wInr / x.wQ : 0, rRate: x.rQ > 0.005 ? x.rInr / x.rQ : 0 })).filter(x => x.wRate || x.rRate).sort((a, b) => a.cur.localeCompare(b.cur));
 }
 // a client's currency and the rate that turns its ₹ figures into it: the work rate, else the received rate, else the last rate in Settings
@@ -7435,8 +7438,9 @@ function exSpec() {
 }
 // ---------- New Executive summary: one client's account report (key figures, work status, months, balance, vendors, observations) ----------
 // Figures to date. Margin, vendor commission and vendors are INTERNAL – left out of a client copy.
-function nxCalc(c) {
-  const today = todayISO(), tDmy = ymdToDmy(today);
+// from / to: work by its received date, payouts by the date paid, receipts by the date received; pending work and observations are always today's
+function nxCalc(c, from = '', to = '') {
+  const today = todayISO(), tDmy = ymdToDmy(today), per = !!(from || to), inP = d => (!from || d >= from) && (!to || d <= to), got1 = r => inP(receivedDay(r));
   const rs = data.filter(r => r.client === c), stOf = statusOf;
   const live = rs.filter(r => !['cancelled', 'xfer'].includes(stOf(r)));
   const main = clientMainCur(c), defRate = main ? +(settings.fxRates?.[main] || 0) : 0;
@@ -7445,26 +7449,27 @@ function nxCalc(c) {
   const evAmt = (ev, r) => ev.amount ?? r.amount;
   // work status
   let xfer = 0, xferF = 0, full = 0, partN = 0;
-  live.forEach(r => { const ps = payEvents(r); if (!ps.length) return;
+  live.forEach(r => { const ps = payEvents(r).filter(ev => !per || inP(dayKey(ev.on))); if (!ps.length) return;
     ps.forEach(ev => { const a = evAmt(ev, r); xfer += a; xferF += fxEv(ev, r, a); });
     if (isOpen(r)) partN++; else full++; });
   const open = live.filter(r => isOpen(r) && remaining(r) > 0.005), toX = r2(open.reduce((s, r) => s + remaining(r), 0)), toXF = open.reduce((s, r) => s + remaining(r) * ratio(r), 0);
-  const total = r2(live.reduce((s, r) => s + r.amount, 0)), totalF = live.reduce((s, r) => s + r.amount * ratio(r), 0);
-  const canc = rs.filter(r => stOf(r) === 'cancelled'), twice = rs.filter(r => stOf(r) === 'twice');
+  const work = per ? live.filter(got1) : live, total = r2(work.reduce((s, r) => s + r.amount, 0)), totalF = work.reduce((s, r) => s + r.amount * ratio(r), 0);
+  const canc = rs.filter(r => stOf(r) === 'cancelled' && (!per || got1(r))), twice = rs.filter(r => stOf(r) === 'twice' && (!per || got1(r)));
   const todayEv = rs.flatMap(r => payEvents(r).filter(ev => dayKey(ev.on) === today).map(ev => ({ r, ev, a: evAmt(ev, r) })));
   // money and commission (confirmed payments only – with UTR / remarks – and verified receipts)
-  const E = acctEntries().filter(e => e.client === c), sumE = f => r2(E.reduce((s, e) => s + (f(e) || 0), 0));
-  const ins = money.filter(m => m.kind === 'in' && m.party === c), insV = ins.filter(verified), unver = ins.filter(m => !verified(m));
-  const rets = money.filter(m => m.kind === 'ret' && m.party === c), retAmt = r2(rets.reduce((s, m) => s + m.amount, 0));
+  const E0 = acctEntries().filter(e => e.client === c), E = per ? E0.filter(e => inP(e.day)) : E0, sumE = f => r2(E.reduce((s, e) => s + (f(e) || 0), 0));
+  const ins = money.filter(m => m.kind === 'in' && m.party === c && (!per || inP(m.on))), insV = ins.filter(verified), unver = ins.filter(m => !verified(m));
+  const rets = money.filter(m => m.kind === 'ret' && m.party === c && (!per || inP(m.on))), retAmt = r2(rets.reduce((s, m) => s + m.amount, 0));
   const got = r2(insV.reduce((s, m) => s + m.amount, 0) - retAmt);
   const confirmed = sumE(e => e.amount), commE = r2(sumE(e => e.cComm) + insV.reduce((s, m) => s + (m.cComm || 0), 0));
   const commP = r2(sumE(e => e.vComm) + insV.reduce((s, m) => s + (m.vComm || 0), 0)), fx = sumE(e => e.fx), margin = r2(commE - commP + fx);
-  const bal = r2(confirmed + commE - got); // > 0 client owes you, < 0 advance held for the client
+  const before = from ? nxCalc(c, '', prevDay(from)) : null, opening = before ? before.bal : 0; // the balance before the first date
+  const bal = r2(opening + confirmed + commE - got); // > 0 client owes you, < 0 advance held for the client
   // in the client's currency (e.g. CAD): each payment / receipt at its own rate, else the client's average rate
-  const k = cadOf(c), rst = k ? rateStats(c).find(s => s.cur === k.cur) || null : null;
+  const k = cadOf(c), rst = k ? rateStats(c, per ? inP : null).find(s => s.cur === k.cur) || null : null;
   const qE = f => E.reduce((s, e) => s + eQ(e, k, f(e) || 0), 0), qM = (f, isAmt) => insV.reduce((s, m) => s + mQ(m, k, f(m) || 0, isAmt), 0);
   const Q = k ? { confirmed: qE(e => e.amount), got: qM(m => m.amount, true) - rets.reduce((s, m) => s + mQ(m, k, m.amount, true), 0), commE: qE(e => e.cComm) + qM(m => m.cComm), commP: qE(e => e.vComm) + qM(m => m.vComm), fx: qE(e => e.fx) } : null;
-  if (Q) { Q.margin = Q.commE - Q.commP + Q.fx; Q.bal = Q.confirmed + Q.commE - Q.got; }
+  if (Q) { Q.margin = Q.commE - Q.commP + Q.fx; Q.opening = before?.Q?.bal || 0; Q.bal = Q.opening + Q.confirmed + Q.commE - Q.got; }
   // once the pending work is done: the client is charged the work + its commission (client's rule; none on CAD / by-rate entries)
   const pendComm = r2(open.reduce((s, r) => s + (commFor(r, remaining(r)).cComm || 0), 0)), pendCommF = open.reduce((s, r) => s + (commFor(r, remaining(r)).cComm || 0) * ratio(r), 0);
   const after = r2(bal + toX + pendComm);
@@ -7480,9 +7485,9 @@ function nxCalc(c) {
   const codes = [...new Set([...settings.vendors.map(v => v.code), ...rs.map(r => r.vendor), ...E.map(e => e.vendor)].filter(Boolean))];
   const vendors = codes.map(v => {
     const pend = open.filter(r => r.vendor === v), ve = E.filter(e => e.vendor === v);
-    const done = live.filter(r => r.vendor === v && !isOpen(r) && payEvents(r).length).length, part = pend.filter(r => paidSoFar(r) > 0).length;
+    const done = live.filter(r => r.vendor === v && !isOpen(r) && payEvents(r).some(ev => !per || inP(dayKey(ev.on)))).length, part = pend.filter(r => paidSoFar(r) > 0).length;
     return { v, pend: pend.length, part, pendAmt: r2(pend.reduce((s, r) => s + remaining(r), 0)), done, doneAmt: r2(ve.reduce((s, e) => s + e.amount, 0)),
-      today: r2(ve.filter(e => e.day === today).reduce((s, e) => s + e.amount, 0)), phone: !!vendorBy(v)?.phone };
+      today: r2(E0.filter(e => e.vendor === v && e.day === today).reduce((s, e) => s + e.amount, 0)), phone: !!vendorBy(v)?.phone };
   });
   const noVendor = open.filter(r => !r.vendor);
   // observations
@@ -7508,7 +7513,7 @@ function nxCalc(c) {
   if (margin < -0.005) O.push({ t: `Loss of ${fmtINR(-margin)} on ${c}.`, s: 'Vendor commission is higher than the commission earned – check the rates.', internal: true });
   const next = bal < -0.005 ? `Settle or carry forward ${c}'s advance` : bal > 0.005 ? `Collect ${fmtINR(bal)} from ${c}` : toX > 0.005 ? `Transfer the remaining ${fmtINR(toX)}` : '';
   return { c, today, tDmy, ret: retAmt, main, k, rs: rst, Q, xfer: r2(xfer), xferF, full, partN, open, toX, toXF, total, totalF, canc, twice, todayEv, confirmed, nPay: eCount(E), got, commE, commP, fx, margin, bal, pendComm, pendCommF, after,
-    unver, months, vendors, noVendor, O, next };
+    unver, months, vendors, noVendor, O, next, from, to, per, nWork: work.length, opening, hasToday: inP(today), isNow: !to || to >= today };
 }
 // the report as sections (used by the screen and by PDF / Excel / CSV); client copy = nothing about vendors or margin
 function nxSections(x, copy) {
@@ -7517,22 +7522,24 @@ function nxSections(x, copy) {
   const xfLabel = x.partN ? `${x.full} full + part of ${x.partN}` : String(x.full);
   // second column: the same figure in the client's currency (e.g. CAD)
   const Q = x.Q, qc = Q ? x.k.cur : '', qf = v => Q ? [v == null ? '–' : pdfNum(r2(v))] : [];
+  const P = x.per, asT = P ? ' – as of today' : '', onTo = P && x.to ? ` on ${ymdToDmy(x.to)}` : '', opLbl = x.from ? `Opening balance before ${ymdToDmy(x.from)}${x.opening > 0.005 ? ' (due)' : x.opening < -0.005 ? ' (advance)' : ''}` : '';
   const rateRows = x.rs ? [[`Average rate – work (Rs. per ${qc})`, x.rs.wRate ? fmtRate(x.rs.wRate) : '–', ...(Q ? [''] : [])], [`Average rate – received (Rs. per ${qc})`, x.rs.rRate ? fmtRate(x.rs.rRate) : '–', ...(Q ? [''] : [])]] : [];
   // after the balance: the pending work, its commission, and what the balance will be once that work is done
   const afterLbl = x.after < -0.005 ? 'Advance left after work' : x.after > 0.005 ? 'Total balance due after work' : 'Settled after work';
-  const afterRows = [[`Work pending (${x.open.length} entr${x.open.length === 1 ? 'y' : 'ies'})`, n(x.toX), ...qf(x.toXF)],
+  const afterRows = !x.isNow ? [] : [[`Work pending (${x.open.length} entr${x.open.length === 1 ? 'y' : 'ies'})`, n(x.toX), ...qf(x.toXF)],
     ...(x.pendComm > 0.005 ? [['Commission on pending work', n(x.pendComm), ...qf(x.pendCommF)]] : []),
     [afterLbl, n(Math.abs(x.after)), ...qf(Q ? Math.abs(Q.after) : null)]];
-  const key = [[`Total work received from ${x.c}`, n(x.total), ...qf(x.totalF)], ['Confirmed payouts', n(x.confirmed), ...qf(Q?.confirmed)], ['Still to transfer', n(x.toX), ...qf(x.toXF)], [`Received from ${x.c}${x.ret ? ', less paid back' : ''}`, n(x.got), ...qf(Q?.got)], [`Commission earned from ${x.c}`, n(x.commE), ...qf(Q?.commE)],
+  const key = [[`Total work received from ${x.c}`, n(x.total), ...qf(x.totalF)], ['Confirmed payouts', n(x.confirmed), ...qf(Q?.confirmed)], ['Still to transfer' + asT, n(x.toX), ...qf(x.toXF)], [`Received from ${x.c}${x.ret ? ', less paid back' : ''}`, n(x.got), ...qf(Q?.got)], [`Commission earned from ${x.c}`, n(x.commE), ...qf(Q?.commE)],
     ...(I ? [['Comm payable to vendors', n(x.commP), ...qf(Q?.commP)], ...(Math.abs(x.fx) > 0.005 ? [['Exchange / rate difference', n(x.fx), ...qf(Q?.fx)]] : []), ['Net margin', n(x.margin), ...qf(Q?.margin)]] : []),
-    ...rateRows,
-    [x.bal < -0.005 ? `Advance held for ${x.c}` : x.bal > 0.005 ? `Balance due from ${x.c}` : `${x.c} balance`, n(Math.abs(x.bal)), ...qf(Q ? Math.abs(Q.bal) : null)],
+    ...rateRows, ...(x.from ? [[opLbl, n(Math.abs(x.opening)), ...qf(Q ? Math.abs(Q.opening) : null)]] : []),
+    [(x.bal < -0.005 ? `Advance held for ${x.c}` : x.bal > 0.005 ? `Balance due from ${x.c}` : `${x.c} balance`) + onTo, n(Math.abs(x.bal)), ...qf(Q ? Math.abs(Q.bal) : null)],
     ...afterRows];
   const st = [['Transferred', xfLabel, n(x.xfer), ...(x.main ? [F(x.xferF)] : [])], ['To transfer' + (x.open.some(r => paidSoFar(r) > 0) ? ' (part-paid)' : ''), String(x.open.length), n(x.toX), ...(x.main ? [F(x.toXF)] : [])],
     ['Total work', String(x.full + x.open.length), n(x.total), ...(x.main ? [F(x.totalF)] : [])],
     ['Cancelled', String(x.canc.length), n(x.canc.reduce((s, r) => s + r.amount, 0)), ...(x.main ? ['–'] : [])],
     ['To recover (paid twice)', String(x.twice.length), n(x.twice.reduce((s, r) => s + r.amount, 0)), ...(x.main ? ['–'] : [])]];
-  const ta = x.todayEv.length ? `Today's activity (${x.tDmy}): ${x.todayEv.length === 1 ? 'one' : x.todayEv.length} ${x.todayEv.every(e => paidSoFar(e.r) > 0 && isOpen(e.r)) ? 'part-' : ''}payment${x.todayEv.length === 1 ? '' : 's'} of ${fmtINR(x.todayEv.reduce((s, e) => s + e.a, 0))} made` +
+  if (P) { const [t, o, w, ...rest] = st; w[0] = 'Work received'; w[1] = String(x.nWork); o[0] += asT; st.splice(0, st.length, w, t, ...rest, o); }
+  const ta = !x.hasToday ? '' : x.todayEv.length ? `Today's activity (${x.tDmy}): ${x.todayEv.length === 1 ? 'one' : x.todayEv.length} ${x.todayEv.every(e => paidSoFar(e.r) > 0 && isOpen(e.r)) ? 'part-' : ''}payment${x.todayEv.length === 1 ? '' : 's'} of ${fmtINR(x.todayEv.reduce((s, e) => s + e.a, 0))} made` +
     (I && x.todayEv.some(e => e.ev.vendor || e.r.vendor) ? ` by ${[...new Set(x.todayEv.map(e => vendorLabel(e.ev.vendor || e.r.vendor)).filter(Boolean))].join(', ')}` : '') +
     (x.todayEv.some(e => !evOk(e.ev, e.r)) ? ` – ${x.todayEv.filter(e => !evOk(e.ev, e.r)).length} still without a UTR` : '') + '.' : `Today's activity (${x.tDmy}): no payments today.`;
   const mHead = ['Month', 'Payouts', 'Amount (Rs.)', 'Comm earned (Rs.)', ...(I ? ['Comm payable (Rs.)', 'Margin (Rs.)'] : []), ...(Q ? [`Amount (${qc})`, `Comm earned (${qc})`, ...(I ? [`Comm payable (${qc})`] : [])] : [])];
@@ -7541,30 +7548,43 @@ function nxSections(x, copy) {
   const mTot = ['Total', String(mS(m => m.n)), n(mS(m => m.amt)), n(mS(m => m.cE)), ...(I ? [n(mS(m => m.cP)), n(mS(m => m.m))] : []),
     ...(Q ? [qn(mS(m => m.qa)), qn(mS(m => m.qE)), ...(I ? [qn(mS(m => m.qP))] : [])] : [])];
   const qneg = v => Q ? [`(${pdfNum(r2(v))})`] : [];
-  const bl = [[`Received from ${x.c}${x.ret ? ', less paid back' : ''}`, n(x.got), ...qf(Q?.got)], ['Less: confirmed payouts', neg(x.confirmed), ...qneg(Q?.confirmed)], [`Less: commission charged to ${x.c}`, neg(x.commE), ...qneg(Q?.commE)],
-    [x.bal < -0.005 ? `Advance held (payable to ${x.c})` : x.bal > 0.005 ? `Balance due (receivable from ${x.c})` : `${x.c} balance – settled`, x.bal < -0.005 ? n(-x.bal) : x.bal > 0.005 ? neg(x.bal) : '0.00',
+  const bl = [...(x.from ? [[opLbl, x.opening > 0.005 ? neg(x.opening) : x.opening < -0.005 ? n(-x.opening) : '0.00', ...(Q ? [Q.opening > 0.005 ? `(${pdfNum(r2(Q.opening))})` : Q.opening < -0.005 ? pdfNum(r2(-Q.opening)) : '0.00'] : [])]] : []),
+    [`Received from ${x.c}${x.ret ? ', less paid back' : ''}`, n(x.got), ...qf(Q?.got)], ['Less: confirmed payouts', neg(x.confirmed), ...qneg(Q?.confirmed)], [`Less: commission charged to ${x.c}`, neg(x.commE), ...qneg(Q?.commE)],
+    [(x.bal < -0.005 ? `Advance held (payable to ${x.c})` : x.bal > 0.005 ? `Balance due (receivable from ${x.c})` : `${x.c} balance – settled`) + onTo, x.bal < -0.005 ? n(-x.bal) : x.bal > 0.005 ? neg(x.bal) : '0.00',
       ...(Q ? [x.bal < -0.005 ? pdfNum(r2(-Q.bal)) : x.bal > 0.005 ? `(${pdfNum(r2(Q.bal))})` : '0.00'] : [])],
     // this table shows what the client owes in brackets: the pending work and its commission add to it
-    [`Less: work pending (${x.open.length} entr${x.open.length === 1 ? 'y' : 'ies'})`, x.toX > 0.005 ? neg(x.toX) : '0.00', ...(Q ? [x.toXF > 0.005 ? `(${pdfNum(r2(x.toXF))})` : '0.00'] : [])],
+    ...(!x.isNow ? [] : [[`Less: work pending (${x.open.length} entr${x.open.length === 1 ? 'y' : 'ies'})`, x.toX > 0.005 ? neg(x.toX) : '0.00', ...(Q ? [x.toXF > 0.005 ? `(${pdfNum(r2(x.toXF))})` : '0.00'] : [])],
     ...(x.pendComm > 0.005 ? [['Less: commission on pending work', neg(x.pendComm), ...qneg(x.pendCommF)]] : []),
     [afterLbl + (x.after > 0.005 ? ` (receivable from ${x.c})` : x.after < -0.005 ? ` (payable to ${x.c})` : ''), x.after < -0.005 ? n(-x.after) : x.after > 0.005 ? neg(x.after) : '0.00',
-      ...(Q ? [Q.after < -0.005 ? pdfNum(r2(-Q.after)) : Q.after > 0.005 ? `(${pdfNum(r2(Q.after))})` : '0.00'] : [])]];
+      ...(Q ? [Q.after < -0.005 ? pdfNum(r2(-Q.after)) : Q.after > 0.005 ? `(${pdfNum(r2(Q.after))})` : '0.00'] : [])]])];
   const S = [
     { h: 'Executive summary', head: ['Key figure', 'Amount (Rs.)', ...(Q ? [`Amount (${qc})`] : [])], body: key, right: Q ? [1, 2] : [1], bold: [key.length - 1 - afterRows.length, key.length - 1] },
-    { h: 'Work status', head: ['Status', 'Entries', 'Amount (Rs.)', ...fxCol], body: st, right: x.main ? [2, 3] : [2], bold: [2], note: ta },
-    { h: 'Financial performance', head: mHead, body: mRows.length ? [...mRows, mTot] : [mHead.map((_, i) => i ? '' : 'No confirmed payouts yet')], right: mHead.map((_, i) => i).slice(1), bold: mRows.length ? [mRows.length] : [] },
-    { h: `${x.c} balance`, head: ['Item', 'Amount (Rs.)', ...(Q ? [`Amount (${qc})`] : [])], body: bl, right: Q ? [1, 2] : [1], bold: [3, bl.length - 1] }];
+    { h: 'Work status', head: ['Status', 'Entries', 'Amount (Rs.)', ...fxCol], body: st, right: x.main ? [2, 3] : [2], bold: [P ? 0 : 2], note: ta },
+    { h: 'Financial performance', head: mHead, body: mRows.length ? [...mRows, mTot] : [mHead.map((_, i) => i ? '' : P ? 'No confirmed payouts on these dates' : 'No confirmed payouts yet')], right: mHead.map((_, i) => i).slice(1), bold: mRows.length ? [mRows.length] : [] },
+    { h: `${x.c} balance`, head: ['Item', 'Amount (Rs.)', ...(Q ? [`Amount (${qc})`] : [])], body: bl, right: Q ? [1, 2] : [1], bold: [x.from ? 4 : 3, bl.length - 1] }];
   if (I) {
     const vr = x.vendors.map(v => [vendorLabel(v.v), v.pend ? `${v.pend}${v.part ? ` (${v.part} part paid)` : ''}` : '0', n(v.pendAmt), v.done + (v.part ? ` + ${v.part} part` : ''), n(v.doneAmt), n(v.today),
       v.pend ? (v.phone ? 'WhatsApp number saved' : 'Not sent; no WhatsApp number') : '–']);
     if (x.noVendor.length) vr.push(['Not assigned', String(x.noVendor.length), n(x.noVendor.reduce((s, r) => s + remaining(r), 0)), '–', '–', '–', 'Assign a vendor']);
-    S.push({ h: 'Pending work and vendors', head: ['Vendor', 'Pending', 'Pending (Rs.)', 'Done', 'Done (Rs.)', 'Done today (Rs.)', 'Reminder'], body: vr.length ? vr : [['No vendors', '', '', '', '', '', '']], right: [2, 4, 5] });
+    S.push({ h: 'Pending work and vendors', head: ['Vendor', P ? 'Pending now' : 'Pending', P ? 'Pending now (Rs.)' : 'Pending (Rs.)', 'Done', 'Done (Rs.)', 'Done today (Rs.)', 'Reminder'], body: vr.length ? vr : [['No vendors', '', '', '', '', '', '']], right: [2, 4, 5] });
   }
-  const obs = x.O.filter(o => I || !o.internal);
+  const obs = x.O.filter(o => I || !o.internal), shown = x;
+  if (P) x = nxCalc(x.c); // what to act on is always today's position
   const lead = obs.length ? `${['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine'][obs.length] || obs.length} item${obs.length === 1 ? ' needs' : 's need'} attention.` +
     (x.bal < -0.005 ? ` ${x.c} is in credit by ${fmtINR(-x.bal)}.` : x.bal > 0.005 ? ` ${x.c} owes ${fmtINR(x.bal)}.` : ` ${x.c}'s account is settled.`) : `Nothing needs attention.` + (x.bal < -0.005 ? ` ${x.c} is in credit by ${fmtINR(-x.bal)}.` : '');
-  return { S, obs, lead, next: x.next };
+  return { S, obs, lead, next: x.next, obsH: 'Observations and actions' + (shown.per ? ' – as of today' : '') };
 }
+const nxPerTxt = x => !x.per ? '' : x.from && x.from === x.to ? ymdToDmy(x.from) : x.from ? `${ymdToDmy(x.from)} to ${ymdToDmy(x.to || x.today)}` : `Up to ${ymdToDmy(x.to)}`;
+function nxDates() {
+  const q = $('#nxPer').value; $('#nxDates').hidden = q !== 'custom';
+  if (q === 'custom') { const f = $('#nxFrom').value, t = $('#nxTo').value; return f && t && f > t ? [t, f] : [f, t]; }
+  return q === 'fy' ? [ymdOf(fyStart(new Date())), todayISO()] : q ? periodDates(q) : ['', ''];
+}
+$('#nxPer').addEventListener('change', () => {
+  if ($('#nxPer').value === 'custom' && !$('#nxFrom').value && !$('#nxTo').value) [$('#nxFrom').value, $('#nxTo').value] = periodDates('month');
+  renderNx();
+});
+['#nxFrom', '#nxTo'].forEach(s => $(s).addEventListener('change', () => renderNx()));
 let nxLast = null;
 function renderNx() { withAcMemo(renderNxIn); }
 function renderNxIn() {
@@ -7574,28 +7594,28 @@ function renderNxIn() {
   $('#nxClient').value = clients.includes(want) ? want : clients[0] || '';
   const c = $('#nxClient').value;
   if (!c) { $('#nxOut').innerHTML = '<div class="empty" style="display:block">No clients yet.</div>'; nxLast = null; return; }
-  const x = nxCalc(c), R = nxSections(x, 'internal');
+  const x = nxCalc(c, ...nxDates()), R = nxSections(x, 'internal');
   nxLast = x;
   $('#nxTitle').textContent = `${c} Client Account Report`;
-  $('#nxAsOf').textContent = `To date, as of ${x.tDmy}` + (x.main ? ` · ${x.main} amounts at the rate on each entry` : '');
+  $('#nxAsOf').textContent = (x.per ? nxPerTxt(x) : `To date, as of ${x.tDmy}`) + (x.main ? ` · ${x.main} amounts at the rate on each entry` : '');
   const intCols = new Set(['Comm payable (Rs.)', 'Margin (Rs.)', ...(x.k ? [`Comm payable (${x.k.cur})`] : [])]), intRows = new Set(['Comm payable to vendors', 'Net margin', 'Exchange / rate difference']);
   const tag = ' <span class="int">internal</span>';
   const table = s => `<div class="tablewrap" style="max-height:none; display:inline-block; max-width:100%"><table class="ledger"><thead><tr>${s.head.map((h, i) => `<th${s.right.includes(i) ? ' class="num"' : ''}>${esc(h)}${intCols.has(h) ? tag : ''}</th>`).join('')}</tr></thead>
     <tbody>${s.body.map((r, ri) => `<tr${s.bold?.includes(ri) ? ' class="tot"' : ''}>${r.map((v, i) => `<td${s.right.includes(i) ? ' class="num"' : ''}>${esc(v)}${i === 0 && intRows.has(v) ? tag : ''}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
   $('#nxOut').innerHTML = R.S.map(s => `<h3>${esc(s.h)}${s.h === 'Pending work and vendors' ? tag : ''}</h3>${table(s)}${s.note ? `<p class="note">${esc(s.note)}</p>` : ''}`).join('') +
-    `<h3>Observations and actions</h3><p style="margin:0 0 8px">${esc(R.lead)}</p>` +
+    `<h3>${esc(R.obsH)}</h3><p style="margin:0 0 8px">${esc(R.lead)}</p>` +
     R.obs.map(o => `<div class="card obs"><b>${esc(o.t)}</b>${o.internal ? tag : ''}<div class="note">${esc(o.s)}</div></div>`).join('') +
     (R.next ? `<p><b>Next step:</b> ${esc(R.next)}</p>` : '') +
-    `<p class="note">“internal” marks figures that are left out of a client copy. Confirmed payouts count only payments with a UTR or remarks; receipts count once verified.</p>`;
+    `<p class="note">“internal” marks figures that are left out of a client copy. Confirmed payouts count only payments with a UTR or remarks; receipts count once verified.${x.per ? ' Work is counted by its received date, payouts by the date paid and receipts by the date received. “As of today” figures do not follow the dates.' : ''}</p>`;
 }
 $('#nxClient').addEventListener('change', e => { settings.nxLast = e.target.value; save(); renderNx(); });
 function nxExport(kind) {
   const x = nxLast; if (!x) return toast('Nothing to export');
-  if (coOf(x.c) && $('#nxCopy').value !== 'internal') { toast(`${x.c} deals only in ${coOf(x.c)} – the client copy is the ${coOf(x.c)} statement`); return statementPdfOr(kind, clientStatement(x.c, '', '')); }
+  if (coOf(x.c) && $('#nxCopy').value !== 'internal') { toast(`${x.c} deals only in ${coOf(x.c)} – the client copy is the ${coOf(x.c)} statement`); return statementPdfOr(kind, clientStatement(x.c, x.from, x.to)); }
   const copy = $('#nxCopy').value, R = nxSections(x, copy), int = copy === 'internal';
   const firstDay = [...acctEntries().filter(e => e.client === x.c).map(e => e.day), ...data.filter(r => r.client === x.c).map(r => toYmd(r.workReceivedOn))].filter(Boolean).sort()[0] || '';
-  const title = `${x.c} Client Account Report`, file = exportName(x.c, firstDay, x.today, 'Executive summary') + (int ? ' (INTERNAL)' : ' (client copy)');
-  const info = listDetails({ title: title + (int ? ' – INTERNAL (not for clients or vendors)' : ''), client: x.c, from: firstDay, to: x.today, sub: 'Amounts in Rs. · figures to date' });
+  const title = `${x.c} Client Account Report`, perT = x.per ? `Dates: ${nxPerTxt(x)}` : '', file = exportName(x.c, x.from || firstDay, x.to || x.today, 'Executive summary') + (int ? ' (INTERNAL)' : ' (client copy)');
+  const info = listDetails({ title: title + (int ? ' – INTERNAL (not for clients or vendors)' : ''), client: x.c, from: x.from || firstDay, to: x.to || x.today, sub: 'Amounts in Rs. · ' + (x.per ? 'figures for these dates; pending work and observations as of today' : 'figures to date') });
   const obsLines = [R.lead, ...R.obs.map((o, i) => `${i + 1}. ${o.t} ${o.s}`), ...(R.next ? ['Next step: ' + R.next] : [])];
   if (kind === 'pdf') {
     if (!(window.jspdf?.jsPDF && window.jspdf.jsPDF.API?.autoTable)) return toast('The PDF tool could not load – check the internet connection and reload');
@@ -7604,6 +7624,7 @@ function nxExport(kind) {
     const pageNo = () => { doc.setFontSize(8); doc.setFont(undefined, 'normal'); doc.setTextColor(90); doc.text(`Page ${doc.internal.getNumberOfPages()}`, W - 40, H - 16, { align: 'right' }); };
     let y = 46; doc.setFont(undefined, 'bold'); doc.setFontSize(16); doc.setTextColor(20); doc.text(asc(title), 40, y);
     if (int) { doc.setFontSize(9); doc.setTextColor(180, 0, 0); doc.text('INTERNAL - not for clients or vendors', W - 40, y, { align: 'right' }); }
+    if (perT) { doc.setFontSize(10); doc.setFont(undefined, 'normal'); doc.setTextColor(60); doc.text(asc(perT), 40, y += 16); }
     y += 8;
     const room = need => { if (y + need > H - 40) { doc.addPage(); pageNo(); y = 46; } };
     R.S.forEach(s => {
@@ -7615,7 +7636,7 @@ function nxExport(kind) {
       y = doc.lastAutoTable.finalY;
       if (s.note) { doc.setFont(undefined, 'normal'); doc.setFontSize(9); doc.setTextColor(60); doc.splitTextToSize(asc(s.note), W - 80).forEach(t => { room(14); doc.text(t, 40, y += 14); }); }
     });
-    room(50); doc.setFont(undefined, 'bold'); doc.setFontSize(12); doc.setTextColor(20); doc.text('Observations and actions', 40, y += 26); y += 4;
+    room(50); doc.setFont(undefined, 'bold'); doc.setFontSize(12); doc.setTextColor(20); doc.text(asc(R.obsH), 40, y += 26); y += 4;
     doc.setFontSize(9.5);
     obsLines.forEach((t, i) => { doc.setFont(undefined, i === 0 || /^Next step/.test(t) ? 'bold' : 'normal'); doc.splitTextToSize(asc(t), W - 80).forEach(l => { room(14); doc.text(l, 40, y += 14); }); y += 3; });
     // details at the end
@@ -7625,9 +7646,9 @@ function nxExport(kind) {
   }
   // Excel / CSV: one sheet – title, each section as a table, observations, details at the end
   const numOf = v => { const t = String(v).trim(), m = t.match(/^\(([\d,]+(\.\d+)?)\)$/); return m ? -m[1].replace(/,/g, '') : /^-?[\d,]+(\.\d+)?$/.test(t) ? +t.replace(/,/g, '') : v; };
-  const aoa = [[title + (int ? ' – INTERNAL' : '')], []];
+  const aoa = [[title + (int ? ' – INTERNAL' : '')], ...(perT ? [[perT]] : []), []];
   R.S.forEach(s => { aoa.push([s.h], s.head, ...s.body.map(r => r.map((v, i) => s.right.includes(i) ? numOf(v) : v))); if (s.note) aoa.push([s.note]); aoa.push([]); });
-  aoa.push(['Observations and actions'], ...obsLines.map(t => [t]), [], ...info.map(t => [t]));
+  aoa.push([R.obsH], ...obsLines.map(t => [t]), [], ...info.map(t => [t]));
   if (kind === 'csv') return saveCsv(aoa, file + '.csv');
   if (typeof XLSX === 'undefined') return toast('The Excel tool could not load – check the internet connection and reload');
   const ws = XLSX.utils.aoa_to_sheet(aoa); ws['!cols'] = [{ wch: 38 }, { wch: 20 }, { wch: 18 }, { wch: 18 }, { wch: 18 }, { wch: 18 }, { wch: 30 }];

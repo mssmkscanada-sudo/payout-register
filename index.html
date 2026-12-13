@@ -242,6 +242,11 @@
   .drop .btns { margin-top: 10px; display: flex; gap: 8px; justify-content: center; }
   .tablewrap { background: var(--card); border: 1px solid var(--line); border-radius: 8px; overflow: auto; }
   .tablewrap.tall { max-height: 68vh; }
+  /* a second left-right scroll bar under the headings (Day Book, Accounts Payable) */
+  .hsBox { position: relative; }
+  .hsBar { position: absolute; z-index: 2; overflow-x: scroll; overflow-y: hidden; background: #f0f2f6; display: none; }
+  .hsBar > div { height: 1px; }
+  .hsOn > table > thead th { padding-bottom: calc(8px + var(--hsH)); }
   table { border-collapse: collapse; width: 100%; white-space: nowrap; }
   th, td { padding: 8px 10px; border-bottom: 1px solid var(--line); text-align: left; }
   th { position: sticky; top: 0; background: #f0f2f6; font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .03em; z-index: 1; }
@@ -2575,6 +2580,24 @@ function regSortMark() {
     if (th.dataset.sk === regSort.k) th.insertAdjacentHTML('beforeend', `<span class="sortArr"> ${regSort.d > 0 ? '▲' : '▼'}</span>`);
   });
 }
+// the same left-right scroll bar also under the headings; both move together
+['#regWrap', '#payWrap'].forEach(s => {
+  const wrap = $(s), table = wrap.querySelector('table'), box = document.createElement('div'), bar = document.createElement('div');
+  box.className = 'hsBox'; wrap.before(box); box.append(wrap, bar);
+  bar.className = 'hsBar'; bar.innerHTML = '<div></div>'; bar.setAttribute('aria-hidden', 'true'); bar.tabIndex = -1;
+  const size = () => {
+    const shown = wrap.offsetParent && wrap.scrollWidth > wrap.clientWidth + 1;
+    bar.style.display = shown ? 'block' : 'none';
+    const h = shown ? bar.offsetHeight - 1 : 0; // a phone draws no scroll bar: nothing to show there, swipe as before
+    if (!(h > 2)) { bar.style.display = 'none'; wrap.classList.remove('hsOn'); return; }
+    wrap.style.setProperty('--hsH', h + 'px'); wrap.classList.add('hsOn');
+    bar.style.left = wrap.clientLeft + 'px'; bar.style.width = wrap.clientWidth + 'px'; bar.firstChild.style.width = wrap.scrollWidth + 'px';
+    bar.style.top = wrap.clientTop + table.tHead.offsetHeight - h - 2 + 'px'; bar.scrollLeft = wrap.scrollLeft;
+  };
+  const same = (a, b) => a.addEventListener('scroll', () => { if (Math.abs(b.scrollLeft - a.scrollLeft) > 0.5) b.scrollLeft = a.scrollLeft; });
+  same(wrap, bar); same(bar, wrap);
+  const ro = new ResizeObserver(size); ro.observe(wrap); ro.observe(table); ro.observe(table.tHead);
+});
 document.querySelector('#regWrap thead').addEventListener('click', e => {
   const th = e.target.closest('th[data-sk]'); if (!th) return;
   const k = th.dataset.sk;

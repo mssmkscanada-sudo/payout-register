@@ -307,6 +307,7 @@
   dialog .cm select { width: auto; }
   /* Accounts Receivable: tabs, one line of filters, one line of totals, the rest of the screen for the entries */
   .arBar { margin-bottom: 8px; position: relative; } .arBar .grow { min-width: 0; } .srchBar { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; } .srchBox { position: relative; flex: 1 1 auto; min-width: 0; max-width: 760px; } .srchBox input { width: 100%; padding: 9px 38px 9px 12px; font-size: 15px; } .srchBox button { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); border: 0; background: none; padding: 5px 9px; color: var(--muted); } .srchBar > button, .srchBar > .note { flex: none; white-space: nowrap; } .srchBar [hidden] { display: none; }
+  #dzDlg, #edDlg { width: min(760px, calc(100vw - 24px)); } #dzDlg .tablewrap, #edDlg .tablewrap { max-width: 100%; }
   td mark { background: #ffe66b; color: inherit; border-radius: 2px; pointer-events: none; }
   .fMenu summary { list-style: none; cursor: pointer; padding: 7px 12px; border: 1px solid var(--line); border-radius: 6px; background: #fff; white-space: nowrap; } .fMenu summary::-webkit-details-marker { display: none; } .fMenu[open] summary { background: #eef3ff; color: var(--accent); }
   .fMenu > div { position: absolute; right: 0; top: calc(100% + 4px); z-index: 20; width: 270px; max-width: 100%; display: grid; gap: 8px; padding: 12px; background: #fff; border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 8px 24px rgba(20, 30, 60, .16); } .fMenu select { width: 100%; } .arDl { display: flex; gap: 6px; } .arDl button { flex: 1; white-space: nowrap; }
@@ -1435,7 +1436,7 @@
     <div class="note" id="mnSum" style="margin-top:8px; padding:8px; background:#f6f7f9; border-radius:6px"></div>
   </div>
   <label class="f">Note (optional)</label><input id="mnNote">
-  <div class="actions"><button id="mnCancel">Cancel</button><button id="mnSave" class="ok">Save</button></div>
+  <div class="actions"><button id="mnDel" class="danger" style="margin-right:auto" hidden>Delete…</button><button id="mnCancel">Cancel</button><button id="mnSave" class="ok">Save</button></div>
 </dialog>
 
 <!-- Add a client / vendor without leaving the receipt -->
@@ -3976,11 +3977,16 @@ $('#bdBtn').addEventListener('click', () => {
   $('#dzType').value = ''; $('#dzGo').disabled = true;
   $('#dzDlg').showModal(); $('#dzType').focus();
 });
-$('#dzType').addEventListener('input', e => { $('#dzGo').disabled = e.target.value.trim() !== 'DELETE'; });
+$('#dzType').addEventListener('input', e => { $('#dzGo').disabled = e.target.value.trim().toUpperCase() !== 'DELETE'; });
 $('#dzCancel').addEventListener('click', () => $('#dzDlg').close());
 $('#dzBackup').addEventListener('click', () => $('#exportBtn').click());
 $('#dzGo').addEventListener('click', async () => {
-  if ($('#dzType').value.trim() !== 'DELETE') return;
+  if ($('#dzType').value.trim().toUpperCase() !== 'DELETE') return;
+  if (dzOne) { // one receipt / vendor payment, from its Edit window
+    const m = dzOne; if (cash.some(e => e.moneyId === m.id)) return;
+    money = money.filter(x => x !== m); dzTicked.delete(m.id); save(); $('#dzDlg').close(); renderAll();
+    return toast(`${m.kind === 'in' ? 'Receipt' : 'Vendor payment'} of ${fmtINR(m.amount)} deleted`);
+  }
   if (dzKind() === 'cash' && !(await cbPwOk('delete Cash Book entries'))) return; // Cash Book entries: password as well
   const money_ = dzKind() === 'money', cash_ = dzKind() === 'cash', ids = new Set(dzTickedList().map(x => x.id)), n = ids.size;
   if (cash_) { const mids = new Set(cash.filter(e => ids.has(e.id) && e.moneyId).map(e => e.moneyId)); cash = cash.filter(e => !ids.has(e.id)); money = money.filter(m => !mids.has(m.id)); }
@@ -6282,7 +6288,7 @@ function renderAccounts() {
 }
 let mnKind = 'in', mnEdit = null; // mnEdit = the receipt / payment being corrected
 function openMoney(kind, edit) {
-  mnKind = kind; mnEdit = edit || null;
+  mnKind = kind; mnEdit = edit || null; $('#mnDel').hidden = !mnEdit;
   const E = acctEntries();
   const parties = kind === 'in'
     ? [...new Set([...settings.clients, ...E.map(e => e.client)].filter(Boolean))].sort().map(c => [c, c])
@@ -6502,6 +6508,24 @@ $('#qaSave').addEventListener('click', () => {
 $('#acIn').addEventListener('click', () => openMoney('in'));
 $('#acOut').addEventListener('click', () => openMoney('out'));
 $('#mnCancel').addEventListener('click', () => $('#mnDlg').close());
+// Delete from the Edit window: the same check as Settings → Edit / Delete (type DELETE); a receipt saved from the Cash Book is deleted there, so the two stay together
+let dzOne = null;
+$('#mnDel').addEventListener('click', () => {
+  const m = mnEdit; if (!m) return;
+  const ce = cash.find(e => e.moneyId === m.id), what = m.kind === 'in' ? 'receipt' : 'vendor payment', who = m.kind === 'out' ? vendorLabel(m.party) : m.party;
+  $('#mnDlg').close(); dzOne = m;
+  $('#dzSum').innerHTML = `<p style="margin:0">You are about to delete this <b>${what}</b> of <b>${fmtINR(m.amount)}</b> (${esc(who)}, ${ymdToDmy(m.on)}).</p>`;
+  $('#dzRevHead').innerHTML = '<tr><th>Date</th><th>Type</th><th>Client / Vendor</th><th>Mode / Ref</th><th class="num">Amount ₹</th><th>Verified</th><th>Note</th></tr>';
+  $('#dzRev').innerHTML = `<tr><td>${ymdToDmy(m.on)}</td><td>${m.kind === 'in' ? 'Receipt' : m.dir === 'from' ? 'From vendor' : 'Paid to vendor'}</td><td>${esc(who)}</td><td>${esc(moneyMode(m))}</td><td class="num">${fmtINR(m.amount)}</td><td>${m.kind === 'in' ? (verified(m) ? 'Verified' : 'To verify') : ''}</td><td>${esc(m.note || '')}</td></tr>`;
+  const w = ce ? [`This ${what} was saved from the Cash Book (${ymdToDmy(ce.on)}${ce.time ? ' ' + ce.time : ''}). Delete it there instead – open that Cash Book entry and click Delete entry – so both go together.`]
+    : m.kind === 'in' && verified(m) ? [`It is verified – ${m.party}'s balance goes up again, and Accounts Payable entries it settled go back to "Client to pay".`]
+    : m.kind === 'out' ? ["The vendor's balance changes."] : ['It is not verified yet, so no balance changes.'];
+  if (m.si) w.push('It is in a client statement already issued – that statement and the client\'s copy will no longer match.');
+  $('#dzWarn').innerHTML = w.map(s => `<div class="flag" style="display:block; margin:4px 0">${esc(s)}</div>`).join('');
+  $('#dzType').value = ''; $('#dzGo').disabled = true; $('#dzType').disabled = !!ce; $('#dzGo').textContent = `Delete this ${what}`;
+  $('#dzDlg').showModal(); if (!ce) $('#dzType').focus();
+});
+$('#dzDlg').addEventListener('close', () => { dzOne = null; $('#dzType').disabled = false; $('#dzGo').textContent = 'Delete these entries'; });
 $('#mnSave').addEventListener('click', () => {
   mnSync(false);
   const party = $('#mnParty').value, on = $('#mnOn').value, mode = $('#mnMode').value, amount = Math.round((parseFloat($('#mnAmt').value) || 0) * 100) / 100;

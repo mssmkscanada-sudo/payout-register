@@ -307,6 +307,7 @@
   dialog .cm select { width: auto; }
   /* Accounts Receivable: tabs, one line of filters, one line of totals, the rest of the screen for the entries */
   .arBar { margin-bottom: 8px; position: relative; } .arBar .grow { min-width: 0; } .srchBar { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; } .srchBox { position: relative; flex: 1 1 auto; min-width: 0; max-width: 760px; } .srchBox input { width: 100%; padding: 9px 38px 9px 12px; font-size: 15px; } .srchBox button { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); border: 0; background: none; padding: 5px 9px; color: var(--muted); } .srchBar > button, .srchBar > .note { flex: none; white-space: nowrap; } .srchBar [hidden] { display: none; }
+  #dzKinds { max-width: 100%; overflow-x: auto; scrollbar-width: thin; } #dzKinds button { flex: none; white-space: nowrap; }
   #dzDlg, #edDlg { width: min(760px, calc(100vw - 24px)); } #dzDlg .tablewrap, #edDlg .tablewrap { max-width: 100%; }
   td mark { background: #ffe66b; color: inherit; border-radius: 2px; pointer-events: none; }
   .fMenu summary { list-style: none; cursor: pointer; padding: 7px 12px; border: 1px solid var(--line); border-radius: 6px; background: #fff; white-space: nowrap; } .fMenu summary::-webkit-details-marker { display: none; } .fMenu[open] summary { background: #eef3ff; color: var(--accent); }
@@ -944,6 +945,7 @@
       <button id="arHelpBtn" title="How receipts are verified and counted" aria-label="Help" aria-expanded="false" aria-controls="arHelp">?</button>
       <details class="fMenu" id="arFiles"><summary>Files <span aria-hidden="true">▾</span></summary><div>
         <button id="arUpload" title="Upload a filled-in receipts format">Upload receipts…</button>
+        <button id="arDz" title="Settings → Edit / Delete, on the Accounts Receivable list">Change dates or delete receipts…</button>
         <input type="file" id="arFile" accept=".xlsx,.xls,.csv" hidden>
         <span class="note">Download the receipts shown</span>
         <select id="arCopy" autocomplete="off" title="Who the file is for – your margin is never shown to a client or vendor"><option value="client">For client (no vendor / margin)</option><option value="vendor">For vendor (no client commission)</option><option value="internal">Internal – all columns</option></select>
@@ -1273,11 +1275,9 @@
         <p style="margin:0 0 10px"><b style="color:var(--bad)">Delete entries</b> – this is the only place where entries can be deleted. Nothing is deleted until you tick the entries, check them in the review and type <b>DELETE</b>.
           If you only want an entry to stop counting, set its status to <b>Cancelled</b> in the Day Book instead – that keeps the record.</p>
         <div class="toolbar" style="margin:0 0 8px">
-          <select id="dzKind" title="Which entries to change or delete">
-            <option value="entries">Payments – Day Book &amp; Accounts Payable</option>
-            <option value="money">Receipts (AR) &amp; payments to vendors</option>
-            <option value="cash">Cash Book entries</option>
-          </select>
+          <div class="seg pgTabs" id="dzKinds" role="group" aria-label="Which entries"><button type="button" data-k="entries">Payments</button><button type="button" data-k="ar">Accounts Receivable</button><button type="button" data-k="vout">Vendor payments</button><button type="button" data-k="cash">Cash Book</button></div>
+          <select id="dzKind" hidden><option value="entries">Payments – Day Book &amp; Accounts Payable</option><option value="ar">Accounts Receivable – receipts from clients</option><option value="vout">Payments to / from vendors</option><option value="cash">Cash Book entries</option></select>
+          <select id="bdMode" title="Mode"></select>
           <select id="bdClient"></select>
           <select id="bdVendor"></select>
           <select id="bdRecv"></select>
@@ -1286,7 +1286,7 @@
             <option value="open">Only pending (Day Book)</option>
             <option value="closed">Only Done etc. (Accounts Payable)</option>
           </select>
-          <input id="dzSearch" placeholder="Search name, order, account, ref…" style="width:220px">
+          <input id="dzSearch" placeholder="Search name, amount, date, ref…" title="Words in any order, e.g. nikhil 1 or 5 dec" style="width:220px">
         </div>
         <div class="tablewrap" style="max-height:420px">
           <table>
@@ -2565,20 +2565,22 @@ function srch(text) {
     else if ((m = w.match(/^(\d{1,2})[-\/.](\d{1,2})(?:[-\/.](\d{4}|\d{2}))?$/)) && +m[1] >= 1 && +m[1] <= 31 && +m[2] >= 1 && +m[2] <= 12) Object.assign(x, { d: +m[1], m: +m[2], y: m[3] ? +m[3] + (m[3].length === 2 ? 2000 : 0) : 0, n: '' });
     else if (new RegExp(`^${SR_MRE}$`).test(w)) Object.assign(x, { d: 0, m: mon(w), y: 0 });
     if ((m = w.match(/^(₹|rs\.?)?([\d,]*\d)(\.\d{0,2})?$/))) { x.num = m[2].replace(/,/g, ''); x.dec = m[3] && m[3].length > 1 ? m[3] : ''; if (m[1]) x.raw = x.n = ''; }
+    if (/^\d{1,3}$/.test(w)) { x.re = new RegExp(`(?<![\\d,.])${w}(?![\\d,.]*\\d)`, 'g'); x.n = ''; } // a short number: only as a whole number (1 is not 1,000 or 2026)
     T.push(x);
   });
   if (!T.length) return null;
+  const hitAt = (lo, x) => { if (!x.raw) return []; if (x.re) return [...lo.matchAll(x.re)].map(m => m.index); const R = []; let k = -1; while ((k = lo.indexOf(x.raw, k + 1)) >= 0) R.push(k); return R; };
   const dayOk = (x, v) => { if (!x.m || !v) return false; const [y, m, d] = v.split('-').map(Number); return m === x.m && (!x.d || d === x.d) && (!x.y || y === x.y); };
   const numOk = (x, a) => { if (!x.num || a == null || a === '' || isNaN(a)) return false; const [i, f] = Math.abs(+a).toFixed(2).split('.'); return +i === +x.num && (!x.dec || ('.' + f).startsWith(x.dec)); };
   const hit = f => { const lo = f.t.map(v => String(v ?? '').toLowerCase()).join('\n'), no = f.t.map(norm).join('|');
-    return T.every(x => (x.raw && lo.includes(x.raw)) || (x.n && no.includes(x.n)) || (x.num && f.a.some(a => numOk(x, a))) || (x.m && f.d.some(d => dayOk(x, d)))); };
+    return T.every(x => (x.raw && hitAt(lo, x).length) || (x.n && no.includes(x.n)) || (x.num && f.a.some(a => numOk(x, a))) || (x.m && f.d.some(d => dayOk(x, d)))); };
   // the same text with what was found in yellow ('' = nothing found in it)
   const html = text => { let any = false; const on = v => { any = true; return `<mark>${esc(v)}</mark>`; };
     const out = text.split(/(\b\d{2}-\d{2}-\d{4}\b|₹-?[\d,]+\.\d{2})/).map((p, i) => {
       if (i % 2) return (p[0] === '₹' ? T.some(x => numOk(x, p.replace(/[₹,-]/g, ''))) : T.some(x => dayOk(x, toYmd(p)))) ? on(p) : esc(p);
       const lo = p.toLowerCase(), R = []; let at = null;
       T.forEach(x => { let k = -1, was = R.length;
-        if (x.raw) while ((k = lo.indexOf(x.raw, k + 1)) >= 0) R.push([k, k + x.raw.length]);
+        hitAt(lo, x).forEach(k => R.push([k, k + x.raw.length]));
         if (R.length > was || !x.n) return;
         at ||= [...lo].length === lo.length ? [...lo].map((c, j) => /[a-z0-9]/.test(c) ? j : -1).filter(j => j >= 0) : []; const no = at.map(j => lo[j]).join('');
         while ((k = no.indexOf(x.n, k + 1)) >= 0) R.push([at[k], at[k + x.n.length - 1] + 1]); });
@@ -3792,16 +3794,23 @@ function renderSettings() {
 // ---- Settings → Edit / Delete: the only place entries can be deleted – tick them, check them, type DELETE (or EDIT to change their date) ----
 const dzTicked = new Set(); // ids ticked for deleting (entries or money, by the kind shown)
 const DZ_MAX = 500;
-const dzKind = () => $('#dzKind').value;
+const dzSub = () => $('#dzKind').value; // entries · ar (receipts from clients, paid back) · vout (vendor payments) · cash
+const dzKind = () => ['ar', 'vout'].includes(dzSub()) ? 'money' : dzSub();
+const dzIsAr = m => m.kind !== 'out'; // Accounts Receivable list: receipts and money paid back to clients
+let dzWant = null; // a client chosen from the Accounts Receivable page
 function dzFill(sel, first, opts, keep) {
   sel.innerHTML = first + opts.map(([v, t]) => `<option value="${esc(v)}">${esc(t)}</option>`).join('');
   sel.value = opts.some(([v]) => v === keep) || (keep === '-' && sel.querySelector('option[value="-"]')) ? keep : '';
 }
 function renderBulkDelete() {
-  const money_ = dzKind() === 'money', c = $('#bdClient').value, d = $('#bdRecv').value, v = $('#bdVendor').value;
+  const money_ = dzKind() === 'money', c = dzWant ?? $('#bdClient').value, d = $('#bdRecv').value, v = $('#bdVendor').value, ar = dzSub() === 'ar', md = $('#bdMode').value; dzWant = null;
+  document.querySelectorAll('#dzKinds button').forEach(b => { b.classList.toggle('on', b.dataset.k === dzSub());
+    const n = { entries: data.length, ar: money.filter(dzIsAr).length, vout: money.filter(m => !dzIsAr(m)).length, cash: cash.length }[b.dataset.k];
+    b.textContent = `${{ entries: 'Payments', ar: 'Accounts Receivable', vout: 'Vendor payments', cash: 'Cash Book' }[b.dataset.k]} (${n})`; });
+  $('#bdClient').style.display = dzSub() === 'vout' ? 'none' : ''; $('#bdMode').style.display = ar ? '' : 'none';
   const cnt = (list, f) => { const m = new Map(); list.forEach(x => { const k = f(x); if (k) m.set(k, (m.get(k) || 0) + 1); }); return m; };
   const cash_ = dzKind() === 'cash';
-  $('#bdVendor').style.display = cash_ ? 'none' : '';
+  $('#bdVendor').style.display = cash_ || ar ? 'none' : '';
   if (cash_) {
     const ps = cnt(cash, e => e.type === 'exp' ? e.cat || 'Expense' : e.type === 'xfer' ? 'Transfer' : cbPartyText(e)), ds = cnt(cash, e => e.on);
     dzFill($('#bdClient'), '<option value="">Any party / category</option>', [...ps].sort().map(([k, n]) => [k, `${k} (${n})`]), c);
@@ -3817,39 +3826,46 @@ function renderBulkDelete() {
     dzFill($('#bdRecv'), '<option value="">Any work received date</option>', [...ds].sort((a, b) => dmyKey(b[0]).localeCompare(dmyKey(a[0]))).map(([k, n]) => [k, `${k} – work received (${n})`]), d);
     dzFill($('#bdVendor'), '<option value="">Any vendor</option><option value="-">Not assigned</option>', [...vs].sort().map(([k, n]) => [k, `${vendorLabel(k)} (${n})`]), v);
   } else {
-    const ins = money.filter(m => m.kind !== 'out');
-    const cs = cnt(ins, m => m.party), ds = cnt(money, m => m.on), vs = cnt(money, m => m.kind === 'out' ? m.party : m.collector);
+    const L = money.filter(m => dzIsAr(m) === ar), ins = L;
+    const cs = cnt(ins, m => m.party), ds = cnt(L, m => m.on), vs = cnt(L, m => m.party);
+    dzFill($('#bdMode'), '<option value="">All modes</option>', [...cnt(L, m => m.kind === 'ret' ? 'Paid back' : m.mode || 'E-Transfer')].sort().map(([k, n]) => [k, `${k} (${n})`]), md);
     dzFill($('#bdClient'), '<option value="">Any client</option>', [...cs].sort().map(([k, n]) => [k, `${k} (${n})`]), c);
     dzFill($('#bdRecv'), '<option value="">Any date</option>', [...ds].sort((a, b) => b[0].localeCompare(a[0])).map(([k, n]) => [k, `${ymdToDmy(k)} (${n})`]), d);
     dzFill($('#bdVendor'), '<option value="">Any vendor</option>', [...vs].sort().map(([k, n]) => [k, `${vendorLabel(k)} (${n})`]), v);
   }
-  $('#bdScope').innerHTML = money_ ? '<option value="all">Receipts + vendor payments</option><option value="in">Only receipts (AR)</option><option value="out">Only payments to / from vendors</option>'
+  $('#bdScope').innerHTML = ar ? '<option value="all">Verified + to verify</option><option value="ver">Verified</option><option value="unver">To verify</option><option value="ret">Paid back to clients</option>'
+    : money_ ? '<option value="all">Paid to + from vendors</option><option value="to">Paid to vendors</option><option value="from">Money from vendors</option>'
     : '<option value="all">Pending + Done etc.</option><option value="open">Only pending (Day Book)</option><option value="closed">Only Done etc. (Accounts Payable)</option>';
   $('#bdScope').value = $('#bdScope').dataset.want || 'all';
   $('#storeInfo').textContent = `${data.length} payment entries, ${money.length} receipts / vendor payments, ${cash.length} Cash Book entries and ${batches.length} uploads are stored in this browser.`;
   dzRender();
 }
 function bulkDeleteRows() {
-  const c = $('#bdClient').value, d = $('#bdRecv').value, v = $('#bdVendor').value, sc = $('#bdScope').value, q = $('#dzSearch').value.trim().toLowerCase();
-  const hit = (...f) => !q || f.some(x => String(x ?? '').toLowerCase().includes(q));
+  const c = $('#bdClient').value, d = $('#bdRecv').value, v = $('#bdVendor').value, sc = $('#bdScope').value, md = $('#bdMode').value, S = srch($('#dzSearch').value), ar = dzSub() === 'ar';
+  const hit = (...f) => !S || S.hit({ t: f.filter(x => typeof x !== 'number' && !/^\d{4}-\d{2}-\d{2}$/.test(x)), a: f.filter(x => typeof x === 'number'), d: f.filter(x => /^\d{4}-\d{2}-\d{2}$/.test(x)) }); // words in any order, amounts, dates
   if (dzKind() === 'cash') return cash.filter(e => (!c || (e.type === 'exp' ? e.cat || 'Expense' : e.type === 'xfer' ? 'Transfer' : cbPartyText(e)) === c) && (!d || e.on === d)
-    && (sc === 'all' || e.type === sc) && hit(e.party, e.cat, e.ref, e.note, e.mode, e.inr, e.handled)).sort((a, b) => cbSort(b, a));
-  if (dzKind() === 'money') return money.filter(m => (!c || (m.kind !== 'out' && m.party === c)) && (!d || m.on === d)
-    && (!v || (m.kind === 'out' ? m.party === v : m.collector === v))
-    && (sc === 'all' || (sc === 'in') === (m.kind !== 'out')) && hit(m.party, m.ref, m.note, m.mode, m.amount))
+    && (sc === 'all' || e.type === sc) && hit(e.party, e.cat, e.ref, e.note, e.mode, e.inr, e.handled, e.on, CB_TYPES[e.type])).sort((a, b) => cbSort(b, a));
+  if (dzKind() === 'money') return money.filter(m => dzIsAr(m) === ar && (!d || m.on === d) && (ar
+      ? (!c || m.party === c) && (!md || (m.kind === 'ret' ? 'Paid back' : m.mode || 'E-Transfer') === md) && (sc === 'all' ? m.kind === 'in' : sc === 'ret' ? m.kind === 'ret' : m.kind === 'in' && (sc === 'ver') === verified(m))
+      : (!v || m.party === v) && (sc === 'all' || (sc === 'from') === (m.dir === 'from')))
+    && hit(m.party, m.kind === 'out' ? vendorLabel(m.party) : '', moneyMode(m), m.ref, m.note, m.by, m.collector ? vendorLabel(m.collector) : 'You', m.amount, fxOf(m) ? +fxOf(m).qty : '', m.on, m.kind === 'ret' ? 'paid back' : ''))
     .sort((a, b) => b.on.localeCompare(a.on));
   return data.filter(r => (!c || r.client === c) && (!d || r.workReceivedOn === d)
     && (!v || (v === '-' ? !r.vendor : r.vendor === v))
     && (sc === 'all' || (sc === 'open' ? isOpen(r) : !isOpen(r)))
-    && hit(r.name, r.orderNumber, r.accountNumber, r.utr, r.client, r.amount))
+    && hit(r.name, r.orderNumber, r.accountNumber, r.upi, r.ifsc, r.utr, r.client, r.vendor && vendorLabel(r.vendor), r.amount, dayKey(r.workReceivedOn), r.doneOn ? dayKey(r.doneOn) : ''))
     .sort((a, b) => dmyKey(b.workReceivedOn || '').localeCompare(dmyKey(a.workReceivedOn || '')));
 }
 const dzHeadHtml = (money_, tick) => `<tr>${tick ? '<th><input type="checkbox" id="dzAll" title="Tick all shown"></th>' : ''}` + (dzKind() === 'cash'
-  ? '<th>Date</th><th>Time</th><th>Type</th><th>Party / details</th><th class="num">Value ₹</th><th>Status</th><th>Linked</th>' : money_
+  ? '<th>Date</th><th>Time</th><th>Type</th><th>Party / details</th><th class="num">Value ₹</th><th>Status</th><th>Linked</th>' : dzSub() === 'ar'
+  ? '<th>Date</th><th>Client</th><th>Mode</th><th>Foreign amount</th><th class="num">Amount ₹</th><th>Reference</th><th>Collected by</th><th>Verified</th><th>Note</th>' : money_
   ? '<th>Date</th><th>Type</th><th>Client / Vendor</th><th>Mode / Ref</th><th class="num">Amount ₹</th><th>Collected by</th><th>Verified</th><th>Note</th>'
   : '<th>Work received</th><th>Client</th><th>Order</th><th>Name</th><th>Account / UPI</th><th class="num">Amount ₹</th><th>Vendor</th><th>Status</th><th>Done on / UTR</th>') + '</tr>';
 const dzRowHtml = (x, money_) => dzKind() === 'cash'
   ? `<td>${ymdToDmy(x.on)}</td><td>${esc(x.time || '')}</td><td>${esc(CB_TYPES[x.type])}</td><td>${esc(cbDetail(x))}</td><td class="num">${fmtINR(x.inr)}</td><td>${cbStatusTxt(x)}</td><td>${esc(cbLinkLabel(x))}</td>`
+  : dzSub() === 'ar'
+  ? `<td>${ymdToDmy(x.on)}</td><td>${esc(x.party)}</td><td>${x.kind === 'ret' ? 'Paid back' : esc(x.mode || 'E-Transfer')}</td><td class="mono">${esc(fxText(x))}</td><td class="num">${fmtINR(x.amount)}</td><td class="mono">${esc(x.ref || '')}</td>
+     <td>${x.kind === 'in' ? (x.collector ? esc(vendorLabel(x.collector)) : 'You') : ''}</td><td>${x.kind === 'in' ? (verified(x) ? 'Verified' : 'To verify') : ''}</td><td>${esc(x.note || '')}${cash.some(e => e.moneyId === x.id) ? '<div class="note">from the Cash Book</div>' : ''}</td>`
   : money_
   ? `<td>${ymdToDmy(x.on)}</td><td>${x.kind === 'in' ? 'Receipt' : x.kind === 'ret' ? 'Paid back to client' : x.dir === 'from' ? 'From vendor' : 'Paid to vendor'}</td><td>${esc(x.kind === 'out' ? vendorLabel(x.party) : x.party)}</td>
      <td>${esc(moneyMode(x))}</td><td class="num">${fmtINR(x.amount)}</td><td>${x.kind === 'in' ? (x.collector ? esc(vendorLabel(x.collector)) : 'You') : ''}</td>
@@ -3940,7 +3956,10 @@ $('#edUndo').addEventListener('click', () => {
   });
   edLast = null; save(); renderAll(); renderBulkDelete(); toast(left ? `Old dates are back – ${left} changed since then and left as they are` : 'Old dates are back');
 });
-$('#dzKind').addEventListener('change', () => { dzTicked.clear(); ['#bdClient', '#bdRecv', '#bdVendor'].forEach(s => $(s).value = ''); $('#bdScope').dataset.want = ''; $('#dzSearch').value = ''; renderBulkDelete(); });
+$('#dzKinds').addEventListener('click', e => { const k = e.target.closest('button')?.dataset.k; if (k && k !== dzSub()) { $('#dzKind').value = k; $('#dzKind').dispatchEvent(new Event('change')); } });
+$('#bdMode').addEventListener('change', dzRender);
+$('#arDz').addEventListener('click', () => { $('#dzKind').value = 'ar'; dzTicked.clear(); ['#bdRecv', '#bdVendor', '#bdMode'].forEach(s => $(s).value = ''); $('#bdScope').dataset.want = ''; $('#dzSearch').value = ''; dzWant = $('#arClient').value; location.hash = '#settings/danger'; });
+$('#dzKind').addEventListener('change', () => { dzTicked.clear(); ['#bdClient', '#bdRecv', '#bdVendor', '#bdMode'].forEach(s => $(s).value = ''); $('#bdScope').dataset.want = ''; $('#dzSearch').value = ''; renderBulkDelete(); });
 ['#bdClient', '#bdRecv', '#bdVendor'].forEach(s => $(s).addEventListener('change', dzRender));
 $('#bdScope').addEventListener('change', e => { e.target.dataset.want = e.target.value; dzRender(); });
 $('#dzSearch').addEventListener('input', dzRender);
@@ -3967,6 +3986,7 @@ $('#bdBtn').addEventListener('click', () => {
     if (rts.length) w.push(`${rts.length} payment(s) back to clients – you will show as still holding that money for them.`);
     if (ver.length) w.push(`${ver.length} verified receipt(s) (${fmtINR(ver.reduce((s, m) => s + m.amount, 0))}) – the clients' balances go up again and Accounts Payable entries they settled go back to "Client to pay".`);
     if (outs.length) w.push(`${outs.length} payment(s) to / from vendors – the vendors' balances change.`);
+    const lc = t.filter(m => cash.some(e => e.moneyId === m.id)); if (lc.length) w.push(`${lc.length} came from the Cash Book – their Cash Book entr${lc.length === 1 ? 'y is' : 'ies are'} deleted too (Cash Book password needed).`);
   } else {
     const done = t.filter(r => !isOpen(r)), withV = t.filter(r => r.vendor);
     if (done.length) w.push(`${done.length} of them are Done etc. (in Accounts Payable) – past totals, ledgers, statements and profit change.`);
@@ -3987,10 +4007,11 @@ $('#dzGo').addEventListener('click', async () => {
     money = money.filter(x => x !== m); dzTicked.delete(m.id); save(); $('#dzDlg').close(); renderAll();
     return toast(`${m.kind === 'in' ? 'Receipt' : 'Vendor payment'} of ${fmtINR(m.amount)} deleted`);
   }
-  if (dzKind() === 'cash' && !(await cbPwOk('delete Cash Book entries'))) return; // Cash Book entries: password as well
+  const cashToo = dzKind() === 'money' && dzTickedList().some(m => cash.some(e => e.moneyId === m.id)); // receipts / payments saved from the Cash Book go with their Cash Book entry
+  if ((dzKind() === 'cash' || cashToo) && !(await cbPwOk('delete Cash Book entries'))) return; // Cash Book entries: password as well
   const money_ = dzKind() === 'money', cash_ = dzKind() === 'cash', ids = new Set(dzTickedList().map(x => x.id)), n = ids.size;
   if (cash_) { const mids = new Set(cash.filter(e => ids.has(e.id) && e.moneyId).map(e => e.moneyId)); cash = cash.filter(e => !ids.has(e.id)); money = money.filter(m => !mids.has(m.id)); }
-  else if (money_) money = money.filter(m => !ids.has(m.id)); else data = data.filter(r => !ids.has(r.id));
+  else if (money_) { money = money.filter(m => !ids.has(m.id)); cash = cash.filter(e => !(e.moneyId && ids.has(e.moneyId))); } else data = data.filter(r => !ids.has(r.id));
   dzTicked.clear(); save(); $('#dzDlg').close(); renderAll();
   toast(`${n} ${cash_ ? 'Cash Book entr' + (n === 1 ? 'y' : 'ies') : money_ ? 'receipt(s) / payment(s)' : 'entr' + (n === 1 ? 'y' : 'ies')} deleted`);
 });

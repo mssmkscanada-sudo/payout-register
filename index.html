@@ -843,7 +843,7 @@
   <section data-page="reports">
     <div class="toolbar arBar" id="rpTop" style="margin-top:4px">
       <h2 style="margin:0 8px 0 0">Reports</h2>
-      <div class="seg pgTabs" id="rpTabs"><button data-t="files">Files</button><button data-t="cs">Statements</button><button data-t="cr">Currency report</button><button data-t="pl">Profit &amp; Loss</button><button data-t="log">Data entry log</button></div>
+      <div class="seg pgTabs" id="rpTabs"><button data-t="files">Files</button><button data-t="cs">Statements</button><button data-t="cr">Currency report</button><button data-t="pl">Profit &amp; Loss</button></div>
       <span class="grow"></span>
       <button id="rpHelpBtn" title="What this tab shows" aria-label="Help" aria-expanded="false" aria-controls="rpHelp">?</button>
     </div>
@@ -851,7 +851,6 @@
       <div data-h="files">A <b>work file</b> is made every time work is assigned to a vendor; a <b>pending report</b> when entries come back (returned by the bank or not completed by the vendor); a <b>client report</b> for every batch of work a client sends. Use <b>+ Make report…</b> for a pending report of everything open now, or a client report between dates. Client reports never show vendors, vendor rates, commission or margin.</div>
       <div data-h="cs" id="csHint"></div>
       <div data-h="cr">Every client in ₹ and in each currency they deal in, for the dates chosen here. Each payment is at its own rate. INTERNAL – not for clients or vendors.</div>
-      <div data-h="log">What was entered each day and when: files uploaded, entries typed in, receipts and Cash Book entries. Click a day to see only that day. <b>⚠ Possible double upload</b> marks an upload whose rows (same account and amount, same client) or file name were already uploaded before. <b>Delete this upload…</b> opens the usual delete check (list, backup, type DELETE) for the entries of that upload only. Times are saved for uploads from the start; for typed entries, receipts and vendor payments only from now on (older typed entries show their date only). INTERNAL.</div>
       <div data-h="pl">You act as an agent: money paid out for clients is not income. Income is the commission earned (on payouts and collections) and the rate difference; the cost is the commission to vendors. Click a client or vendor in the summary to see them on their own. INTERNAL.</div>
     </div>
 
@@ -915,34 +914,6 @@
           <tfoot id="crFoot"></tfoot>
         </table>
         <div class="empty" id="crEmpty">No client has payouts, receipts or a balance in this period.</div>
-      </div>
-    </div>
-
-    <div data-rpt="log">
-      <div class="toolbar arBar oneLine">
-        <select id="elPer" title="Period" autocomplete="off"><option value="today">Today</option><option value="yesterday">Yesterday</option><option value="week">Last 7 days</option><option value="month">This month</option><option value="lastmonth">Last month</option><option value="all">All dates</option><option value="custom">Choose dates…</option></select>
-        <label class="note elDate">From <input type="date" id="elFrom"></label>
-        <label class="note elDate">To <input type="date" id="elTo"></label>
-        <select id="elClient" title="Client"></select>
-        <label class="note" style="white-space:nowrap"><input type="checkbox" id="elDup"> Only possible double uploads</label>
-        <span class="grow"></span>
-        <details class="fMenu"><summary>Files <span aria-hidden="true">▾</span></summary><div><div class="arDl"><button id="elXlsx">Excel</button><button id="elCsv">CSV</button><button id="elPdf">PDF</button></div></div></details>
-      </div>
-      <div class="lineStats" id="elStats"></div>
-      <div class="elGrid">
-        <div class="tablewrap elWrap">
-          <table>
-            <thead><tr><th>Day</th><th class="num">Uploads</th><th class="num">Entries</th><th class="num">Amount ₹</th><th class="num" title="Receipts and vendor payments">Rcpts</th><th class="num" title="Cash Book entries">Cash</th><th>Time</th></tr></thead>
-            <tbody id="elDays"></tbody><tfoot id="elDaysFoot"></tfoot>
-          </table>
-        </div>
-        <div class="tablewrap elWrap">
-          <table>
-            <thead><tr><th>When</th><th>What</th><th class="num">Entries</th><th class="num">Amount ₹</th><th>Now</th></tr></thead>
-            <tbody id="elRows"></tbody>
-          </table>
-          <div class="empty" id="elEmpty">Nothing was entered in these dates.</div>
-        </div>
       </div>
     </div>
 
@@ -1138,6 +1109,7 @@
       <a href="#settings/currencies" data-stab="currencies">Currencies</a>
       <a href="#settings/cashbook" data-stab="cashbook">Cash Book</a>
       <a href="#settings/formats" data-stab="formats" id="fmtTab" style="display:none">Blank formats</a>
+      <a href="#settings/log" data-stab="log">Data entry log</a>
       <a href="#settings/danger" data-stab="danger" class="dz">Edit / Delete</a>
     </div>
     <div class="card stab" data-stab="general">
@@ -1328,6 +1300,34 @@
           <span class="note" id="cbsPwNote"></span>
         </div>
         <div class="note">New entries need no password. It guards against changes by mistake or by others using this computer – keep it safe, it cannot be shown again.</div>
+      </div>
+    </div>
+    <div class="stab" data-stab="log" id="elView">
+      <p class="note" style="margin:0 0 10px">What was entered each day and when: files uploaded, entries typed in, receipts and Cash Book entries. Click a day to see only that day. <b>⚠ Possible double upload</b> marks an upload whose rows (same account and amount, same client) or file name were already uploaded before. <b>Delete this upload…</b> opens the usual delete check (list, backup, type DELETE) for the entries of that upload only. Times are saved for uploads from the start; for typed entries, receipts and vendor payments only from now on (older typed entries show their date only). INTERNAL.</p>
+      <div class="toolbar arBar oneLine">
+        <select id="elPer" title="Period" autocomplete="off"><option value="today">Today</option><option value="yesterday">Yesterday</option><option value="week">Last 7 days</option><option value="month">This month</option><option value="lastmonth">Last month</option><option value="all">All dates</option><option value="custom">Choose dates…</option></select>
+        <label class="note elDate">From <input type="date" id="elFrom"></label>
+        <label class="note elDate">To <input type="date" id="elTo"></label>
+        <select id="elClient" title="Client"></select>
+        <label class="note" style="white-space:nowrap"><input type="checkbox" id="elDup"> Only possible double uploads</label>
+        <span class="grow"></span>
+        <details class="fMenu"><summary>Files <span aria-hidden="true">▾</span></summary><div><div class="arDl"><button id="elXlsx">Excel</button><button id="elCsv">CSV</button><button id="elPdf">PDF</button></div></div></details>
+      </div>
+      <div class="lineStats" id="elStats"></div>
+      <div class="elGrid">
+        <div class="tablewrap elWrap">
+          <table>
+            <thead><tr><th>Day</th><th class="num">Uploads</th><th class="num">Entries</th><th class="num">Amount ₹</th><th class="num" title="Receipts and vendor payments">Rcpts</th><th class="num" title="Cash Book entries">Cash</th><th>Time</th></tr></thead>
+            <tbody id="elDays"></tbody><tfoot id="elDaysFoot"></tfoot>
+          </table>
+        </div>
+        <div class="tablewrap elWrap">
+          <table>
+            <thead><tr><th>When</th><th>What</th><th class="num">Entries</th><th class="num">Amount ₹</th><th>Now</th></tr></thead>
+            <tbody id="elRows"></tbody>
+          </table>
+          <div class="empty" id="elEmpty">Nothing was entered in these dates.</div>
+        </div>
       </div>
     </div>
     <div id="dzView" class="stab" data-stab="danger">
@@ -1944,7 +1944,7 @@ function route() {
     document.querySelectorAll('#exTabs a').forEach(a => a.classList.toggle('active', a.dataset.xt === (nx ? 'client' : 'main')));
   }
   if (page === 'settings') {
-    const tabs = ['general', 'companies', 'clients', 'vendors', 'banks', 'mybanks', 'currencies', 'cashbook', 'danger', ...(fmtOn ? ['formats'] : [])];
+    const tabs = ['general', 'companies', 'clients', 'vendors', 'banks', 'mybanks', 'currencies', 'cashbook', 'log', 'danger', ...(fmtOn ? ['formats'] : [])];
     $('#fmtTab').style.display = fmtOn ? '' : 'none';
     // Danger opens only when asked for by its own tab – never as the remembered tab
     const t = tabs.includes(sub) ? sub : (tabs.includes(settingsTab) && settingsTab !== 'danger' ? settingsTab : 'general');
@@ -4417,7 +4417,6 @@ function exportReport(p, kind) {
 function renderReports() {
   renderStatement();
   renderPL();
-  renderLog();
   const fv = $('#rpVendor').value, fd = $('#rpDate').value;
   $('#rpVendor').innerHTML = '<option value="">All vendors</option>' + [...new Set(reports.map(p => p.vendor).filter(Boolean))].sort().map(c => `<option value="${esc(c)}">${esc(vendorLabel(c))}</option>`).join('');
   $('#rpVendor').value = reports.some(p => p.vendor === fv) ? fv : '';
@@ -5248,7 +5247,7 @@ function renderLog() {
   const nd = base.filter(x => x.dup).length;
   $('#elStats').innerHTML = `<span><i>Days</i> <b>${days.length}</b></span><span><i>Uploads</i> <b>${T.up}</b></span><span><i>Entries</i> <b>${T.ent}</b></span><span><i>Amount</i> <b>${fmtINR(T.amt).replace(/\.00$/, '')}</b></span><span><i>Receipts</i> <b>${T.rc}</b></span><span><i>Cash Book</i> <b>${T.cb}</b></span>`
     + (nd ? `<span style="color:var(--bad)">⚠ ${nd} possible double upload${nd > 1 ? 's' : ''}</span>` : '') + (pick ? `<span>Showing ${esc(ymdToDmy(pick))} only <button class="elAllDays" style="padding:2px 8px">All days</button></span>` : '');
-  elLast = { days, rows, from, to, c };
+  elLast = { days, rows, from, to, c }; pageFit();
 }
 $('#elPer').addEventListener('change', e => { settings.elPeriod = e.target.value; delete $('#elDays').dataset.day; save(); renderLog(); });
 ['#elFrom', '#elTo'].forEach(s => $(s).addEventListener('change', () => { settings.elPeriod = 'custom'; delete $('#elDays').dataset.day; save(); renderLog(); }));
@@ -5283,7 +5282,6 @@ $('#elPdf').addEventListener('click', () => {
     ...elLast.rows.filter(x => x.day === o.day).map(x => ['', x.what + (x.dup ? ' (possible double upload)' : ''), x.client, String(x.file || '').split(/[\\/]/).pop(), x.amt ? fmtINR(x.amt) + ' (' + x.n + ')' : String(x.n), x.at ? elHM(x.at) : ''])]);
   printList({ title: 'Data entry log – INTERNAL', client: elLast.c || 'All clients', from: elLast.from, to: elLast.to || todayISO(), file: elName(), right: [4], head: ['Day', 'What', 'Client', 'File', 'Amount Rs. (entries)', 'Time'], body });
 });
-$('#rpTabs').addEventListener('click', e => { if (e.target.dataset.t === 'log') renderLog(); });
 // ---------- Profit & Loss account (whole business, each client, each vendor) ----------
 // The business acts as an AGENT: money paid out for clients is not income (Ind AS 115 / AS 9 – revenue on a net basis).
 // Revenue = commission earned (payouts + collections), recognised on the day a payment is confirmed with its UTR;
@@ -9129,7 +9127,7 @@ function renderAll() {
   if (page === 'bankbook') renderMyBanks();
   if (page === 'receivable') renderReceivable();
   if (page === 'reports') renderReports();
-  if (page === 'settings') renderSettings();
+  if (page === 'settings') { renderSettings(); if (settingsTab === 'log') renderLog(); }
   if (page === 'cashbook') renderCash();
   if (page === 'inventory') renderInventory();
 }

@@ -307,6 +307,9 @@
   dialog .cm select { width: auto; }
   /* Accounts Receivable: tabs, one line of filters, one line of totals, the rest of the screen for the entries */
   .arBar { margin-bottom: 8px; position: relative; } .arBar .grow { min-width: 0; } .srchBar { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; } .srchBox { position: relative; flex: 1 1 auto; min-width: 0; max-width: 760px; } .srchBox input { width: 100%; padding: 9px 38px 9px 12px; font-size: 15px; } .srchBox button { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); border: 0; background: none; padding: 5px 9px; color: var(--muted); } .srchBar > button, .srchBar > .note { flex: none; white-space: nowrap; } .srchBar [hidden] { display: none; }
+  .elWrap th, .elWrap td { padding-left: 8px; padding-right: 8px; } .elWrap .elAct { margin-top: 5px; display: flex; gap: 6px; flex-wrap: wrap; } .elWrap .elAct button { padding: 3px 9px; font-size: 12.5px; }
+  .elGrid { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7.5fr); gap: 12px; align-items: start; } .elWrap { max-height: var(--arH, 68vh); } #elDays tr { cursor: pointer; } #elDays tr.on td { background: #eaf2ff; } #elRows td { vertical-align: top; } #elRows .dup { color: var(--bad); font-weight: 600; font-size: 12.5px; } #elRows td:nth-child(2) { white-space: normal; min-width: 240px; } #elRows td:last-child .pill { display: inline-block; margin: 0 0 3px; }
+  @media (max-width: 1000px) { .elGrid { grid-template-columns: minmax(0, 1fr); } }
   #rpTop { flex-wrap: nowrap; } #rpTabs { min-width: 0; overflow-x: auto; flex-wrap: nowrap; } #rpTabs button { white-space: nowrap; }
   @media (max-width: 700px) { #rpTop h2 { display: none; } }
   #rpWrap, #crWrap { max-height: var(--arH, 68vh); } #rpWrap td { padding-top: 5px; padding-bottom: 5px; } #rpRows td:last-child { white-space: nowrap; } #rpRows td:last-child button { padding: 4px 9px; font-size: 12.5px; }
@@ -840,7 +843,7 @@
   <section data-page="reports">
     <div class="toolbar arBar" id="rpTop" style="margin-top:4px">
       <h2 style="margin:0 8px 0 0">Reports</h2>
-      <div class="seg pgTabs" id="rpTabs"><button data-t="files">Files</button><button data-t="cs">Statements</button><button data-t="cr">Currency report</button><button data-t="pl">Profit &amp; Loss</button></div>
+      <div class="seg pgTabs" id="rpTabs"><button data-t="files">Files</button><button data-t="cs">Statements</button><button data-t="cr">Currency report</button><button data-t="pl">Profit &amp; Loss</button><button data-t="log">Data entry log</button></div>
       <span class="grow"></span>
       <button id="rpHelpBtn" title="What this tab shows" aria-label="Help" aria-expanded="false" aria-controls="rpHelp">?</button>
     </div>
@@ -848,6 +851,7 @@
       <div data-h="files">A <b>work file</b> is made every time work is assigned to a vendor; a <b>pending report</b> when entries come back (returned by the bank or not completed by the vendor); a <b>client report</b> for every batch of work a client sends. Use <b>+ Make report…</b> for a pending report of everything open now, or a client report between dates. Client reports never show vendors, vendor rates, commission or margin.</div>
       <div data-h="cs" id="csHint"></div>
       <div data-h="cr">Every client in ₹ and in each currency they deal in, for the dates chosen here. Each payment is at its own rate. INTERNAL – not for clients or vendors.</div>
+      <div data-h="log">What was entered each day and when: files uploaded, entries typed in, receipts and Cash Book entries. Click a day to see only that day. <b>⚠ Possible double upload</b> marks an upload whose rows (same account and amount, same client) or file name were already uploaded before. <b>Delete this upload…</b> opens the usual delete check (list, backup, type DELETE) for the entries of that upload only. Times are saved for uploads from the start; for typed entries, receipts and vendor payments only from now on (older typed entries show their date only). INTERNAL.</div>
       <div data-h="pl">You act as an agent: money paid out for clients is not income. Income is the commission earned (on payouts and collections) and the rate difference; the cost is the commission to vendors. Click a client or vendor in the summary to see them on their own. INTERNAL.</div>
     </div>
 
@@ -911,6 +915,34 @@
           <tfoot id="crFoot"></tfoot>
         </table>
         <div class="empty" id="crEmpty">No client has payouts, receipts or a balance in this period.</div>
+      </div>
+    </div>
+
+    <div data-rpt="log">
+      <div class="toolbar arBar oneLine">
+        <select id="elPer" title="Period" autocomplete="off"><option value="today">Today</option><option value="yesterday">Yesterday</option><option value="week">Last 7 days</option><option value="month">This month</option><option value="lastmonth">Last month</option><option value="all">All dates</option><option value="custom">Choose dates…</option></select>
+        <label class="note elDate">From <input type="date" id="elFrom"></label>
+        <label class="note elDate">To <input type="date" id="elTo"></label>
+        <select id="elClient" title="Client"></select>
+        <label class="note" style="white-space:nowrap"><input type="checkbox" id="elDup"> Only possible double uploads</label>
+        <span class="grow"></span>
+        <details class="fMenu"><summary>Files <span aria-hidden="true">▾</span></summary><div><div class="arDl"><button id="elXlsx">Excel</button><button id="elCsv">CSV</button><button id="elPdf">PDF</button></div></div></details>
+      </div>
+      <div class="lineStats" id="elStats"></div>
+      <div class="elGrid">
+        <div class="tablewrap elWrap">
+          <table>
+            <thead><tr><th>Day</th><th class="num">Uploads</th><th class="num">Entries</th><th class="num">Amount ₹</th><th class="num" title="Receipts and vendor payments">Rcpts</th><th class="num" title="Cash Book entries">Cash</th><th>Time</th></tr></thead>
+            <tbody id="elDays"></tbody><tfoot id="elDaysFoot"></tfoot>
+          </table>
+        </div>
+        <div class="tablewrap elWrap">
+          <table>
+            <thead><tr><th>When</th><th>What</th><th class="num">Entries</th><th class="num">Amount ₹</th><th>Now</th></tr></thead>
+            <tbody id="elRows"></tbody>
+          </table>
+          <div class="empty" id="elEmpty">Nothing was entered in these dates.</div>
+        </div>
       </div>
     </div>
 
@@ -2356,7 +2388,7 @@ $('#upOk').addEventListener('click', () => {
   let added = 0, skipped = 0, updated = 0, markedPaid = 0, missingClient = false;
   const allRowsN = pending.reduce((s, it) => s + it.rows.length, 0), paidRows = pending.reduce((s, it) => s + it.rows.filter(r => r.status === 'done' || r.status === 'part' || (!r.status && r.doneOn)).length, 0);
   for (const it of pending) {
-    const batch = { id: crypto.randomUUID(), file: it.path, client: '', workReceivedOn: recv, uploadedAt: new Date().toISOString(), count: 0, total: 0 };
+    const batch = { id: crypto.randomUUID(), file: it.path, client: '', workReceivedOn: recv, uploadedAt: new Date().toISOString(), count: 0, total: 0, by: settings.me || '' };
     for (const r of it.rows) {
       const uploadClient = uploadClientFor(sel, it, r);
       const client = settings.prefer === 'file' ? (r.client || uploadClient) : (uploadClient || r.client);
@@ -4385,6 +4417,7 @@ function exportReport(p, kind) {
 function renderReports() {
   renderStatement();
   renderPL();
+  renderLog();
   const fv = $('#rpVendor').value, fd = $('#rpDate').value;
   $('#rpVendor').innerHTML = '<option value="">All vendors</option>' + [...new Set(reports.map(p => p.vendor).filter(Boolean))].sort().map(c => `<option value="${esc(c)}">${esc(vendorLabel(c))}</option>`).join('');
   $('#rpVendor').value = reports.some(p => p.vendor === fv) ? fv : '';
@@ -5137,6 +5170,120 @@ $('#crPdf').addEventListener('click', () => {
     head: ['Client', 'Currency', 'Opening', '+ Paid out', '+ Commission', '- Received', 'Closing', 'Paid out Rs.', 'Avg rate'],
     body: [...crLast.map((x, i) => arr(x, i && crLast[i - 1].c === x.c ? '' : x.c)), ...T.map((t, i) => arr(t, i ? '' : 'TOTAL'))] });
 });
+// ---------- Data entry log: what was entered each day and when ----------
+// ids made from the clock (receipts 'm…', Cash Book 'cb…') tell when an older entry was saved
+const idTime = id => { const x = /^(?:m|cb)([0-9a-z]{8})[0-9a-z]{4}$/.exec(id || ''); const t = x ? parseInt(x[1], 36) : 0; return t > 1.5e12 && t < 2.2e12 ? new Date(t).toISOString() : ''; };
+const elDay = iso => iso ? ymdOf(new Date(iso)) : '';
+const elHM = iso => { if (!iso) return ''; const d = new Date(iso); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+let elLast = { days: [], rows: [] }, elDz = false;
+function elDates() {
+  settings.elPeriod ||= 'month'; const q = settings.elPeriod;
+  if (q === 'week') { const d = new Date(); d.setDate(d.getDate() - 6); [$('#elFrom').value, $('#elTo').value] = [ymdOf(d), todayISO()]; }
+  else if (q !== 'custom') [$('#elFrom').value, $('#elTo').value] = periodDates(q);
+  $('#elPer').value = q; document.querySelectorAll('.elDate').forEach(l => { l.style.display = q === 'custom' ? '' : 'none'; });
+  return [$('#elFrom').value, $('#elTo').value];
+}
+// every upload (with a possible double upload marked), and typed entries, receipts and Cash Book entries grouped by day
+function elItems() {
+  const items = [], key = r => `${r.client}|${r.accountNumber}|${r.amount}`;
+  const byB = {}; data.forEach(r => { if (r.batchId) (byB[r.batchId] ||= []).push(r); });
+  const seen = {}, bs = [...batches].sort((a, b) => String(a.uploadedAt).localeCompare(String(b.uploadedAt))), base = f => String(f || '').split(/[\\/]/).pop().toLowerCase();
+  bs.forEach(b => {
+    const rs = byB[b.id] || [], hits = {};
+    rs.forEach(r => (seen[key(r)] || []).forEach(o => { if (o !== b) hits[o.id] = (hits[o.id] || 0) + 1; }));
+    let dup = bs.find(o => hits[o.id] && hits[o.id] >= Math.max(1, Math.ceil(rs.length / 2)));
+    if (!dup) dup = bs.find(o => o !== b && o.uploadedAt < b.uploadedAt && o.client === b.client && base(o.file) && base(o.file) === base(b.file));
+    rs.forEach(r => (seen[key(r)] ||= []).push(b));
+    items.push({ k: 'up', at: b.uploadedAt, day: elDay(b.uploadedAt), client: b.client || '', file: b.file || '', by: b.by || '', n: b.count, amt: b.total, rs, b, dup,
+      what: 'File uploaded', recv: b.workReceivedOn });
+  });
+  // typed entries (and entries without an upload), by day and client
+  const g = {}, add = (k, day, client, x, at, amt) => { const o = g[k + day + '|' + client] ||= { k, day, client, xs: [], times: [], amt: 0 }; o.xs.push(x); if (at) o.times.push(at); o.amt += amt; };
+  data.forEach(r => { if (r.batchId || r.xferFrom) return; const at = r.addedAt || r.importedAt || ''; const day = elDay(at) || dayKey(r.workReceivedOn); if (day) add('ty', day, r.client || '', r, at, +r.amount || 0); });
+  // receipt files uploaded in Accounts Receivable
+  const rf = {}; money.forEach(m => { if (m.source && m.at) { const o = rf[m.source + '|' + m.at.slice(0, 16)] ||= { k: 'rf', at: m.at, day: elDay(m.at), client: '', file: m.source, xs: [], amt: 0 }; o.xs.push(m); o.amt += +m.amount || 0; } });
+  money.forEach(m => { if (m.source && m.at) return; const at = m.at || idTime(m.id), day = elDay(at) || m.on; if (day) add('rc', day, '', m, at, +m.amount || 0); });
+  cash.forEach(e => { const at = e.at || idTime(e.id), day = elDay(at) || e.on; if (day) add('cb', day, '', e, at, +e.inr || 0); });
+  Object.values(rf).forEach(o => { const ps = [...new Set(o.xs.map(m => m.party))]; items.push({ ...o, n: o.xs.length, what: 'Receipts file uploaded', client: ps.length <= 3 ? ps.join(', ') : `${ps.length} clients`, rs: o.xs }); });
+  Object.values(g).forEach(o => {
+    const ts = o.times.sort(), ps = [...new Set(o.xs.map(x => x.party).filter(Boolean))];
+    items.push({ k: o.k, at: ts[0] || '', last: ts.at(-1) || '', day: o.day, client: o.k === 'ty' ? o.client : ps.length <= 3 ? ps.join(', ') : `${ps.length} parties`, n: o.xs.length, amt: o.amt, rs: o.xs, noTime: o.xs.length - ts.length,
+      what: o.k === 'ty' ? 'Entries typed in' : o.k === 'rc' ? 'Receipts / payments entered' : 'Cash Book entries' });
+  });
+  return items;
+}
+function renderLog() {
+  if (!$('#elRows')) return;
+  const [from, to] = elDates(), all = elItems();
+  const cls = [...new Set(all.filter(x => x.k === 'up' || x.k === 'ty').map(x => x.client).filter(Boolean))].sort(), fc = $('#elClient').value || settings.elClient || '';
+  $('#elClient').innerHTML = '<option value="">All clients</option>' + cls.map(c => `<option>${esc(c)}</option>`).join(''); $('#elClient').value = cls.includes(fc) ? fc : '';
+  const c = $('#elClient').value, dupOnly = $('#elDup').checked, pick = $('#elDays').dataset.day || '';
+  const inP = x => (!from || x.day >= from) && (!to || x.day <= to);
+  const base = all.filter(x => inP(x) && (!c || ((x.k === 'up' || x.k === 'ty') && x.client === c)) && (!dupOnly || x.dup));
+  // the days
+  const D = {}; base.forEach(x => { const o = D[x.day] ||= { day: x.day, up: 0, ent: 0, amt: 0, rc: 0, cb: 0, times: [] };
+    if (x.k === 'up') { o.up++; o.ent += x.n; o.amt += x.amt; } else if (x.k === 'ty') { o.ent += x.n; o.amt += x.amt; } else if (x.k === 'cb') o.cb += x.n; else o.rc += x.n;
+    [x.at, x.last].filter(Boolean).forEach(t => o.times.push(t)); });
+  const days = Object.values(D).sort((a, b) => b.day.localeCompare(a.day));
+  days.forEach(o => { o.times.sort(); o.first = o.times[0] || ''; o.lastT = o.times.at(-1) || ''; });
+  const tm = o => o.first ? (elHM(o.first) === elHM(o.lastT) ? elHM(o.first) : `${elHM(o.first)} – ${elHM(o.lastT)}`) : '';
+  $('#elDays').innerHTML = days.map(o => `<tr data-day="${o.day}"${o.day === pick ? ' class="on"' : ''}><td><b>${esc(ymdToDmy(o.day))}</b></td><td class="num">${o.up || ''}</td><td class="num">${o.ent || ''}</td><td class="num">${o.amt ? fmtINR(o.amt) : ''}</td><td class="num">${o.rc || ''}</td><td class="num">${o.cb || ''}</td><td class="note">${tm(o)}</td></tr>`).join('');
+  const T = days.reduce((t, o) => (['up', 'ent', 'amt', 'rc', 'cb'].forEach(k => t[k] += o[k]), t), { up: 0, ent: 0, amt: 0, rc: 0, cb: 0 });
+  $('#elDaysFoot').innerHTML = days.length > 1 ? `<tr class="total"><td>Total (${days.length} days)</td><td class="num">${T.up}</td><td class="num">${T.ent}</td><td class="num">${fmtINR(T.amt)}</td><td class="num">${T.rc}</td><td class="num">${T.cb}</td><td></td></tr>` : '';
+  // the list
+  const rows = base.filter(x => !pick || x.day === pick).sort((a, b) => (b.day + (b.at || '')).localeCompare(a.day + (a.at || '')));
+  const now = x => {
+    if (x.k === 'up') { const gone = x.n - x.rs.length, open = x.rs.filter(isOpen).length, done = x.rs.length - open;
+      return [done ? `<span class="pill done">${done} done</span>` : '', open ? `<span class="pill pending">${open} pending</span>` : '', gone > 0 ? `<span class="pill cancel">${gone} deleted</span>` : ''].join(' '); }
+    if (x.k === 'rf') return `<span class="note">${x.rs.length} in Accounts Receivable</span>`;
+    return x.noTime ? `<span class="note">${x.noTime === x.n ? 'time not recorded' : x.noTime + ' without time'}</span>` : '';
+  };
+  const when = x => `${esc(ymdToDmy(x.day))}<div class="note">${x.at ? (x.last && elHM(x.last) !== elHM(x.at) ? `${elHM(x.at)} – ${elHM(x.last)}` : elHM(x.at)) : ''}</div>`;
+  $('#elRows').innerHTML = rows.map((x, i) => `<tr data-i="${i}"><td>${when(x)}</td><td><b>${esc(x.what)}</b>${x.client ? ` · ${esc(x.client)}` : ''}${x.file ? `<div class="note mono">${esc(x.file)}</div>` : ''}${x.recv ? `<div class="note">work received ${esc(x.recv)}${x.by ? ' · by ' + esc(x.by) : ''}</div>` : ''}
+    ${x.dup ? `<div class="dup">⚠ Possible double upload – same rows as the upload of ${esc(fmtDateTime(x.dup.uploadedAt))}${x.dup.file ? ' (' + esc(String(x.dup.file).split(/[\\/]/).pop()) + ')' : ''}</div>` : ''}
+    ${(x.k === 'up' || x.k === 'rf') && x.rs.length ? `<div class="elAct">${x.k === 'up' ? '<button class="elOpen">Open in Day Book</button>' : ''}<button class="danger elDel" title="Delete the entries of this upload">Delete this upload…</button></div>` : ''}</td>
+    <td class="num">${x.n}</td><td class="num">${x.amt ? fmtINR(x.amt) : ''}</td><td>${now(x)}</td></tr>`).join('');
+  $('#elEmpty').style.display = rows.length ? 'none' : 'block';
+  $('#elEmpty').textContent = dupOnly ? 'No possible double uploads in these dates.' : 'Nothing was entered in these dates.';
+  const nd = base.filter(x => x.dup).length;
+  $('#elStats').innerHTML = `<span><i>Days</i> <b>${days.length}</b></span><span><i>Uploads</i> <b>${T.up}</b></span><span><i>Entries</i> <b>${T.ent}</b></span><span><i>Amount</i> <b>${fmtINR(T.amt).replace(/\.00$/, '')}</b></span><span><i>Receipts</i> <b>${T.rc}</b></span><span><i>Cash Book</i> <b>${T.cb}</b></span>`
+    + (nd ? `<span style="color:var(--bad)">⚠ ${nd} possible double upload${nd > 1 ? 's' : ''}</span>` : '') + (pick ? `<span>Showing ${esc(ymdToDmy(pick))} only <button class="elAllDays" style="padding:2px 8px">All days</button></span>` : '');
+  elLast = { days, rows, from, to, c };
+}
+$('#elPer').addEventListener('change', e => { settings.elPeriod = e.target.value; delete $('#elDays').dataset.day; save(); renderLog(); });
+['#elFrom', '#elTo'].forEach(s => $(s).addEventListener('change', () => { settings.elPeriod = 'custom'; delete $('#elDays').dataset.day; save(); renderLog(); }));
+$('#elClient').addEventListener('change', e => { settings.elClient = e.target.value; save(); renderLog(); });
+$('#elDup').addEventListener('change', renderLog);
+$('#elDays').addEventListener('click', e => { const tr = e.target.closest('tr[data-day]'); if (!tr) return; const d = $('#elDays').dataset; if (d.day === tr.dataset.day) delete d.day; else d.day = tr.dataset.day; renderLog(); });
+$('#elStats').addEventListener('click', e => { if (e.target.classList.contains('elAllDays')) { delete $('#elDays').dataset.day; renderLog(); } });
+$('#elRows').addEventListener('click', e => {
+  const x = elLast.rows[+e.target.closest('tr')?.dataset.i]; if (!x) return;
+  if (e.target.classList.contains('elOpen')) goRegister({ client: x.client, recv: x.recv }, 'daybook');
+  else if (e.target.classList.contains('elDel')) { // the usual delete check, with only this upload's entries ticked
+    $('#dzKind').value = x.k === 'rf' ? 'ar' : 'entries'; dzTicked.clear(); x.rs.forEach(r => dzTicked.add(r.id)); elDz = true; $('#bdBtn').disabled = false; $('#bdBtn').click();
+  }
+});
+$('#dzDlg').addEventListener('close', () => { if (elDz) { elDz = false; dzTicked.clear(); renderAll(); } });
+function elAoa() {
+  const [from, to] = [elLast.from, elLast.to];
+  return [['Day', 'Uploads', 'Entries', 'Amount Rs.', 'Receipts', 'Cash Book', 'First', 'Last'], ...elLast.days.map(o => [ymdToDmy(o.day), o.up, o.ent, r2(o.amt), o.rc, o.cb, elHM(o.first), elHM(o.lastT)]), [],
+    ['Day', 'Time', 'What', 'Client', 'File', 'Entries', 'Amount Rs.', 'Possible double upload'], ...elLast.rows.map(x => [ymdToDmy(x.day), x.at ? elHM(x.at) + (x.last && elHM(x.last) !== elHM(x.at) ? ' - ' + elHM(x.last) : '') : '', x.what, x.client, x.file || '', x.n, r2(x.amt), x.dup ? 'Yes – ' + fmtDateTime(x.dup.uploadedAt) : '']), [],
+    ...listDetails({ title: 'Data entry log', client: elLast.c || 'All clients', from, to: to || todayISO() }).map(t => [t])];
+}
+const elName = () => exportName(elLast.c || 'All clients', elLast.from, elLast.to, 'Data entry log') + ' (INTERNAL)';
+$('#elCsv').addEventListener('click', () => { if (!elLast.days.length) return toast('Nothing to export'); saveCsv(elAoa(), elName() + '.csv'); });
+$('#elXlsx').addEventListener('click', () => {
+  if (typeof XLSX === 'undefined') return toast('The Excel tool could not load – check the internet connection and reload');
+  if (!elLast.days.length) return toast('Nothing to export');
+  const ws = XLSX.utils.aoa_to_sheet(elAoa()); ws['!cols'] = [12, 9, 26, 18, 30, 9, 14, 24].map(w => ({ wch: w })); const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Data entry log'); saveXlsx(wb, elName() + '.xlsx');
+});
+$('#elPdf').addEventListener('click', () => {
+  if (!elLast.days.length) return toast('Nothing to print');
+  const body = elLast.days.flatMap(o => [[ymdToDmy(o.day), `${o.up} upload(s), ${o.ent} entries, ${o.rc} receipts, ${o.cb} Cash Book`, '', '', fmtINR(o.amt), o.first ? elHM(o.first) + ' - ' + elHM(o.lastT) : ''],
+    ...elLast.rows.filter(x => x.day === o.day).map(x => ['', x.what + (x.dup ? ' (possible double upload)' : ''), x.client, String(x.file || '').split(/[\\/]/).pop(), x.amt ? fmtINR(x.amt) + ' (' + x.n + ')' : String(x.n), x.at ? elHM(x.at) : ''])]);
+  printList({ title: 'Data entry log – INTERNAL', client: elLast.c || 'All clients', from: elLast.from, to: elLast.to || todayISO(), file: elName(), right: [4], head: ['Day', 'What', 'Client', 'File', 'Amount Rs. (entries)', 'Time'], body });
+});
+$('#rpTabs').addEventListener('click', e => { if (e.target.dataset.t === 'log') renderLog(); });
 // ---------- Profit & Loss account (whole business, each client, each vendor) ----------
 // The business acts as an AGENT: money paid out for clients is not income (Ind AS 115 / AS 9 – revenue on a net basis).
 // Revenue = commission earned (payouts + collections), recognised on the day a payment is confirmed with its UTR;
@@ -6626,7 +6773,7 @@ $('#mnSave').addEventListener('click', () => {
     if (!(amount > 0)) { $('#mnRate').focus(); return toast(`Enter the value of 1 ${cur} in ₹ – asked only once`); }
   }
   if (!(amount > 0)) { (fxCur ? $('#mnQty') : $('#mnAmt')).focus(); return toast(fxCur ? `Enter the ${cur} amount and rate` : 'Enter the amount'); }
-  const m = { id: mnEdit?.id || 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), kind: mnKind, party, on, amount, mode, ref: $('#mnRef').value.trim(), note: $('#mnNote').value.trim(), by: mnEdit?.by ?? settings.me };
+  const m = { id: mnEdit?.id || 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), kind: mnKind, party, on, amount, mode, ref: $('#mnRef').value.trim(), note: $('#mnNote').value.trim(), by: mnEdit?.by ?? settings.me, at: mnEdit ? mnEdit.at : new Date().toISOString() };
   if (mnEdit) { m.at = mnEdit.at; m.editedAt = new Date().toISOString(); m.editedBy = settings.me || ''; ['unverified', 'verifiedAt', 'verifiedBy', 'entryId', 'cb', 'source', 'si', 'sv'].forEach(k => { if (mnEdit[k] !== undefined) m[k] = mnEdit[k]; }); }
   else { m.at = new Date().toISOString(); if (mnKind === 'in') m.unverified = true; } // a new receipt counts once it is verified in Accounts Receivable
   if (mode === 'USDT') { m.usdt = parseFloat($('#mnQty').value) || 0; m.usdtRate = parseFloat($('#mnRate').value) || 0; if (!ccOn() || !ccSaved(cur)) settings.lastUsdtRate = m.usdtRate; }
@@ -6733,7 +6880,7 @@ function arShow(t) {
 }
 // the entries table (Accounts Receivable, Accounts Payable) takes the rest of the screen
 function pageFit() {
-  ['#arRecWrap', '#payWrap', '#regWrap', '#rpWrap', '#crWrap'].forEach(s => { const w = $(s); if (w.offsetParent) w.style.setProperty('--arH', Math.round(Math.max(innerHeight - (w.getBoundingClientRect().top + scrollY) - 16, innerHeight * .6)) + 'px'); });
+  document.querySelectorAll('#arRecWrap, #payWrap, #regWrap, #rpWrap, #crWrap, .elWrap').forEach(w => { if (w.offsetParent) w.style.setProperty('--arH', Math.round(Math.max(innerHeight - (w.getBoundingClientRect().top + scrollY) - 16, innerHeight * .6)) + 'px'); });
 }
 addEventListener('resize', pageFit);
 addEventListener('hashchange', () => { if (location.hash === '#receivable' && arTab !== 'rec') { arTab = 'rec'; renderReceivable(); } });
@@ -7445,6 +7592,7 @@ function neSave(more) {
   const v = $('#neVendor').value; if (v) assignVendor([rec], v, todayISO());
   const said = neSectApply(rec, sect);
   keepSet('ne', c, ymd); keepNote('ne', c);
+  rec.addedAt = new Date().toISOString(); rec.addedBy = settings.me || '';
   data.push(rec); settings.lastClient = c; if (parseInt(rec.sno) >= 0) settings.lastSno = parseInt(rec.sno); buildBanks(); save();
   neAdded++;
   toast(`Added ${name} · ${fmtINR(amount)}` + (fx ? ` (${entryFx(rec)})` : '') + (rec.orderNumber ? ` · ${rec.orderNumber}` : '') + (rec.vendorOrder ? ` · ${rec.vendorOrder}` : '') + (said.length ? ' · ' + said.join(' · ') : ''));
@@ -7995,7 +8143,7 @@ function cbSync(e) {
   if (mode === 'USDT') { m.usdt = +e.qty; m.usdtRate = +e.rate; } else if (e.cur && e.cur !== 'INR') { m.cur = e.cur; m.fxQty = +e.qty; m.fxRate = +e.rate; }
   if (want.kind === 'out') { m.dir = want.dir; delete m.cRate; delete m.cComm; delete m.collector; }
   else { if (!m.cRate) { m.cRate = collRate('collRates', want.party, mode) || { rate: 0, type: 'pct' }; m.collector = ''; } m.cComm = commCalc(m.cRate, m.amount); } if (same) ccApply(m); else coCut(m);
-  if (same) { m.editedAt = new Date().toISOString(); m.editedBy = settings.me || ''; } else money.push(m);
+  if (same) { m.editedAt = new Date().toISOString(); m.editedBy = settings.me || ''; } else { m.at ||= new Date().toISOString(); money.push(m); }
   e.moneyId = m.id; return same ? 'updated' : 'linked';
 }
 const cbLinkLabel = e => { const m = e.moneyId && money.find(x => x.id === e.moneyId); if (!m) return e.moneyId ? 'link removed' : '';
@@ -8450,7 +8598,7 @@ $('#rtSave').addEventListener('click', () => {
   if (!on) return toast('Choose the date'); if (on > todayISO()) return toast('The date is in the future – please check');
   if (left < -0.005 && !confirm(`This is ${bkAmt(-left, cur)} more than you hold for ${rtFor}. ${rtFor} will then owe you that amount.\n\nSave it anyway?`)) return;
   const m = { id: rtEd?.id || 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), kind: 'ret', party: rtFor, on, mode: $('#rtMode').value, ref: $('#rtRef').value.trim(), note: $('#rtNote').value.trim(), by: rtEd ? rtEd.by : settings.me || '', at: rtEd?.at || new Date().toISOString(), amount: cur === 'INR' ? r2(q) : r2(q * (ccSaved(cur) || 0)), ...(cur === 'INR' ? {} : { cur, fxQty: q, fxRate: ccSaved(cur) || 0 }), ...(bank ? { bank } : {}) };
-  if (rtEd) { if (rtEd.si) { m.si = rtEd.si; m.sv = rtEd.sv; } m.editedAt = new Date().toISOString(); m.editedBy = settings.me || ''; money[money.indexOf(rtEd)] = m; } else money.push(m);
+  if (rtEd) { if (rtEd.si) { m.si = rtEd.si; m.sv = rtEd.sv; } m.editedAt = new Date().toISOString(); m.editedBy = settings.me || ''; money[money.indexOf(rtEd)] = m; } else { m.at ||= new Date().toISOString(); money.push(m); }
   save(); $('#rtDlg').close(); renderAll(); toast(`${bkAmt(q, cur)} paid back to ${rtFor} · ${left > 0.005 ? bkAmt(left, cur) + ' still to return' : left < -0.005 ? bkAmt(-left, cur) + ' due from ' + rtFor : cur + ' settled'}`);
 });
 $('#rtDel').addEventListener('click', () => { if (!rtEd || !confirm(`Delete this payment back to ${rtFor}? You will show as still holding the money.`)) return; money = money.filter(m => m !== rtEd); save(); $('#rtDlg').close(); renderAll(); toast('Deleted'); });

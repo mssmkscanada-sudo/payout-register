@@ -307,6 +307,9 @@
   dialog .cm select { width: auto; }
   /* Accounts Receivable: tabs, one line of filters, one line of totals, the rest of the screen for the entries */
   .arBar { margin-bottom: 8px; position: relative; } .arBar .grow { min-width: 0; } .srchBar { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; } .srchBox { position: relative; flex: 1 1 auto; min-width: 0; max-width: 760px; } .srchBox input { width: 100%; padding: 9px 38px 9px 12px; font-size: 15px; } .srchBox button { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); border: 0; background: none; padding: 5px 9px; color: var(--muted); } .srchBar > button, .srchBar > .note { flex: none; white-space: nowrap; } .srchBar [hidden] { display: none; }
+  #rpTop { flex-wrap: nowrap; } #rpTabs { min-width: 0; overflow-x: auto; flex-wrap: nowrap; } #rpTabs button { white-space: nowrap; }
+  @media (max-width: 700px) { #rpTop h2 { display: none; } }
+  #rpWrap, #crWrap { max-height: var(--arH, 68vh); } #rpWrap td { padding-top: 5px; padding-bottom: 5px; } #rpRows td:last-child { white-space: nowrap; } #rpRows td:last-child button { padding: 4px 9px; font-size: 12.5px; }
   #dzKinds { max-width: 100%; overflow-x: auto; scrollbar-width: thin; } #dzKinds button { flex: none; white-space: nowrap; }
   #dzDlg, #edDlg { width: min(760px, calc(100vw - 24px)); } #dzDlg .tablewrap, #edDlg .tablewrap { max-width: 100%; }
   td mark { background: #ffe66b; color: inherit; border-radius: 2px; pointer-events: none; }
@@ -835,88 +838,114 @@
 
   <!-- ================= REPORTS ================= -->
   <section data-page="reports">
-    <div class="toolbar" style="margin-top:8px">
-      <h2 style="margin:0 12px 0 0">Reports</h2>
-      <select id="rpVendor"></select>
-      <input type="date" id="rpDate" title="Assign date">
-      <select id="rpKind"><option value="">All reports</option><option value="work">Vendor work files</option><option value="pending">Pending reports</option><option value="client">Client reports</option></select>
-      <select id="rpClientF" title="Client reports of one client"></select>
-      <span class="note grow">A work file is made every time work is assigned to a vendor; a pending report when entries come back (returned by the bank or not completed by the vendor); a client report for every batch of work a client sends.</span>
-      <button id="rpPendNow" class="primary">Make pending report now</button>
-    </div>
-    <div class="toolbar">
-      <span class="note" title="Leave the dates blank for all dates, the client blank for all clients">Client report (blank = all):</span>
-      <select id="rpClNowC"></select>
-      <label class="note">From <input type="date" id="rpClNowF"></label>
-      <label class="note">To <input type="date" id="rpClNowT"></label>
-      <button id="rpClNow">Make client report now</button>
-      <span class="note grow">Client reports never show vendors, vendor rates, commission or margin.</span>
-    </div>
-    <div class="tablewrap tall">
-      <table>
-        <thead><tr><th>Made on</th><th>Vendor</th><th>Assign date</th><th class="num">Entries</th><th class="num">Amount ₹</th><th>Now</th><th>File</th><th></th></tr></thead>
-        <tbody id="rpRows"></tbody>
-      </table>
-      <div class="empty" id="rpEmpty">No reports yet. Assign work to a vendor in the Day Book and its file appears here.</div>
-    </div>
-
-    <div class="toolbar" style="margin-top:22px">
-      <h2 style="margin:0 12px 0 0">Statements</h2>
-      <div class="seg" id="csSide"><button data-s="c">Client</button><button data-s="v">Vendor</button></div>
-      <select id="csClient"></select>
-      <div class="seg" id="csQuick">
-        <button data-q="since" title="Starts with the balance brought down from the last statement you issued">Since last statement</button>
-        <button data-q="today">Daily</button><button data-q="yesterday">Yesterday</button><button data-q="month">Monthly</button><button data-q="lastmonth">Last month</button><button data-q="custom">Between dates</button>
-      </div>
-      <label class="note">From <input type="date" id="csFrom"></label>
-      <label class="note">To <input type="date" id="csTo"></label>
-    </div>
-    <div class="toolbar">
-      <span class="note grow" id="csHint">A simple statement for the client: what you paid out for them, your commission, what they paid you, and what is due. Vendor names and vendor rates are never shown. Leave From and To blank for all dates.</span>
-      <button id="csPdf" class="primary">PDF</button>
-      <button id="csXlsx">Excel</button>
-      <button id="csCsv">CSV</button>
-      <button id="csWa" class="ok">WhatsApp</button>
-      <button id="csAll" title="One PDF for every client with entries in this period">PDF for all clients</button>
-    </div>
-    <div id="csLog"></div>
-    <div id="csView"></div>
-
-    <div class="toolbar" style="margin-top:22px">
-      <h2 style="margin:0 12px 0 0">Client-wise currency report</h2>
-      <select id="crCur" title="Currency"></select>
-      <span class="note grow">Every client in ₹ and in each currency they deal in, for the dates chosen for client statements above. Each payment is at its own rate.</span>
-      <button id="crPdf" class="primary">PDF</button>
-      <button id="crXlsx">Excel</button>
-      <button id="crCsv">CSV</button>
-    </div>
-    <div class="tablewrap" style="max-height:480px">
-      <table class="ledger">
-        <thead><tr><th>Client</th><th>Currency</th><th class="num">Opening</th><th class="num">+ Paid out</th><th class="num">+ Commission</th><th class="num">− Received</th><th class="num">Closing</th><th class="num">Paid out ₹</th><th class="num">Avg rate ₹</th></tr></thead>
-        <tbody id="crRows"></tbody>
-        <tfoot id="crFoot"></tfoot>
-      </table>
-      <div class="empty" id="crEmpty">No client has payouts, receipts or a balance in this period.</div>
-    </div>
-
-    <div class="toolbar" style="margin-top:22px">
-      <h2 style="margin:0 12px 0 0">Profit &amp; Loss account</h2>
-      <div class="seg" id="plView"><button data-v="all">Whole business</button><button data-v="c">Client-wise</button><button data-v="v">Vendor-wise</button></div>
-      <select id="plParty" title="Client / vendor"></select>
-    </div>
-    <div class="toolbar">
-      <div class="seg" id="plQuick">
-        <button data-q="month">This month</button><button data-q="lastmonth">Last month</button><button data-q="fy">This year (Apr–Mar)</button><button data-q="lastfy">Last year</button><button data-q="custom">Between dates</button>
-      </div>
-      <label class="note">From <input type="date" id="plFrom"></label>
-      <label class="note">To <input type="date" id="plTo"></label>
+    <div class="toolbar arBar" id="rpTop" style="margin-top:4px">
+      <h2 style="margin:0 8px 0 0">Reports</h2>
+      <div class="seg pgTabs" id="rpTabs"><button data-t="files">Files</button><button data-t="cs">Statements</button><button data-t="cr">Currency report</button><button data-t="pl">Profit &amp; Loss</button></div>
       <span class="grow"></span>
-      <button id="plPdf" class="primary">PDF</button>
-      <button id="plXlsx">Excel</button>
-      <button id="plCsv">CSV</button>
+      <button id="rpHelpBtn" title="What this tab shows" aria-label="Help" aria-expanded="false" aria-controls="rpHelp">?</button>
     </div>
-    <div id="plOut"></div>
+    <div class="note helpBox" id="rpHelp" hidden>
+      <div data-h="files">A <b>work file</b> is made every time work is assigned to a vendor; a <b>pending report</b> when entries come back (returned by the bank or not completed by the vendor); a <b>client report</b> for every batch of work a client sends. Use <b>+ Make report…</b> for a pending report of everything open now, or a client report between dates. Client reports never show vendors, vendor rates, commission or margin.</div>
+      <div data-h="cs" id="csHint"></div>
+      <div data-h="cr">Every client in ₹ and in each currency they deal in, for the dates chosen here. Each payment is at its own rate. INTERNAL – not for clients or vendors.</div>
+      <div data-h="pl">You act as an agent: money paid out for clients is not income. Income is the commission earned (on payouts and collections) and the rate difference; the cost is the commission to vendors. Click a client or vendor in the summary to see them on their own. INTERNAL.</div>
+    </div>
+
+    <div data-rpt="files">
+      <div class="srchBar" id="rpSrch">
+        <div class="srchBox"><input id="rpSearch" placeholder="Search vendor, client, date, amount…" aria-label="Search report files" autocomplete="off" spellcheck="false" title="Words in any order, e.g. ravi 05-12 or nikhil dec. Press / to come here, Esc to clear."><button type="button" class="srchX" title="Clear the search (Esc)" aria-label="Clear the search" hidden>✕</button></div>
+        <button type="button" class="srchF" id="rpClear" hidden>Clear filters</button>
+      </div>
+      <div class="toolbar arBar oneLine">
+        <select id="rpKind" title="Type of file"><option value="">All files</option><option value="work">Vendor work files</option><option value="pending">Pending reports</option><option value="client">Client reports</option></select>
+        <select id="rpVendor" title="Vendor"></select>
+        <select id="rpClientF" title="Client reports of one client"></select>
+        <input type="date" id="rpDate" title="Assign / received date">
+        <span class="grow"></span>
+        <button id="rpMake" class="primary">+ Make report…</button>
+      </div>
+      <div class="lineStats" id="rpStats"></div>
+      <div class="tablewrap" id="rpWrap">
+        <table>
+          <thead><tr><th>Made on</th><th>Vendor / client</th><th>Assign date</th><th class="num">Entries</th><th class="num">Amount ₹</th><th>Now</th><th>File</th><th></th></tr></thead>
+          <tbody id="rpRows"></tbody>
+        </table>
+        <div class="empty" id="rpEmpty"></div>
+      </div>
+    </div>
+
+    <div data-rpt="cs">
+      <div class="toolbar arBar oneLine">
+        <div class="seg" id="csSide"><button data-s="c">Client</button><button data-s="v">Vendor</button></div>
+        <select id="csClient"></select>
+        <select id="csPer" title="Period" autocomplete="off"><option value="since">Since last statement</option><option value="today">Daily (today)</option><option value="yesterday">Yesterday</option><option value="month">Monthly (this month)</option><option value="lastmonth">Last month</option><option value="all">All dates</option><option value="custom">Choose dates…</option></select>
+        <label class="note csDate">From <input type="date" id="csFrom"></label>
+        <label class="note csDate">To <input type="date" id="csTo"></label>
+        <span class="grow"></span>
+        <button id="csWa" class="ok">WhatsApp</button>
+        <button id="csPdf" class="primary">PDF</button>
+        <details class="fMenu"><summary>Files <span aria-hidden="true">▾</span></summary><div>
+          <div class="arDl"><button id="csXlsx">Excel</button><button id="csCsv">CSV</button></div>
+          <button id="csAll" title="One PDF for every client (or vendor) with entries in this period">PDF for all</button>
+        </div></details>
+      </div>
+      <div id="csLog"></div>
+      <div id="csView"></div>
+    </div>
+
+    <div data-rpt="cr">
+      <div class="toolbar arBar oneLine">
+        <select id="crCur" title="Currency"></select>
+        <select id="crPer" title="Period" autocomplete="off"><option value="today">Today</option><option value="yesterday">Yesterday</option><option value="month">This month</option><option value="lastmonth">Last month</option><option value="fy">This year (Apr–Mar)</option><option value="all">All dates</option><option value="custom">Choose dates…</option></select>
+        <label class="note crDate">From <input type="date" id="crFrom"></label>
+        <label class="note crDate">To <input type="date" id="crTo"></label>
+        <span class="note" id="crPerTxt"></span>
+        <span class="grow"></span>
+        <button id="crPdf" class="primary">PDF</button>
+        <details class="fMenu"><summary>Files <span aria-hidden="true">▾</span></summary><div><div class="arDl"><button id="crXlsx">Excel</button><button id="crCsv">CSV</button></div></div></details>
+      </div>
+      <div class="tablewrap" id="crWrap">
+        <table class="ledger">
+          <thead><tr><th>Client</th><th>Currency</th><th class="num">Opening</th><th class="num">+ Paid out</th><th class="num">+ Commission</th><th class="num">− Received</th><th class="num">Closing</th><th class="num">Paid out ₹</th><th class="num">Avg rate ₹</th></tr></thead>
+          <tbody id="crRows"></tbody>
+          <tfoot id="crFoot"></tfoot>
+        </table>
+        <div class="empty" id="crEmpty">No client has payouts, receipts or a balance in this period.</div>
+      </div>
+    </div>
+
+    <div data-rpt="pl">
+      <div class="toolbar arBar oneLine">
+        <div class="seg" id="plView"><button data-v="all">Whole business</button><button data-v="c">Client-wise</button><button data-v="v">Vendor-wise</button></div>
+        <select id="plParty" title="Client / vendor"></select>
+        <select id="plPer" title="Period" autocomplete="off"><option value="month">This month</option><option value="lastmonth">Last month</option><option value="fy">This year (Apr–Mar)</option><option value="lastfy">Last year</option><option value="custom">Choose dates…</option></select>
+        <label class="note plDate">From <input type="date" id="plFrom"></label>
+        <label class="note plDate">To <input type="date" id="plTo"></label>
+        <span class="grow"></span>
+        <button id="plPdf" class="primary">PDF</button>
+        <details class="fMenu"><summary>Files <span aria-hidden="true">▾</span></summary><div><div class="arDl"><button id="plXlsx">Excel</button><button id="plCsv">CSV</button></div></div></details>
+      </div>
+      <div id="plOut"></div>
+    </div>
   </section>
+
+<!-- Reports: make a pending report or a client report -->
+<dialog id="rpMakeDlg" style="max-width:520px">
+  <h3>Make a report</h3>
+  <div class="card" style="margin:0 0 12px">
+    <b>Pending report</b>
+    <p class="note" style="margin:4px 0 8px">Everything still open in the Day Book, oldest first, with its status, vendor and age.</p>
+    <button id="rpPendNow" class="primary">Make pending report now</button>
+  </div>
+  <div class="card" style="margin:0">
+    <b>Client report</b>
+    <p class="note" style="margin:4px 0 8px">Work received from a client between two dates (blank = all). Never shows vendors, vendor rates, commission or margin.</p>
+    <label class="f">Client</label><select id="rpClNowC"></select>
+    <div style="display:flex; gap:10px; margin-top:8px"><label class="note" style="flex:1">From <input type="date" id="rpClNowF"></label><label class="note" style="flex:1">To <input type="date" id="rpClNowT"></label></div>
+    <button id="rpClNow" class="primary" style="margin-top:10px">Make client report</button>
+  </div>
+  <div class="actions"><button id="rpMakeClose">Close</button></div>
+</dialog>
 
   <!-- ================= ACCOUNTS RECEIVABLE ================= -->
   <section data-page="receivable">
@@ -2600,10 +2629,11 @@ function srShow(box, input, F, empty, base) {
   const b = $(box + 'Clear'); b.hidden = !n; b.textContent = `Clear filters (${n})`;
   $(empty).innerHTML = !q ? esc(base) : `Nothing found for “${esc(q)}”` + (n ? ` with the filter${n > 1 ? 's' : ''} that ${n > 1 ? 'are' : 'is'} on.<br><button type="button" class="srchAll" data-box="${box}" style="margin-top:8px">Search all entries</button>` : '. Check the spelling, or type fewer words.');
 }
-function srClear(box) { (box === '#ar' ? AR_F : REG_F).forEach(s => { $(s).value = ''; delete $(s).dataset.want; }); if (box === '#ar') renderReceivable(); else renderRegister(); }
+const RP_F = ['#rpKind', '#rpVendor', '#rpClientF', '#rpDate'];
+function srClear(box) { (box === '#ar' ? AR_F : box === '#rp' ? RP_F : REG_F).forEach(s => { $(s).value = ''; delete $(s).dataset.want; }); if (box === '#ar') renderReceivable(); else if (box === '#rp') renderReports(); else renderRegister(); }
 document.addEventListener('click', e => { const b = e.target.closest('.srchAll'); if (b) srClear(b.dataset.box); });
-$('#regClear').addEventListener('click', () => srClear('#reg')); $('#arClear').addEventListener('click', () => srClear('#ar'));
-[['#search', () => renderRegister()], ['#arSearch', () => renderReceivable()]].forEach(([s, draw]) => {
+$('#regClear').addEventListener('click', () => srClear('#reg')); $('#arClear').addEventListener('click', () => srClear('#ar')); $('#rpClear').addEventListener('click', () => srClear('#rp'));
+[['#search', () => renderRegister()], ['#arSearch', () => renderReceivable()], ['#rpSearch', () => renderReports()]].forEach(([s, draw]) => {
   const i = $(s), empty = () => { i.value = ''; clearTimeout(i._t); draw(); i.focus(); };
   i.addEventListener('input', () => { clearTimeout(i._t); i._t = setTimeout(draw, 120); });
   i.addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); if (i.value) empty(); else i.blur(); } });
@@ -2612,7 +2642,7 @@ $('#regClear').addEventListener('click', () => srClear('#reg')); $('#arClear').a
 // the / key goes to the search box of the page
 document.addEventListener('keydown', e => {
   if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented || e.target.closest?.('input, textarea, select, [contenteditable]') || document.querySelector('dialog[open]') || calcIsOpen()) return;
-  const i = ['#search', '#arSearch'].map(s => $(s)).find(x => x.offsetParent); if (i) { e.preventDefault(); i.focus(); i.select(); }
+  const i = ['#search', '#arSearch', '#rpSearch'].map(s => $(s)).find(x => x.offsetParent); if (i) { e.preventDefault(); i.focus(); i.select(); }
 });
 
 // ---------- Accounts Payable: one line per confirmed payment (full, part, or a reversal when it came back) ----------
@@ -4358,15 +4388,22 @@ function renderReports() {
   const fv = $('#rpVendor').value, fd = $('#rpDate').value;
   $('#rpVendor').innerHTML = '<option value="">All vendors</option>' + [...new Set(reports.map(p => p.vendor).filter(Boolean))].sort().map(c => `<option value="${esc(c)}">${esc(vendorLabel(c))}</option>`).join('');
   $('#rpVendor').value = reports.some(p => p.vendor === fv) ? fv : '';
-  const fk = $('#rpKind').value;
-  const list = fk === 'client' ? [] : reports.filter(p => (!$('#rpVendor').value || p.vendor === $('#rpVendor').value) && (!fd || p.assignDate === fd) && (!fk || (p.kind || 'work') === fk));
+  const fk = $('#rpKind').value, S = srch($('#rpSearch').value);
+  const rpHit = p => !S || S.hit({ t: [p.vendor, p.vendor && vendorLabel(p.vendor), p.kind === 'pending' ? 'pending report' : 'work file', ...new Set(p.rows.map(x => x.client)), rpBase(p)], a: [rpTotal(p), p.rows.length], d: [p.assignDate, dayKey(p.at)] });
+  const list = fk === 'client' ? [] : reports.filter(p => (!$('#rpVendor').value || p.vendor === $('#rpVendor').value) && (!fd || p.assignDate === fd) && (!fk || (p.kind || 'work') === fk) && rpHit(p));
   // client reports: one per client batch (client + received date) and the ones made between dates
   const fc = $('#rpClientF').value, cls = [...new Set(data.map(r => r.client).filter(Boolean))].sort();
   $('#rpClientF').innerHTML = '<option value="">All clients</option>' + cls.map(c => `<option${c === fc ? ' selected' : ''}>${esc(c)}</option>`).join('');
   $('#rpClientF').style.display = !fk || fk === 'client' ? '' : 'none';
   const ncw = $('#rpClNowC').value; $('#rpClNowC').innerHTML = '<option value="">All clients</option>' + cls.map(c => `<option${c === ncw ? ' selected' : ''}>${esc(c)}</option>`).join('');
-  const cl = !fk || fk === 'client' ? clientReports().filter(p => (!fc || p.client === fc) && (!fd || p.assignDate === fd) && !$('#rpVendor').value) : [];
+  const cl = !fk || fk === 'client' ? clientReports().filter(p => (!fc || p.client === fc) && (!fd || p.assignDate === fd) && !$('#rpVendor').value
+    && (!S || S.hit({ t: [p.client || 'All clients', 'client report'], a: [sum(p.rows), p.rows.length], d: [p.assignDate, p.from, p.to, dayKey(p.at)].filter(Boolean) }))) : [];
   $('#rpEmpty').style.display = list.length || cl.length ? 'none' : 'block';
+  srShow('#rp', '#rpSearch', RP_F, '#rpEmpty', 'No reports yet. Assign work to a vendor in the Day Book and its file appears here.');
+  { const one = (k, v, t = '') => `<span${t ? ` title="${t}"` : ''}><i>${k}</i> <b>${v}</b></span>`, ent = [...list, ...cl].reduce((s, p) => s + p.rows.length, 0), amt = list.reduce((s, p) => s + rpTotal(p), 0) + cl.reduce((s, p) => s + sum(p.rows), 0);
+    const notDl = list.filter(p => !p.downloadedAt).length + cl.filter(p => !settings.clRpDl?.[p.id]).length;
+    $('#rpStats').innerHTML = one('Files', list.length + cl.length) + one('Entries', ent) + one('Amount', fmtINR(amt).replace(/\.00$/, '')) + (notDl ? `<span style="color:var(--warn)">${notDl} not downloaded yet</span>` : '');
+    $('#rpTabs [data-t="files"]').textContent = `Files (${list.length + cl.length})`; }
   $('#rpRows').innerHTML = [...cl.map(p => ({ p, at: p.at, cl: true })), ...list.map(p => ({ p, at: p.at }))].sort((a, b) => String(b.at).localeCompare(String(a.at))).map(({ p, cl }) => cl ? clientReportRow(p) : (p => {
     const now = p.rows.map(x => data.find(r => r.id === x.id)).filter(Boolean);
     const pend = p.kind === 'pending';
@@ -4378,6 +4415,7 @@ function renderReports() {
       <td class="note mono">${esc(rpBase(p))}${p.downloadedAt ? `<div>downloaded ${esc(fmtDateTime(p.downloadedAt))}</div>` : '<div style="color:var(--warn)">not downloaded yet</div>'}</td>
       <td><button class="primary rpDl" data-kind="xlsx">Excel</button> <button class="rpDl" data-kind="csv">CSV</button> <button class="rpDl" data-kind="pdf">PDF</button> <button class="ok rpWa" ${pend ? (p.rows.some(x => x.vendor || p.vendor) ? '' : 'disabled') : open && p.vendor ? '' : 'disabled'}>WhatsApp</button>${pend && p.waSent ? `<div class="note">WhatsApp sent: ${Object.entries(p.waSent).map(([c, t]) => esc(c) + ' ' + esc(fmtDateTime(t))).join(', ')}</div>` : ''} <button class="rpView">Open in Day Book</button> <button class="danger rpDel" title="Delete this report (entries stay)">✕</button></td></tr>`;
   })(p)).join('');
+  rpShow();
 }
 ['#rpVendor', '#rpDate', '#rpKind', '#rpClientF'].forEach(s => $(s).addEventListener('change', renderReports));
 
@@ -4487,17 +4525,30 @@ $('#rpClNow').addEventListener('click', () => {
   const n = data.filter(r => { const d = dayKey(r.workReceivedOn); return r.client && (!c || r.client === c) && (!f || d >= f) && (!t || d <= t); });
   if (!n.length) return toast(`No work from ${c || 'any client'} received ${f || t ? 'between those dates' : 'yet'}`);
   (settings.clReports ||= []).unshift({ id: 'clr' + Date.now().toString(36), client: c, from: f, to: t, at: new Date().toISOString() });
-  $('#rpKind').value = 'client'; $('#rpClientF').value = ''; save(); renderReports();
+  $('#rpKind').value = 'client'; $('#rpClientF').value = ''; $('#rpSearch').value = ''; $('#rpMakeDlg').close(); save(); renderReports();
   const ds = n.map(r => dayKey(r.workReceivedOn)).filter(Boolean).sort();
   toast(`Client report made – ${c || 'all clients'}, ${clRpSpan({ from: f || ds[0], to: t || ds[ds.length - 1] })}, ${n.length} entries, ${fmtINR(sum(n))}`);
 });
+// Reports tabs: files, statements, currency report, profit & loss – the page opens on the files
+let rpTab = 'files', rpGo = '';
+function rpShow(t) {
+  if (t) rpTab = t;
+  document.querySelectorAll('#rpTabs button').forEach(b => b.classList.toggle('on', b.dataset.t === rpTab));
+  document.querySelectorAll('[data-rpt]').forEach(d => { d.style.display = d.dataset.rpt === rpTab ? '' : 'none'; });
+  document.querySelectorAll('#rpHelp [data-h]').forEach(d => { d.style.display = d.dataset.h === rpTab ? '' : 'none'; });
+  pageFit();
+}
+$('#rpTabs').addEventListener('click', e => { if (e.target.dataset.t) rpShow(e.target.dataset.t); });
+addEventListener('hashchange', () => { if (location.hash === '#reports') { rpShow(rpGo || 'files'); rpGo = ''; } });
+$('#rpMake').addEventListener('click', () => $('#rpMakeDlg').showModal());
+$('#rpMakeClose').addEventListener('click', () => $('#rpMakeDlg').close());
 // everything still open in the Day Book, as one pending report (status, vendor and age as the reason)
 $('#rpPendNow').addEventListener('click', () => {
   const rs = data.filter(isOpen).sort((a, b) => ageDays(b) - ageDays(a));
   if (!rs.length) return toast('Nothing pending – the Day Book is clear');
   reports.unshift({ id: 'rp' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), at: new Date().toISOString(), kind: 'pending', vendor: '', assignDate: todayISO(), downloadedAt: '',
     rows: rs.map(r => ({ ...snapRow(r), reason: [STATUS[statusOf(r)].label, r.vendor ? 'with ' + r.vendor : r.backFrom ? 'not completed by ' + r.backFrom : 'no vendor', ageDays(r) + ' days old'].join(' · ') })) });
-  save(); renderReports(); toast(`Pending report made – ${rs.length} entries, ${fmtINR(sum(rs))}`);
+  $('#rpMakeDlg').close(); save(); renderReports(); toast(`Pending report made – ${rs.length} entries, ${fmtINR(sum(rs))}`);
 });
 $('#rpRows').addEventListener('click', e => {
   const p = reports.find(x => x.id === e.target.closest('tr')?.dataset.id); if (!p) return;
@@ -4892,9 +4943,10 @@ function statementHtml(st) {
 }
 function csDates() {
   settings.csPeriod ||= 'month';
+  if (settings.csPeriod === 'since' && csSideNow() === 'v') settings.csPeriod = 'month'; // no statements are issued to vendors
   if (settings.csPeriod === 'since') [$('#csFrom').value, $('#csTo').value] = csSideNow() === 'v' ? periodDates('month') : siDates($('#csClient').value);
   else if (settings.csPeriod !== 'custom') [$('#csFrom').value, $('#csTo').value] = periodDates(settings.csPeriod);
-  document.querySelectorAll('#csQuick button').forEach(b => b.classList.toggle('on', b.dataset.q === settings.csPeriod));
+  $('#csPer').value = settings.csPeriod; document.querySelectorAll('.csDate').forEach(l => { l.style.display = settings.csPeriod === 'custom' ? '' : 'none'; });
   return [$('#csFrom').value, $('#csTo').value];
 }
 const csClients = () => [...new Set([...settings.clients, ...data.map(r => r.client), ...money.filter(m => m.kind === 'in').map(m => m.party)].filter(Boolean))].sort();
@@ -4910,7 +4962,7 @@ function renderStatement() {
   $('#csHint').textContent = vs ? 'A statement for the vendor: the work they did with their commission on each entry, money paid to them, what they collected for you, and the balance. Client names, client rates, your commission and margin are never shown. Leave From and To blank for all dates.'
     : 'A simple statement for the client: what you paid out for them with your commission on each entry, what they paid you, and what is due. Vendor names and vendor rates are never shown. Leave From and To blank for all dates.';
   const c = $('#csClient').value, st = csCurrent();
-  $('#csQuick [data-q=since]').style.display = vs ? 'none' : '';
+  $('#csPer [value=since]').hidden = vs;
   $('#csView').innerHTML = st ? statementHtml(st) : '';
   renderCurReport();
   if (st?.view) [$('#csFrom').value, $('#csTo').value] = [st.from, st.to];
@@ -5035,8 +5087,19 @@ function crTotals(rows) {
   rows.forEach(x => { const o = t[x.cur] ||= { cur: x.cur, open: 0, pay: 0, comm: 0, recd: 0, close: 0, inr: 0, n: 0 }; ['open', 'pay', 'comm', 'recd', 'close', 'inr', 'n'].forEach(k => o[k] += x[k]); });
   return Object.values(t).sort((a, b) => (a.cur !== 'INR') - (b.cur !== 'INR') || a.cur.localeCompare(b.cur)).map(o => ({ ...o, rate: o.cur !== 'INR' && o.pay ? o.inr / o.pay : 0 }));
 }
+// the currency report has its own dates
+function crDates() {
+  settings.crPeriod ||= 'month'; const q = settings.crPeriod;
+  if (q === 'fy') [$('#crFrom').value, $('#crTo').value] = [ymdOf(fyStart(new Date())), todayISO()];
+  else if (q !== 'custom') [$('#crFrom').value, $('#crTo').value] = periodDates(q);
+  $('#crPer').value = q; document.querySelectorAll('.crDate').forEach(l => { l.style.display = q === 'custom' ? '' : 'none'; });
+  const f = $('#crFrom').value, t = $('#crTo').value; $('#crPerTxt').textContent = q === 'custom' ? '' : !f && !t ? 'all dates' : f === t ? ymdToDmy(f) : `${ymdToDmy(f)} – ${ymdToDmy(t)}`;
+  return [f, t];
+}
+$('#crPer').addEventListener('change', e => { settings.crPeriod = e.target.value; save(); renderCurReport(); });
+['#crFrom', '#crTo'].forEach(s => $(s).addEventListener('change', () => { settings.crPeriod = 'custom'; save(); renderCurReport(); }));
 function renderCurReport() {
-  const [from, to] = csDates(), all = curReport(from, to);
+  const [from, to] = crDates(), all = curReport(from, to);
   const curs = [...new Set(all.map(x => x.cur))].sort((a, b) => (a !== 'INR') - (b !== 'INR') || a.localeCompare(b));
   const want = $('#crCur').value || settings.crCur || '';
   $('#crCur').innerHTML = '<option value="">All currencies</option>' + curs.map(k => `<option value="${esc(k)}">${esc(k === 'INR' ? 'INR (₹)' : k)}</option>`).join('');
@@ -5049,7 +5112,7 @@ function renderCurReport() {
   $('#crFoot').innerHTML = rows.length ? crTotals(rows).map((t, i) => `<tr class="total"><td>${i ? '' : 'Total'}</td><td>${esc(t.cur === 'INR' ? '₹ (all)' : t.cur)}</td>${line(t)}</tr>`).join('') : '';
 }
 $('#crCur').addEventListener('change', e => { settings.crCur = e.target.value; save(); renderCurReport(); });
-const crName = () => { const [from, to] = csDates(); return exportName('All clients', from, to, `Currency report${$('#crCur').value ? ' ' + $('#crCur').value : ''}`) + ' (INTERNAL)'; };
+const crName = () => { const [from, to] = crDates(); return exportName('All clients', from, to, `Currency report${$('#crCur').value ? ' ' + $('#crCur').value : ''}`) + ' (INTERNAL)'; };
 const crRowArr = (x, label) => [label ?? x.c, x.cur === 'INR' ? 'INR (all)' : x.cur, r2(Math.abs(x.open)), Math.abs(x.open) < 0.005 ? '' : x.open > 0 ? 'Due' : 'Advance', r2(x.pay), r2(x.comm), r2(x.recd), r2(Math.abs(x.close)), Math.abs(x.close) < 0.005 ? 'Settled' : x.close > 0 ? 'Due' : 'Advance', x.cur === 'INR' ? '' : r2(x.inr), x.rate ? r2(x.rate) : ''];
 const CR_HEAD = ['Client', 'Currency', 'Opening', '', 'Paid out', 'Commission', 'Received', 'Closing', '', 'Paid out Rs.', 'Avg rate'];
 $('#crXlsx').addEventListener('click', () => crExport('xlsx'));
@@ -5057,7 +5120,7 @@ $('#crCsv').addEventListener('click', () => crExport('csv'));
 function crExport(kind) {
   if (kind === 'xlsx' && typeof XLSX === 'undefined') return toast('The Excel tool could not load – check the internet connection and reload');
   if (!crLast.length) return toast('Nothing to export');
-  const [from, to] = csDates();
+  const [from, to] = crDates();
   const aoa = [CR_HEAD, ...crLast.map(x => crRowArr(x)), ...crTotals(crLast).map(t => crRowArr(t, 'TOTAL')), [],
     ...listDetails({ title: 'Client-wise currency report', client: 'All clients', from, to: to || todayISO(), sub: [$('#crCur').value, 'each payment at its own rate'].filter(Boolean).join(' · ') }).map(t => [t])];
   if (kind === 'csv') return saveCsv(aoa, crName() + '.csv');
@@ -5066,7 +5129,7 @@ function crExport(kind) {
 }
 $('#crPdf').addEventListener('click', () => {
   if (!crLast.length) return toast('Nothing to print');
-  const [from, to] = csDates(), n = v => Number(v || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const [from, to] = crDates(), n = v => Number(v || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const bal = (v) => Math.abs(v) < 0.005 ? 'settled' : `${n(Math.abs(v))} ${v > 0 ? 'due' : 'adv.'}`;
   const arr = (x, first) => [first, x.cur === 'INR' ? 'Rs. (all)' : x.cur, bal(x.open), x.pay ? n(x.pay) : '', x.comm ? n(x.comm) : '', x.recd ? n(x.recd) : '', bal(x.close), x.cur === 'INR' ? '' : n(x.inr), x.rate ? fmtNum(r2(x.rate)) : ''];
   const T = crTotals(crLast);
@@ -5087,7 +5150,7 @@ function plDates() {
   if (q === 'fy') [$('#plFrom').value, $('#plTo').value] = [ymdOf(fyStart(d)), ymdOf(d)];
   else if (q === 'lastfy') { const s = fyStart(d); [$('#plFrom').value, $('#plTo').value] = [ymdOf(new Date(s.getFullYear() - 1, 3, 1)), ymdOf(new Date(s.getFullYear(), 2, 31))]; }
   else if (q !== 'custom') [$('#plFrom').value, $('#plTo').value] = periodDates(q);
-  document.querySelectorAll('#plQuick button').forEach(b => b.classList.toggle('on', b.dataset.q === q));
+  $('#plPer').value = q; document.querySelectorAll('.plDate').forEach(l => { l.style.display = q === 'custom' ? '' : 'none'; });
   const from = $('#plFrom').value || '', to = $('#plTo').value || todayISO();
   // the comparative (previous) period
   let pf = '', pt = '';
@@ -5198,7 +5261,7 @@ function renderPL() {
     <ol class="note" style="margin:10px 0 0 18px;padding:0">${PL_NOTES.map(n => `<li>${esc(n)}</li>`).join('')}</ol></div>`;
 }
 $('#plView').addEventListener('click', e => { if (e.target.dataset.v) { settings.plView = e.target.dataset.v; save(); renderPL(); } });
-$('#plQuick').addEventListener('click', e => { if (e.target.dataset.q) { settings.plPeriod = e.target.dataset.q; save(); renderPL(); } });
+$('#plPer').addEventListener('change', e => { settings.plPeriod = e.target.value; save(); renderPL(); });
 ['#plFrom', '#plTo'].forEach(s => $(s).addEventListener('change', () => { settings.plPeriod = 'custom'; save(); renderPL(); }));
 $('#plParty').addEventListener('change', e => { (settings.plParty ||= {})[settings.plView] = e.target.value; save(); renderPL(); });
 $('#plOut').addEventListener('click', e => { const tr = e.target.closest('tr[data-p]'); if (!tr) return; (settings.plParty ||= {})[settings.plView] = tr.dataset.p; save(); renderPL(); });
@@ -5353,7 +5416,7 @@ let csLastSt = null;
 const csFor = (c, from, to) => settings.csPeriod === 'since' ? clientStatement(c, ...siDates(c), { base: siLast(c) }) : clientStatement(c, from, to);
 const csCurrent = () => { const [from, to] = csDates(), c = $('#csClient').value, v = csSideNow() === 'c' && siOpen?.c === c && siList(c).find(x => x.id === siOpen.id); return !c ? null : csSideNow() === 'v' ? vendorStatement(c, from, to) : v ? siView(c, v) : csFor(c, from, to); };
 $('#csSide').addEventListener('click', e => { if (e.target.dataset.s) { siOpen = null; settings.csSide = e.target.dataset.s; save(); renderStatement(); } });
-$('#csQuick').addEventListener('click', e => { if (e.target.dataset.q) { siOpen = null; settings.csPeriod = e.target.dataset.q; save(); renderStatement(); } });
+$('#csPer').addEventListener('change', e => { siOpen = null; settings.csPeriod = e.target.value; save(); renderStatement(); });
 ['#csFrom', '#csTo'].forEach(s => $(s).addEventListener('change', () => { siOpen = null; settings.csPeriod = 'custom'; save(); renderStatement(); }));
 $('#csClient').addEventListener('change', e => { siOpen = null; if (csSideNow() === 'v') settings.csLastV = e.target.value; else settings.csLast = e.target.value; save(); renderStatement(); });
 $('#csPdf').addEventListener('click', () => { const st = csCurrent(); if (st) { statementPdf(st); siAsk([st], 'PDF'); } });
@@ -6670,12 +6733,12 @@ function arShow(t) {
 }
 // the entries table (Accounts Receivable, Accounts Payable) takes the rest of the screen
 function pageFit() {
-  ['#arRecWrap', '#payWrap', '#regWrap'].forEach(s => { const w = $(s); if (w.offsetParent) w.style.setProperty('--arH', Math.round(Math.max(innerHeight - (w.getBoundingClientRect().top + scrollY) - 16, innerHeight * .6)) + 'px'); });
+  ['#arRecWrap', '#payWrap', '#regWrap', '#rpWrap', '#crWrap'].forEach(s => { const w = $(s); if (w.offsetParent) w.style.setProperty('--arH', Math.round(Math.max(innerHeight - (w.getBoundingClientRect().top + scrollY) - 16, innerHeight * .6)) + 'px'); });
 }
 addEventListener('resize', pageFit);
 addEventListener('hashchange', () => { if (location.hash === '#receivable' && arTab !== 'rec') { arTab = 'rec'; renderReceivable(); } });
 $('#arTabs').addEventListener('click', e => { if (e.target.dataset.t) { arTab = e.target.dataset.t; renderReceivable(); } });
-['#arHelp', '#payHelp'].forEach(s => $(s + 'Btn').addEventListener('click', () => { const h = $(s); h.hidden = !h.hidden; $(s + 'Btn').setAttribute('aria-expanded', !h.hidden); pageFit(); }));
+['#arHelp', '#payHelp', '#rpHelp'].forEach(s => $(s + 'Btn').addEventListener('click', () => { const h = $(s); h.hidden = !h.hidden; $(s + 'Btn').setAttribute('aria-expanded', !h.hidden); pageFit(); }));
 document.addEventListener('click', e => document.querySelectorAll('.fMenu[open]').forEach(f => { if (!f.contains(e.target) || e.target.closest('button')) f.open = false; }));
 document.querySelectorAll('.fMenu').forEach(f => f.addEventListener('keydown', e => { if (e.key === 'Escape' && f.open) { f.open = false; f.querySelector('summary').focus(); } }));
 // verify receipts: from now on they count, and settle the client's Accounts Payable entries oldest first
@@ -7627,7 +7690,7 @@ document.querySelector('[data-page="summary"]').addEventListener('click', e => {
   else if (k === 'returned') goRegister({ status: 'returned' }, 'daybook');
   else if (k === 'verify') { $('#arSearch').value = ''; $('#arVer').value = 'no'; settings.arPeriod = 'all'; save(); location.hash = '#receivable'; }
   else if (k === 'client') { settings.clLast = v; save(); location.hash = '#accounts'; setTimeout(() => $('#clClient')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 200); }
-  else if (k === 'vendor' || k === 'pl') { settings.plView = k === 'pl' ? v : 'v'; if (k === 'vendor') (settings.plParty ||= {}).v = v; save(); location.hash = '#reports'; setTimeout(() => $('#plView')?.scrollIntoView({ behavior: 'smooth' }), 150); }
+  else if (k === 'vendor' || k === 'pl') { settings.plView = k === 'pl' ? v : 'v'; if (k === 'vendor') (settings.plParty ||= {}).v = v; rpGo = 'pl'; save(); if (location.hash === '#reports') rpShow('pl'); else location.hash = '#reports'; }
 });
 $('#exPdf').addEventListener('click', () => exportAs('pdf', applyCopy(exSpec(), 'internal')));
 $('#exXlsx').addEventListener('click', () => exportAs('xlsx', applyCopy(exSpec(), 'internal')));

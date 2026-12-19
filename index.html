@@ -728,6 +728,7 @@
       <input type="file" id="fileIn" accept=".xlsx,.xls,.csv,.pdf" multiple hidden>
       <input type="file" id="folderIn" webkitdirectory multiple hidden>
       <span class="grow"></span>
+      <select id="apBy" title="Which date the period goes by" aria-label="Date type" autocomplete="off" style="display:none"><option value="">Work completed on</option><option value="recv">Work received on</option></select>
       <label class="note apDate" style="display:none">From <input type="date" id="apFrom" autocomplete="off"></label>
       <label class="note apDate" style="display:none">To <input type="date" id="apTo" autocomplete="off"></label>
       <select id="apPer" title="Period" aria-label="Period" autocomplete="off" style="display:none"><option value="today">Today</option><option value="month">This month</option><option value="lastmonth">Last month</option><option value="all">All dates</option><option value="custom">Choose dates…</option></select>
@@ -744,8 +745,8 @@
     </div>
     <div class="note helpBox" id="payHelp" hidden>
       <div data-m="daybook"><b>Upload:</b> drop a client folder or files anywhere on this page, or use the buttons. Excel, CSV or PDF order sheets. The folder name becomes the Client (a folder named by date, e.g. 2026-12-07, gives the Work Received date instead). Order IDs in the file are kept.<br><b>Ticked entries:</b> tick one or more and the filters change to the tools for them – status, vendor, client, rate, order numbers. “Clear” brings the filters back.<br><b>Rate:</b> CAD etc.: ₹ ÷ rate = CAD amount · INR: the rate is the commission % (0.5 = 0.5%).</div>
-      <div data-m="payable"><b>What is here:</b> work the vendor has confirmed paying (Done or part paid). Until then it stays in the Day Book. Click a vendor in Vendor balances to see only theirs.<br><b>Dates:</b> the period at the top goes by the Confirmed on date. The list, its totals and the files follow it. Vendor balances and Total payable do not: they are what you owe now. A search looks in all dates.<br><b>Upload paid entries:</b> your filled-in file (Status = Done, Done on, UTR, Vendor…). Entries already in the Day Book are marked Done; new ones are added as paid.</div>
-      <div data-m="ledger"><b>Entries:</b> work that is closed – done, cancelled, reassigned or given twice. Tick entries to change their status or numbers.<br><b>Dates:</b> the period at the top goes by the day the entry was closed. A search looks in all dates. Daily balance has its own dates.<br><b>Daily balance:</b> what came in and went out each day, with the opening and closing balance.</div>
+      <div data-m="payable"><b>What is here:</b> work the vendor has confirmed paying (Done or part paid). Until then it stays in the Day Book. Click a vendor in Vendor balances to see only theirs.<br><b>Dates:</b> <b>Work completed on</b> is the Confirmed on date; <b>Work received on</b> is the day the work came in. The period goes by the one you choose. The list, its totals and the files follow it. Vendor balances and Total payable do not: they are what you owe now. A search looks in all dates.<br><b>Upload paid entries:</b> your filled-in file (Status = Done, Done on, UTR, Vendor…). Entries already in the Day Book are marked Done; new ones are added as paid.</div>
+      <div data-m="ledger"><b>Entries:</b> work that is closed – done, cancelled, reassigned or given twice. Tick entries to change their status or numbers.<br><b>Dates:</b> <b>Work completed on</b> is the day the entry was done or closed; <b>Work received on</b> is the day the work came in. The period goes by the one you choose. Work still pending is in the Day Book. A search looks in all dates. Daily balance has its own dates.<br><b>Daily balance:</b> what came in and went out each day, with the opening and closing balance.</div>
     </div>
     <div id="ledgerTop">
     <div class="toolbar" style="margin-top:8px">
@@ -2689,8 +2690,10 @@ document.addEventListener('keydown', e => {
 
 // ---------- Accounts Payable: one line per confirmed payment (full, part, or a reversal when it came back) ----------
 // the period of the list: Accounts Payable by the Confirmed on date (settings.apPeriod, apDates = [from, to] for Choose dates…),
-// Ledger entries by the day they were closed (settings.lePeriod, leDates)
-const perK = () => mode === 'ledger' ? ['lePeriod', 'leDates'] : ['apPeriod', 'apDates'];
+// Ledger entries by the day they were closed (settings.lePeriod, leDates). settings.apBy / leBy = 'recv': by the Work received date instead
+const perK = () => mode === 'ledger' ? ['lePeriod', 'leDates', 'leBy'] : ['apPeriod', 'apDates', 'apBy'];
+const byRecv = () => settings[perK()[2]] === 'recv';
+const payDay = e => byRecv() ? receivedDay(e.r) : e.day;
 const closedDay = r => dayKey(lastEvent(r)?.on) || dayKey(r.doneOn);
 var apAll = false; // opened from a link (a vendor's balance, payments without a UTR…): all dates, without changing the period chosen here
 function apDates() {
@@ -2700,12 +2703,14 @@ function apDates() {
 }
 function apShow() {
   const [kp, kd] = perK(), sq = !!$('#search').value.trim(), p = sq || apAll ? 'all' : settings[kp] || 'month', on = mode !== 'daybook' && payTab === 'ent';
-  $('#apPer').title = mode === 'ledger' ? 'Period – by the day the entry was closed' : 'Period – by the Confirmed on date';
+  $('#apPer').title = byRecv() ? 'Period – by the Work received date' : mode === 'ledger' ? 'Period – by the day the entry was closed' : 'Period – by the Confirmed on date';
+  $('#apBy').style.display = on ? '' : 'none'; $('#apBy').value = byRecv() ? 'recv' : ''; $('#apBy').disabled = sq;
   $('#apPer').style.display = on ? '' : 'none'; $('#apPer').value = p; $('#apPer').disabled = sq;
   document.querySelectorAll('.apDate').forEach(l => { l.style.display = on && p === 'custom' ? '' : 'none'; });
   if (p === 'custom') [$('#apFrom').value, $('#apTo').value] = settings[kd] || ['', ''];
   $('#apSrchNote').hidden = !(on && sq);
 }
+$('#apBy').addEventListener('change', e => { settings[perK()[2]] = e.target.value; save(); renderRegister(); });
 $('#apPer').addEventListener('change', e => {
   const v = e.target.value, [kp, kd] = perK(); if (v === 'custom') settings[kd] = apDates(); // starts with the dates shown until now
   settings[kp] = v; apAll = false; save(); renderRegister(); });
@@ -2716,8 +2721,8 @@ function payableLines(per = apDates()) {
     fb = $('#fBank').value, fpm = $('#fPay').value, fcu = $('#fCur').value;
   const ST = fs === 'cpaid' || fs === 'cdue' ? clientSettlement() : null;
   return acctEntries(true).filter(e => {
-    const r = e.r;
-    if ((pf && e.day < pf) || (pt && e.day > pt)) return false;
+    const r = e.r, day = payDay(e);
+    if ((pf && day < pf) || (pt && day > pt)) return false;
     if (fs === 'noutr' && !e.noUtr) return false;
     if (fs === 'cpaid' && !(ST.get(e.ev)?.due < 0.01)) return false; // the client has paid for it (verified receipts, oldest first)
     if (fs === 'cdue' && !(ST.get(e.ev)?.due >= 0.01)) return false;
@@ -2740,9 +2745,9 @@ function payableLines(per = apDates()) {
 }
 function renderPayable() {
   const per = apDates(), L = payableLines(per), ST = clientSettlement();
-  const out = per[0] || per[1] ? payableLines(['', '']).filter(e => e.noUtr && !e.rev && ((per[0] && e.day < per[0]) || (per[1] && e.day > per[1]))).length : 0; // without a UTR, outside these dates
+  const out = per[0] || per[1] ? payableLines(['', '']).filter(e => e.noUtr && !e.rev && ((per[0] && payDay(e) < per[0]) || (per[1] && payDay(e) > per[1]))).length : 0; // without a UTR, outside these dates
   $('#payEmpty').style.display = L.length ? 'none' : 'block';
-  srShow('#reg', '#search', REG_F, '#payEmpty', per[0] || per[1] ? 'Nothing confirmed by vendors in these dates. Choose “All dates” at the top to see every entry.' : 'Nothing confirmed by vendors matches the filters. Mark work Done (or Part paid) in the Day Book when the vendor confirms.');
+  srShow('#reg', '#search', REG_F, '#payEmpty', per[0] || per[1] ? (byRecv() ? 'No paid entries have a Work received date in these dates (work still pending is in the Day Book).' : 'Nothing was completed by vendors in these dates.') + ' Choose “All dates” at the top to see every entry.' : 'Nothing confirmed by vendors matches the filters. Mark work Done (or Part paid) in the Day Book when the vendor confirms.');
   $('#empty').style.display = 'none';
   const n = v => `<td class="num"${v < 0 ? ' style="color:var(--bad)"' : ''}>${fmtINR(v)}</td>`;
   // has the client paid for this payment? (verified receipts in Accounts Receivable, oldest payment first)
@@ -2759,7 +2764,7 @@ function renderPayable() {
     const fxNote = !isFxEntry(r) ? '' : `<div class="note mono">${e.part ? '' : (e.rev ? '− ' : '') + esc(entryFxBoth(r))}</div>` +
       (e.vendor && e.fx ? `<div class="note">vendor ${fmtINR(e.vAmount)}</div>` : '');
     const type = e.rev ? '<span class="pill twice">Returned (−)</span>' : e.part ? '<span class="pill returned">Part</span>' : '<span class="pill done">Full</span>';
-    return `<tr data-id="${r.id}"${e.rev ? ' style="background:#fff6f6"' : e.noUtr ? ' style="background:#fff8e6"' : ''}><td>${dowTag(e.ev.on)}${esc(fmtDate(new Date(e.ev.on)))}</td><td>${esc(r.client)}</td><td>${esc(r.orderNumber)}</td>
+    return `<tr data-id="${r.id}"${e.rev ? ' style="background:#fff6f6"' : e.noUtr ? ' style="background:#fff8e6"' : ''}><td>${dowTag(e.ev.on)}${esc(fmtDate(new Date(e.ev.on)))}${byRecv() ? `<div class="note">received ${esc(ymdToDmy(receivedDay(r)))}</div>` : ''}</td><td>${esc(r.client)}</td><td>${esc(r.orderNumber)}</td>
       <td>${esc(r.name)}</td><td class="mono">${esc(payModeOf(r) === 'bank' ? r.accountNumber : payText(r))}</td><td>${esc(e.vendor ? vendorLabel(e.vendor) : 'own company')}</td><td>${type}${clientPaid(e)}</td>
       ${n(e.amount).replace('</td>', fxNote + '</td>')}${n(e.cComm)}${n(e.vComm)}<td class="num" style="color:${mg < 0 ? 'var(--bad)' : 'var(--ok)'}">${fmtINR(mg)}${e.fx ? `<div class="note">incl. rate ${fmtINR(e.fx)}</div>` : ''}</td>
       <td>${esc(e.ev.company || '')}${e.ev.mode ? `<div class="note">${esc(PAYMODES[e.ev.mode] || '')}</div>` : ''}</td>
@@ -2820,7 +2825,7 @@ function filtered(allDates) {
     else if (mode === 'ledger' ? isOpen(r) : !isOpen(r)) return false; // Day Book: open work only (pending, part paid, returned) – once paid it moves to Accounts Payable
     if (fa && mode === 'daybook' && ageBucket(r) !== fa) return false;
     if (mode === 'ledger') {
-      const fco = $('#fCompany').value, day = closedDay(r);
+      const fco = $('#fCompany').value, day = byRecv() ? receivedDay(r) : closedDay(r);
       if (fco && r.company !== fco) return false;
       if ((pf && day < pf) || (pt && day > pt)) return false;
     }
@@ -2952,7 +2957,7 @@ function renderRegister() {
   const rows = filtered();
   $('#empty').style.display = rows.length ? 'none' : 'block';
   srShow('#reg', '#search', REG_F, '#empty', !data.length ? (mode === 'daybook' ? 'No records yet. Upload a client folder or file above.' : payable ? 'Nothing confirmed by vendors yet.' : 'No ledger entries yet.')
-    : mode === 'daybook' ? 'Nothing pending matches the filters.' : payable ? 'Nothing confirmed by vendors matches the filters. Mark work Done (or Part paid) in the Day Book when the vendor confirms.' : apDates().some(Boolean) ? 'No entries were closed in these dates. Choose “All dates” at the top to see every entry.' : 'No ledger entries match the filters. Entries appear here once their status is Done, Cancelled, Given twice or Recovered.');
+    : mode === 'daybook' ? 'Nothing pending matches the filters.' : payable ? 'Nothing confirmed by vendors matches the filters. Mark work Done (or Part paid) in the Day Book when the vendor confirms.' : apDates().some(Boolean) ? (byRecv() ? 'No closed entries have a Work received date in these dates (work still pending is in the Day Book).' : 'No entries were completed or closed in these dates.') + ' Choose “All dates” at the top to see every entry.' : 'No ledger entries match the filters. Entries appear here once their status is Done, Cancelled, Given twice or Recovered.');
   $('#rows').innerHTML = rows.map(r => {
     const p = isOpen(r) ? problems(r) : [];
     const st = statusOf(r), le = lastEvent(r);
@@ -5964,8 +5969,8 @@ function registerSpec(copy = copyOf('#copyFor')) {
     const cur = {}; C.forEach(e => { if (e.cur && e.rate) cur[e.cur] = (cur[e.cur] || 0) + e.cad; });
     const S = k => C.reduce((s, e) => s + (e[k] || 0), 0);
     const amt = copy === 'vendor' ? 'vAmount' : 'amount'; // a vendor sees the rupees at their own rate, never the client's
-    const client = clientOf(L.map(e => e.r.client), $('#fClient').value), [from, to] = spanOf(L.map(e => e.day));
-    return applyCopy({ title: 'Accounts Payable', client, from, to, sub: [regFilterText(copy) || 'All', `${eCount(L)} payments`].join(' · '), file: exportName(copy === 'vendor' ? vendorLabel(vend) : client, from, to, 'Accounts Payable'), right: [7, 8, 9, 10, 11, 12],
+    const client = clientOf(L.map(e => e.r.client), $('#fClient').value), per = apDates(), rc = byRecv() && per.some(Boolean), [from, to] = spanOf(L.map(e => rc ? receivedDay(e.r) : e.day));
+    return applyCopy({ title: 'Accounts Payable', client, from, to, sub: [rc && `Work received ${periodTxt(...per)}`, regFilterText(copy) || 'All', `${eCount(L)} payments`].filter(Boolean).join(' · '), file: exportName(copy === 'vendor' ? vendorLabel(vend) : client, from, to, 'Accounts Payable'), right: [7, 8, 9, 10, 11, 12],
       head: ['Confirmed on', 'Client', 'Order', 'Name', 'Account / UPI', 'Vendor', 'Type', 'Amount Rs.', 'Rate', 'In currency', 'Comm earned', 'Comm payable', 'Margin', 'Company', 'UTR'],
       body: L.map(e => { const r = e.r; return [fmtDate(new Date(e.ev.on)), r.client, r.orderNumber || '', r.name, payModeOf(r) === 'bank' ? r.accountNumber : payText(r), e.vendor ? vendorLabel(e.vendor) : 'own company',
         e.rev ? 'Returned (-)' : e.part ? 'Part' : 'Full', pdfNum(e[amt]), e.rate ? fmtNum(e.rate) : '', e.cur && e.rate ? `${e.cur} ${pdfNum(e.cad)}` : '',

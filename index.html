@@ -362,6 +362,17 @@
   #csMonths button { padding: 4px 10px; font-size: 13px; font-weight: 600; } #csMonths button.next { border-color: var(--accent); color: var(--accent); } #csMonths button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
   #emBox { position: fixed; z-index: 60; max-width: calc(100vw - 8px); max-height: 264px; overflow: auto; background: #fff; color: #1a1f2b; border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 8px 24px rgba(0, 0, 0, .18); padding: 4px; font-size: 14px; } #emBox[hidden] { display: none; }
   #emBox div { padding: 8px 10px; border-radius: 6px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } #emBox div:hover, #emBox div.on { background: #e3ebff; }
+  #tsPrWrap { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px; background: #eef1f6; cursor: pointer; } #tsPrWrap.on { background: #fff1d6; color: #7a4b00; } #tsPrWrap input { width: auto; margin: 0; }
+  #tsBox { max-width: 860px; }
+  .tsBig { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; } .tsBig button { min-height: 130px; font-size: 26px; font-weight: 700; border-radius: 14px; color: #fff; border: 0; } .tsBig small { display: block; font-size: 13px; font-weight: 400; margin-top: 4px; }
+  .tsBig [data-v="pay"] { background: #b4441f; } .tsBig [data-v="in"] { background: #17803d; }
+  .tsBtns { display: flex; flex-wrap: wrap; gap: 10px; } .tsBtns button { min-height: 48px; padding: 10px 18px; font-size: 16px; font-weight: 600; border-radius: 10px; max-width: 100%; overflow-wrap: anywhere; }
+  .tsBtns.c button { background: #edf4ff; border-color: #c3d6f8; } .tsBtns.v button { background: #fff4e8; border-color: #f3d2ab; } .tsBtns button.new { background: #fff; border-style: dashed; } .tsBtns button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+  #tsChips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; } #tsChips button { border-radius: 999px; padding: 6px 14px; text-align: left; } #tsChips button span { color: var(--muted); } #tsChips button.now { border-color: var(--accent); }
+  .tsCard { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 18px; } .tsCard h3 { margin: 0 0 12px; font-size: 17px; } .tsCard .f { margin-top: 14px; }
+  .tsCard input.big { font-size: 24px; padding: 10px 14px; width: 100%; max-width: 320px; font-weight: 600; } .tsRow { display: flex; flex-wrap: wrap; gap: 12px 18px; align-items: end; } .tsRow > div { flex: 1 1 200px; max-width: 320px; }
+  .tsGo { min-height: 48px; padding: 10px 26px; font-size: 16px; margin-top: 16px; } #tsSum { margin-top: 16px; padding: 12px 14px; border-radius: 10px; background: #f3f6fb; font-size: 16px; overflow-wrap: anywhere; }
+  .tsDone { margin-bottom: 14px; padding: 12px 14px; border-radius: 10px; background: #e5f6ea; display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; } .tsDone.pr { background: #fff1d6; }
   .chips { display: flex; flex-wrap: wrap; gap: 6px; }
   .chip { background: #eef1f6; border-radius: 999px; padding: 3px 6px 3px 12px; display: inline-flex; align-items: center; gap: 6px; }
   .chip button { border: 0; background: none; padding: 0 4px; color: var(--muted); }
@@ -389,6 +400,7 @@
         <a href="#daybook" data-nav="daybook">Day Book</a>
         <a href="#cashbook" data-nav="cashbook">Cash Book</a>
         <a href="#ledger" data-nav="ledger">Ledger</a>
+        <a href="#testing" data-nav="testing">Testing</a>
       </div>
     </div>
     <div class="navGrp">
@@ -536,6 +548,13 @@
       <div><div class="toolbar" style="margin:0; height:36px; flex-wrap:nowrap"><h3 class="grow">By <span id="ivByLbl">day</span></h3><div class="seg" id="ivBy"><button data-b="day">Day</button><button data-b="month">Month</button></div></div><div class="tablewrap"><table id="ivByDay"></table></div></div>
     </div>
     <div class="note" style="margin-top:8px">Profit = value of the sale − average cost − fees. Margin % = profit ÷ cost. A swap makes no profit by itself: its cost (and fees) move into the currency you get, so the profit shows when you sell that.</div>
+  </section>
+
+  <!-- quick entry with buttons: Pay (→ Day Book, pending) or Receive (→ Accounts Receivable, to verify) -->
+  <section data-page="testing">
+    <div class="toolbar"><h2 style="margin:0; font-size:18px">Testing</h2><span class="grow"></span>
+      <label id="tsPrWrap"><input type="checkbox" id="tsPr"> <b>Practice</b> <span id="tsPrTxt"></span></label></div>
+    <div id="tsBox"></div>
   </section>
 
   <section data-page="cashbook">
@@ -2057,7 +2076,7 @@ function route() {
     document.querySelectorAll('.stab').forEach(s => s.classList.toggle('show', s.dataset.stab === t));
     document.querySelectorAll('#setTabs a').forEach(a => a.classList.toggle('active', a.dataset.stab === t));
   }
-  const valid = ['summary','dashboard','daybook','cashbook','inventory','payable','receivable','ledger','accounts','bankbook','reports','settings'].includes(page) ? page : 'summary';
+  const valid = ['summary','dashboard','daybook','cashbook','testing','inventory','payable','receivable','ledger','accounts','bankbook','reports','settings'].includes(page) ? page : 'summary';
   const section = ['daybook','payable','ledger'].includes(valid) ? 'register' : valid;
   if (section === 'register' && mode !== valid) { // switching Day Book <-> Ledger: start with clear filters
     mode = valid; apAll = false;
@@ -3217,6 +3236,145 @@ document.addEventListener('keydown', e => {
 }, true);
 emBox.addEventListener('mousedown', e => e.preventDefault()); // the box keeps the cursor
 emBox.addEventListener('click', e => { const d = e.target.closest('[data-i]'); if (d) emPick(+d.dataset.i); });
+
+// ---------- Testing page: an entry made with buttons, one step at a time ----------
+// Pay = a pending Day Book entry (the note is its name); Receive = a receipt to verify. Practice: nothing is saved (settings.tsReal turns it off)
+const tsNew = () => ({ kind: '', c: '', isNew: false, on: '', cur: '', inInr: false, amt: '', rate: '', amtOk: false, v: null, note: '', at: '', pick: false, more: false, add: false, find: '' });
+let ts = tsNew(), tsLast = null; // tsLast: the last thing saved, for Undo
+const TS_STEPS = ['kind', 'c', 'on', 'amt', 'v', 'note'];
+const tsHas = k => k === 'kind' ? !!ts.kind : k === 'c' ? !!ts.c : k === 'on' ? !!ts.on : k === 'amt' ? ts.amtOk : k === 'v' ? ts.v !== null : false;
+const tsAt = () => ts.at || TS_STEPS.find(k => !tsHas(k));
+const tsRate = cur => +(cur === 'USDT' ? settings.lastUsdtRate : settings.fxRates?.[cur]) || '';
+// the client's own currencies, the usual one first: the currency of their last entry (or receipt), else as set for them
+function tsCurs() {
+  const c = ts.c, co = coOf(c); if (co) return [co];
+  const used = clientCurList(c), known = settings.usualCur?.[c] || USUAL_DEF[c.toUpperCase()], comm = chargeBy(c) === 'comm';
+  const last = ts.kind === 'pay' ? data.filter(r => r.client === c).sort((a, b) => String(a.importedAt || '').localeCompare(String(b.importedAt || ''))).pop() : money.filter(m => m.kind === 'in' && m.party === c).sort((a, b) => String(a.at || '').localeCompare(String(b.at || ''))).pop();
+  const first = last ? (ts.kind === 'pay' ? (isFxEntry(last) ? last.cur : 'INR') : fxOf(last)?.cur || 'INR') : comm ? 'INR' : known || used[0] || (ts.kind === 'pay' ? defCur() : rcCur());
+  return [...new Set([first, ...used, known, 'INR', ...(ts.isNew ? [defCur(), rcCur()] : [])].filter(Boolean))];
+}
+function tsSetCur(cur) { if (ts.cur === cur) return; ts.cur = cur; ts.rate = cur === 'INR' ? '' : tsRate(cur); ts.inInr = false; ts.amtOk = false; }
+// the amount typed, in the currency and in ₹
+function tsAmt() {
+  const a = parseFloat(ts.amt) || 0, rt = parseFloat(ts.rate) || 0; if (ts.cur === 'INR') return { inr: r2(a), q: 0, rt: 0 };
+  return ts.inInr ? { inr: r2(a), q: rt ? r2(a / rt) : 0, rt } : { inr: rt ? r2(a * rt) : 0, q: a, rt };
+}
+const tsAmtTxt = () => { const x = tsAmt(); return ts.cur === 'INR' ? `INR ${fmtNum(x.inr)}` : `${ts.cur} ${fmtNum(x.q)} @ ${fmtNum(x.rt)} = ${fmtINR(x.inr)}`; };
+const tsVend = () => ts.v ? vendorLabel(ts.v) : ts.kind === 'pay' ? 'No vendor yet' : 'Collected by me';
+const tsSumTxt = () => [ts.kind === 'pay' ? 'Pay' : 'Receive', ts.c, ymdToDmy(ts.on), tsAmtTxt(), tsVend(), ts.note.trim()].filter(Boolean).join(' · ');
+function renderTs(force) {
+  const pr = !settings.tsReal; $('#tsPr').checked = pr; $('#tsPrWrap').classList.toggle('on', pr); $('#tsPrTxt').textContent = pr ? 'on – nothing is saved' : 'off – entries are saved';
+  if (!force && $('#tsBox').contains(document.activeElement) && document.activeElement.matches('input')) return; // typing: leave the box alone
+  const k = tsAt(), B = (v, t, cls = '', a = 'pick') => `<button type="button" data-a="${a}" data-v="${esc(v)}" class="${cls}">${esc(t)}</button>`, pay = ts.kind === 'pay';
+  const chip = { kind: () => ['', pay ? 'Pay' : 'Receive'], c: () => ['Client', ts.c + (ts.isNew ? ' (new)' : '')], on: () => ['Date', ymdToDmy(ts.on)], amt: () => ['Amount', tsAmtTxt()], v: () => [pay ? 'Vendor' : 'Collected by', ts.v ? vendorLabel(ts.v) : pay ? 'No vendor yet' : 'Me'] };
+  const chips = TS_STEPS.filter(s => tsHas(s)).map(s => { const [l, t] = chip[s](); return `<button type="button" data-a="go" data-v="${s}" class="${s === k ? 'now' : ''}" title="Click to change">${l ? `<span>${l}:</span> ` : ''}<b>${esc(t)}</b></button>`; }).join('');
+  let h = '';
+  if (k === 'kind') h = (tsLast ? `<div class="tsDone${tsLast.pr ? ' pr' : ''}" role="status"><span><b>${tsLast.pr ? 'Practice only – not saved:' : 'Saved:'}</b> ${esc(tsLast.txt)}${tsLast.more ? `<br><span class="note">${esc(tsLast.more)}</span>` : ''}</span>${tsLast.pr ? '' : '<button type="button" data-a="undo">Undo</button>'}</div>` : '') +
+    `<div class="tsBig"><button type="button" data-a="pick" data-v="pay">Pay<small>Work to pay for a client</small></button><button type="button" data-a="pick" data-v="in">Receive<small>Money from a client</small></button></div>`;
+  else if (k === 'c') {
+    const L = settings.clients.filter(c => !ts.find || c.toLowerCase().includes(ts.find.toLowerCase()));
+    h = `<h3>Which client?</h3>${settings.clients.length > 20 ? `<input id="tsFind" placeholder="Search client…" autocomplete="off" value="${esc(ts.find)}" style="margin-bottom:12px; max-width:320px">` : ''}
+      <div class="tsBtns c">${L.map(c => B(c, c, c === ts.c ? 'on' : '')).join('')}${pay ? '' : B('', '+ New client', 'new', 'add')}</div>${!settings.clients.length && pay ? '<p class="note">No clients yet – add them in Settings → Clients.</p>' : ''}
+      ${ts.add ? `<label class="f">New client name</label><div class="tsRow"><div><input id="tsNewC" autocomplete="off"></div><button type="button" class="primary" data-a="addOk" style="min-height:40px">Add</button></div>` : ''}`;
+  } else if (k === 'on') {
+    const t = todayISO(), y = prevDay(t), own = ts.on && ts.on !== t && ts.on !== y;
+    h = `<h3>${pay ? 'Work received on' : 'Received on'}</h3><div class="tsBtns">${B(t, 'Today', ts.on === t ? 'on' : '')}${B(y, 'Yesterday', ts.on === y ? 'on' : '')}${B('', 'Choose date…', ts.pick || own ? 'on' : '', 'pickDay')}</div>
+      ${ts.pick || own ? `<label class="f">Date</label><div class="tsRow"><div><input type="date" max="2099-12-31" id="tsOn" value="${own ? ts.on : ''}"></div><button type="button" class="primary" data-a="dayOk" style="min-height:40px">Next</button></div>` : ''}`;
+  } else if (k === 'amt') {
+    const C = tsCurs(); if (!ts.cur) tsSetCur(C[0]); const own = C.includes(ts.cur) ? C : [...C, ts.cur], rest = curs().map(x => x.c).filter(x => !own.includes(x)), fx = ts.cur !== 'INR';
+    h = `<h3>Currency and amount</h3><div class="tsBtns">${own.map(c => B(c, c, c === ts.cur ? 'on' : '', 'cur')).join('')}${coOf(ts.c) || !rest.length ? '' : ts.more ? rest.map(c => B(c, c, 'new', 'cur')).join('') : B('', 'Other…', 'new', 'more')}</div>
+      <div class="tsRow" style="margin-top:14px"><div><label class="f" for="tsAmt" style="margin-top:0">Amount in ${fx && !ts.inInr ? esc(ts.cur) : '₹'}${fx ? ` <button type="button" class="link" data-a="flip">type in ${ts.inInr ? esc(ts.cur) : '₹'} instead</button>` : ''}</label><input id="tsAmt" class="big" type="number" inputmode="decimal" step="any" min="0" value="${esc(ts.amt)}"></div>
+      ${fx ? `<div><label class="f" for="tsRt" style="margin-top:0">Rate ₹ per ${esc(ts.cur)}</label><input id="tsRt" class="big" type="number" inputmode="decimal" step="any" min="0" value="${esc(ts.rate)}" placeholder="today's rate"></div>` : ''}</div>
+      <div class="note" id="tsEq" style="margin-top:8px; min-height:18px; font-size:14px"></div><button type="button" class="primary tsGo" data-a="amtOk">Next</button>`;
+  } else if (k === 'v') h = `<h3>${pay ? 'Which vendor will pay?' : 'Who collected the money?'}</h3><div class="tsBtns v">${pay ? '' : B('', 'Me', ts.v === '' ? 'on' : 'new')}${settings.vendors.map(v => B(v.code, vendorLabel(v.code), v.code === ts.v ? 'on' : '')).join('')}${pay ? B('', 'No vendor yet', ts.v === '' ? 'on' : 'new') : ''}</div>`;
+  else h = `<h3>Note${pay ? '' : ' (optional)'}</h3><input id="tsNote" autocomplete="off" value="${esc(ts.note)}" placeholder="${pay ? 'Who is it for? It is used as the name' : 'Anything to remember'}" style="width:100%; font-size:17px; padding:10px 14px">
+      <div id="tsSum"></div><button type="button" class="ok tsGo" data-a="save">${pr ? 'Try it (not saved)' : 'Save'}</button>`;
+  $('#tsBox').innerHTML = k === 'kind' ? h : `<div id="tsChips">${chips}<button type="button" data-a="reset">Start again</button></div><div class="tsCard">${h}</div>`;
+  tsSync(); if (force) $('#tsBox').querySelector('#tsNewC, #tsFind, #tsOn, #tsAmt, #tsNote')?.focus();
+}
+function tsSync() {
+  const e = $('#tsEq'), s = $('#tsSum'), x = ts.cur ? tsAmt() : null;
+  if (e) e.textContent = ts.cur === 'INR' || !(x.inr > 0 && x.q > 0) ? '' : ts.inInr ? `= ${ts.cur} ${fmtNum(x.q)}` : `= ${fmtINR(x.inr)}`;
+  if (s) { const m = ts.kind === 'in' ? tsReceipt() : null, K = m && fxOf(m)?.cur, cm = m && (m.cc ? `${fmtNum(m.cc.qty)} ${K}` : m.cComm ? fmtINR(m.cComm) : '');
+    s.innerHTML = `<b>${esc(tsSumTxt())}</b><div class="note">${ts.kind === 'pay' ? 'Goes to the Day Book as pending. Add the bank details there later.' : `Goes to Accounts Receivable, to verify, as ${esc(m.mode)}.${cm ? ` Your commission: ${esc(cm)}.` : ' No commission is saved for this client’s receipts yet – add it there with Edit.'}`}</div>`; }
+}
+// a new value was chosen: on to the first step still open
+function tsGo() { ts.at = ''; ts.pick = ts.more = ts.add = false; ts.find = ''; renderTs(true); }
+function tsClient(c, isNew) { if (c !== ts.c) { ts.c = c; ts.cur = ''; tsSetCur(tsCurs()[0]); } ts.isNew = isNew; if (!ts.cur) tsSetCur(tsCurs()[0]); tsGo(); }
+function tsReceipt() { // as the receipt window would save it: the client's and vendor's last commission, the bank of that currency
+  const x = tsAmt(), cur = ts.cur, mode = cur === 'USDT' ? 'USDT' : 'E-Transfer', c = ts.c, K = settings.rcHow?.[c]?.[cur], zero = { rate: 0, type: 'pct' };
+  const m = { id: 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), kind: 'in', party: c, on: ts.on, amount: x.inr, mode, ref: '', note: ts.note.trim(), by: settings.me || '', at: new Date().toISOString(), unverified: true, source: 'Testing page' };
+  if (cur === 'USDT') { m.usdt = x.q; m.usdtRate = x.rt; } else if (cur !== 'INR') { m.cur = cur; m.fxQty = x.q; m.fxRate = x.rt; }
+  const inCur = cur !== 'INR' && K && K.how !== 'rate' && +K.rate, cc = inCur ? zero : collRate('collRates', c, mode) || zero;
+  m.collector = ts.v || ''; m.cRate = cc; m.cComm = commCalc(cc, m.amount); if (inCur) { m.cc = { rate: +K.rate, type: K.type || 'pct' }; ccApply(m); }
+  if (m.collector) { const vc = collRate('vendorCollRates', m.collector, mode) || zero; m.vRate = vc; m.vComm = commCalc(vc, m.amount); }
+  else { const bk = bkDefault(cur); if (bk) m.bank = bk; }
+  return m;
+}
+function tsSave() {
+  const pay = ts.kind === 'pay', x = tsAmt(), name = ts.note.trim(), txt = tsSumTxt();
+  if (pay && !name) { $('#tsNote')?.focus(); return toast('Write the note – it is used as the name'); }
+  if (!(x.inr > 0) || ts.on > todayISO()) { ts.at = ts.on > todayISO() ? 'on' : 'amt'; renderTs(true); return toast('Please check the date and the amount'); }
+  if (!settings.tsReal) { tsLast = { pr: true, txt }; ts = tsNew(); renderTs(true); return toast('Practice only – nothing was saved'); }
+  const was = JSON.parse(JSON.stringify(settings)), cur = ts.cur, fx = cur !== 'INR'; let o, more;
+  addClientName(ts.c);
+  if (fx) { if (cur === 'USDT') settings.lastUsdtRate = x.rt; else (settings.fxRates ||= {})[cur] = x.rt; }
+  if (pay) {
+    o = { id: crypto.randomUUID(), client: ts.c, workReceivedOn: ymdToDmy(ts.on), sno: nextSno(), orderNumber: takeOrder(ts.c, ts.on), name, accountNumber: '', ifsc: '', payMode: 'bank', upi: '', amount: x.inr, priority: '', remarks: '', doneBy: '', doneOn: '', utr: '',
+      source: 'Testing page', importedAt: new Date().toISOString(), history: [] };
+    if (fx) Object.assign(o, { cur, fxAmt: x.q, fxRate: x.rt, vRate: x.rt });
+    derive(o); if (ts.v) assignVendor([o], ts.v, todayISO());
+    o.addedAt = new Date().toISOString(); o.addedBy = settings.me || ''; data.push(o); settings.lastSno = parseInt(o.sno);
+    more = [o.orderNumber && `Order ${o.orderNumber}`, 'in the Day Book, pending – add the bank details there'].filter(Boolean).join(' · ');
+  } else { o = tsReceipt(); money.push(o); more = 'in Accounts Receivable, to verify'; }
+  acMemo = null; save();
+  // only the settings this entry changed (order numbers, rates, a new client) go back with Undo
+  // (one by one inside a group: this client's order number goes back even when another client's changed since)
+  const J = JSON.stringify, grp = v => v && typeof v === 'object' && !Array.isArray(v), ch = Object.keys(settings).filter(k => J(settings[k]) !== J(was[k])).flatMap(k => grp(settings[k]) && grp(was[k] ?? {})
+    ? Object.keys(settings[k]).filter(s => J(settings[k][s]) !== J(was[k]?.[s])).map(s => ({ k, s, was: was[k]?.[s], now: J(settings[k][s]) })) : [{ k, was: was[k], now: J(settings[k]) }]);
+  tsLast = { txt, more, pay, id: o.id, now: JSON.stringify(o), ch }; ts = tsNew(); toast(pay ? 'Saved in the Day Book' : 'Receipt saved'); renderAll(); renderTs(true);
+}
+function tsUndo() {
+  const u = tsLast; if (!u || u.pr) return; const A = u.pay ? data : money, i = A.findIndex(x => x.id === u.id);
+  if (i < 0 || JSON.stringify(A[i]) !== u.now) { tsLast = null; renderTs(true); return toast(`It was changed or deleted since then – look in ${u.pay ? 'the Day Book' : 'Accounts Receivable'}`); }
+  A.splice(i, 1); u.ch.forEach(x => { const O = x.s === undefined ? settings : settings[x.k], k = x.s ?? x.k; if (O && JSON.stringify(O[k]) === x.now) { if (x.was === undefined) delete O[k]; else O[k] = x.was; } });
+  if (u.pay) reports = reports.filter(p => { const n = p.rows.length; p.rows = p.rows.filter(x => x.id !== u.id); return p.rows.length || !n; }); // also out of the vendor's work file
+  tsLast = null; acMemo = null; save(); renderAll(); renderTs(true); toast('Undone – the entry is removed');
+}
+$('#tsPr').addEventListener('change', e => { if (e.target.checked) delete settings.tsReal; else settings.tsReal = true; save(); renderTs(true); toast(e.target.checked ? 'Practice on – nothing is saved' : 'Practice off – entries are saved now'); });
+$('#tsBox').addEventListener('click', e => {
+  const b = e.target.closest('button[data-a]'); if (!b) return; const a = b.dataset.a, v = b.dataset.v, k = tsAt();
+  if (a === 'reset') { ts = tsNew(); tsLast = null; renderTs(true); }
+  else if (a === 'go') { ts.at = v; ts.pick = ts.more = ts.add = false; renderTs(true); }
+  else if (a === 'undo') tsUndo();
+  else if (a === 'save') tsSave();
+  else if (a === 'add') { ts.add = true; renderTs(true); $('#tsNewC').focus(); }
+  else if (a === 'addOk') {
+    const n = $('#tsNewC').value.trim(); if (!n) { $('#tsNewC').focus(); return toast('Type the client name'); }
+    const have = settings.clients.find(c => c.toLowerCase() === n.toLowerCase()); if (have) toast(`${have} is already a client – chosen`); tsClient(have || n, !have); }
+  else if (a === 'pickDay') { ts.pick = true; ts.at = 'on'; renderTs(true); }
+  else if (a === 'dayOk') { const d = $('#tsOn').value; if (!d || dtHalf($('#tsOn'))) return toast('Choose the date'); if (d > todayISO()) return toast('The date is in the future – please check'); ts.on = d; tsGo(); }
+  else if (a === 'cur') { tsSetCur(v); ts.at = 'amt'; renderTs(true); }
+  else if (a === 'more') { ts.more = true; ts.at = 'amt'; renderTs(true); }
+  else if (a === 'flip') { const x = tsAmt(); ts.amt = (ts.inInr ? x.q : x.inr) || ''; ts.inInr = !ts.inInr; renderTs(true); }
+  else if (a === 'amtOk') {
+    const x = tsAmt(); if (!(parseFloat(ts.amt) > 0)) { $('#tsAmt').focus(); return toast('Enter the amount'); }
+    if (ts.cur !== 'INR' && !(x.rt > 0)) { $('#tsRt').focus(); return toast(`Enter the rate ₹ per ${ts.cur}`); }
+    if (!(x.inr > 0) || (ts.cur !== 'INR' && !(x.q > 0))) { $('#tsAmt').focus(); return toast('The amount is too small'); }
+    ts.amtOk = true; tsGo(); }
+  else if (k === 'kind') { if (ts.kind !== v) { ts.kind = v; ts.v = null; if (v === 'pay' && ts.isNew) { ts.c = ''; ts.isNew = false; } if (ts.c) { ts.cur = ''; tsSetCur(tsCurs()[0]); } } tsLast = null; tsGo(); }
+  else if (k === 'c') tsClient(v, false);
+  else if (k === 'on') { ts.on = v; tsGo(); }
+  else if (k === 'v') { ts.v = v; tsGo(); }
+});
+$('#tsBox').addEventListener('input', e => { const t = e.target;
+  if (t.id === 'tsAmt') { ts.amt = t.value; ts.amtOk = false; } else if (t.id === 'tsRt') { ts.rate = t.value; ts.amtOk = false; } else if (t.id === 'tsNote') ts.note = t.value;
+  else if (t.id === 'tsFind') { ts.find = t.value; const q = ts.find.toLowerCase(); $('#tsBox').querySelectorAll('.tsBtns.c button[data-a="pick"]').forEach(b => { b.style.display = b.dataset.v.toLowerCase().includes(q) ? '' : 'none'; }); return; }
+  tsSync(); });
+$('#tsBox').addEventListener('keydown', e => { // Enter = the button beside the box
+  if (e.key !== 'Enter' || !e.target.matches('input')) return; e.preventDefault();
+  const a = { tsNewC: 'addOk', tsOn: 'dayOk', tsAmt: 'amtOk', tsRt: 'amtOk', tsNote: 'save' }[e.target.id];
+  if (a) $(`#tsBox [data-a="${a}"]`)?.click(); else if (e.target.id === 'tsFind') { const L = [...$('#tsBox').querySelectorAll('.tsBtns.c button[data-a="pick"]')].filter(b => b.style.display !== 'none'); if (L.length === 1) L[0].click(); } });
 
 // ---------- Settings → Help (FAQ) ----------
 // the pictures are in the folder "help" beside this page (made-up data only); they load when Help is opened
@@ -9733,6 +9891,7 @@ function renderAll() {
   if (page === 'reports') renderReports();
   if (page === 'settings') { renderSettings(); if (settingsTab === 'log') renderLog(); if (settingsTab === 'files') renderFiles(); if (settingsTab === 'help' && !$('#hpSteps').innerHTML) renderHelp(); }
   if (page === 'cashbook') renderCash();
+  if (page === 'testing') renderTs();
   if (page === 'inventory') renderInventory();
 }
 // migrate older data: register clients

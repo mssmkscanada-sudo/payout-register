@@ -3428,7 +3428,7 @@ const HELP_Q = [
   ['Why is there no commission on an entry?', ['The client has no commission set, or the file had none. Click <b>not set</b> under Comm earned to add it.', 'In a file, use a <b>Commission %</b> column, or write 0.5% in the Rate column.', 'An entry with a currency rate (CAD, USD…) has no commission %: your earning is in the rate.']],
   ['Why does the app say “no commission set”?', ['It lists clients who have entries but no commission. Click <b>Set commission</b> and type the %.', 'If you don’t charge a client, choose <b>No commission needed</b> and the alert stops for them.', 'Setting the % there does not change paid entries. Use the button in the last column to add it to them.']],
   ['Why is a paid entry not counted?', ['It has no UTR or remarks yet. Click <b>Update UTR now</b> in the bar at the top, or <b>Add UTR…</b> in Accounts Payable.', 'Cash payments do not need a UTR.']],
-  ['How do I check a client’s or vendor’s account with them?', ['In <a href="#reports">Reports</a>, choose the client or vendor and the dates, then click <b>Pending entries</b>, beside Statement.', '<b>Accounts Receivable</b> lists receipts you have not verified. <b>Accounts Payable</b> lists payments without a UTR and work still to be paid. You can verify, add the UTR, mark it Done or enter what is missing there.', 'The line at the top shows the balance now, and the balance once the listed entries are confirmed. This list is never in the files or messages you send.']],
+  ['How do I check a client’s or vendor’s account with them?', ['In <a href="#reports">Reports</a>, choose the client or vendor and the dates, then click <b>Pending entries</b>, beside Statement.', '<b>Accounts Receivable</b> lists receipts you have not verified. <b>Accounts Payable</b> lists payments without a UTR and work still to be paid. You can verify, add the UTR, mark it Done or enter what is missing there: <b>+ Receipt from client</b>, or <b>+ New entry</b> for a payout.', 'The line at the top shows the balance now, and the balance once the listed entries are confirmed. This list is never in the files or messages you send.']],
   ['How do I change a date?', ['Go to <a href="#settings/danger">Settings → Edit / Delete</a>, tick the entries and click <b>Change date of ticked…</b>.', 'Choose which date to change, choose the new date and type <b>EDIT</b>.']],
   ['Why does a date show a strange year, like 46272?', ['Excel keeps dates as numbers, and an older upload saved that number as the year. Click <b>Correct dates</b> in the bar at the top, check the dates and click <b>Correct</b>.', 'New uploads read these dates correctly. The upload window shows the dates it found, so you can check them first.']],
   ['Where are my exported files, and how are they named?', ['Every file is named <b>Report name - Client or vendor - Start date to End date</b>. Your own copies end with <b>(INTERNAL)</b>.', 'In Settings → Report files, click <b>Choose folder…</b> once. The app then sorts every export into Clients, Vendors and Internal (do not send). Without a folder, files go to Downloads.']],
@@ -5782,7 +5782,7 @@ function peDraw(c, st) {
   box.innerHTML = `<div class="peBal">${esc(vs ? vendorLabel(c) : c)}: balance now <b>${esc(now)}</b>${rc.length || nu.length ? ` → once the ${k(rc.length + nu.length)} ${rc.length && nu.length ? 'to verify or without a UTR are' : rc.length ? `to verify ${rc.length === 1 ? 'is' : 'are'}` : `without a UTR ${nu.length === 1 ? 'is' : 'are'}`} confirmed <b>${esc(after)}</b>` : ''}${op.length ? `<div class="note">Still to be paid, not in these balances: ${k(op.length)}, ${fmtINR(sum(op, x => left(x.r)))}</div>` : ''}</div>
     ${out || peAll ? `<div class="note keepN peOut">${peAll ? 'Showing pending entries of all dates.' : `${out} more pending, outside these dates.`}<button type="button" class="link peAllB">${peAll ? 'Only the dates chosen' : 'Show them'}</button></div>` : ''}
     <div class="toolbar arBar"><div class="seg pgTabs" id="peTabs"><button data-t="ar"${peTab === 'ar' ? ' class="on"' : ''}>Accounts Receivable (${rc.length})</button><button data-t="ap"${peTab === 'ap' ? ' class="on"' : ''}>Accounts Payable (${nu.length + op.length})</button></div><span class="grow"></span>
-      ${peTab === 'ar' ? `${rc.length ? '<button class="ok" id="peVerT" disabled>Verify ticked</button>' : ''}<button class="primary" id="peIn">+ Receipt from client</button>` : '<button class="primary" id="peOut">+ Payment to / from vendor</button>'}</div>
+      ${peTab === 'ar' ? `${rc.length ? '<button class="ok" id="peVerT" disabled>Verify ticked</button>' : ''}<button class="primary" id="peIn">+ Receipt from client</button>` : '<button class="primary" id="peNew">+ New entry</button><button id="peOut">+ Payment to / from vendor</button>'}</div>
     ${peTab === 'ar' ? (rc.length ? `<div class="tablewrap"><table>${head(['<input type="checkbox" id="peTickA" aria-label="Tick all">', 'Date', 'Client', 'Mode', 'Amount ₹', 'Ref / Cheque / TxID', 'Received by', 'Commission', 'Note', ''])}<tbody>${rc.map(({ m }) => `<tr data-m="${esc(m.id)}"><td><input type="checkbox" class="peT" aria-label="Tick this receipt"${peTick.has(m.id) ? ' checked' : ''}></td><td>${day(m.on)}</td><td>${esc(m.party)}</td><td>${esc(m.mode === 'Other currency' ? m.cur || 'Other' : m.mode || 'E-Transfer')}${fxText(m) ? `<div class="note">${esc(fxText(m))}</div>` : ''}</td><td class="num"><b>${fmtINR(m.amount)}</b></td><td class="mono">${esc(m.ref || '')}</td><td>${esc(colWho(m))}${m.bank ? `<div class="note">${esc(bkName(m.bank))}</div>` : ''}</td><td class="num">${vs ? m.vComm ? fmtINR(m.vComm) : '' : m.cComm && m.party === c ? fmtINR(m.cComm) : ''}</td><td>${esc(m.note || '')}</td><td style="white-space:nowrap"><button class="ok peVer">Verify</button> <button class="peEdit">Edit</button></td></tr>`).join('')}</tbody>
         <tfoot><tr class="total"><td></td><td colspan="3">Total – ${rc.length} to verify</td><td class="num">${fmtINR(sum(rc, x => x.m.amount))}</td><td colspan="5"></td></tr></tfoot></table></div>` : `<div class="tablewrap"><div class="empty">No receipts to verify${peAll ? '' : ' in these dates'}.</div></div>`)
     : `<h3>Paid, but no UTR yet (${nu.length})${nu.length > 1 ? '<button class="peUtrA">Add UTR to all…</button>' : ''}</h3>
@@ -5819,6 +5819,7 @@ $('#csPend').addEventListener('click', e => {
     if (L.length && confirm(`Verify ${L.length} receipt(s) totalling ${fmtINR(r2(L.reduce((s, x) => s + x.amount, 0)))}?\n\nCheck them against your bank / wallet first – they will be credited to the clients.`)) verifyReceipts(L); }
   else if (b.id === 'peIn') { openMoney('in');
     if (vs) { mnByFill('vendor', c); mnSync('v'); } else { $('#mnParty').value = c; $('#mnParty').dispatchEvent(new Event('change')); } }
+  else if (b.id === 'peNew') openNewEntry({ pe: true, client: vs ? '' : c, vendor: vs ? c : '' });
   else if (b.id === 'peOut') { openMoney('out'); if (vs && $('#mnDlg').open) { $('#mnParty').value = c; $('#mnParty').dispatchEvent(new Event('change')); } }
 });
 // the sideways bar above the statement – only when the statement is wider than the screen
@@ -7987,13 +7988,13 @@ function openEditEntry(r) {
   $('#neDlg').showModal();
   $('#neName').focus();
 }
-function openNewEntry() {
+function openNewEntry(o) { // o.pe: from Pending entries in Reports, with the client or vendor shown there
   neAdded = 0; neMode(null);
   const cs = settings.clients;
-  neClientOpts();
-  $('#neClient').value = cs.includes(settings.lastClient) ? settings.lastClient : '';
+  neClientOpts(o?.pe ? o.client : undefined);
+  $('#neClient').value = o?.pe ? o.client : cs.includes(settings.lastClient) ? settings.lastClient : '';
   keepTyped = false; keepStart('ne', $('#neClient').value);
-  neVendorOpts(''); $('#neVendor').disabled = false;
+  neVendorOpts(o?.pe ? o.vendor : ''); $('#neVendor').disabled = false;
   $('#nePay').value = 'bank';
   $('#neCur').value = defCur() !== 'INR' && chargeBy($('#neClient').value) !== 'comm' ? defCur() : ''; $('#neRate').value = ''; $('#neVRate').value = ''; neFxFrom = 'inr'; // commission client → INR
   neSectInit(null);

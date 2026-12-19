@@ -177,6 +177,7 @@
   #nxOut .int { color: var(--muted); font-size: 11px; font-weight: 400; }
   .stab { display: none; }
   .stab.show { display: block; }
+  #setTabs { overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; gap: 0; } #setTabs a { flex: none; white-space: nowrap; padding-left: 11px; padding-right: 11px; }
   .who { color: var(--muted); font-size: 13px; }
   main { padding: 20px 24px 96px; max-width: 1500px; margin: 0 auto; }
   section[data-page] { display: none; }
@@ -304,7 +305,10 @@
   label.f { display: block; margin: 10px 0 4px; color: var(--muted); font-size: 12px; }
   /* the day (Thu) in grey before a date: drawn only, so it is never copied, sorted or exported */
   .dow::before { content: attr(data-d); display: inline-block; min-width: 30px; color: #9aa3b2; font-size: 12px; }
-  #drText.sep::before { content: ' · '; white-space: pre; }
+  :is(#drText, #ncText).sep::before { content: ' · '; white-space: pre; }
+  .hpStep { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 18px; align-items: start; margin-bottom: 12px; } .hpStep h4 { margin: 0 0 6px; font-size: 15.5px; } .hpStep ul, .hpQ ul { margin: 0 0 10px; padding-left: 18px; } .hpStep li, .hpQ li { margin-bottom: 5px; } .hpStep > button { display: block; width: 100%; padding: 0; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: #fff; cursor: zoom-in; } .hpStep img { display: block; width: 100%; height: auto; } .hpN { display: inline-grid; place-items: center; width: 24px; height: 24px; margin-right: 8px; border-radius: 50%; background: var(--accent, #2458d3); color: #fff; font-size: 13px; }
+  .hpGo { display: inline-block; padding: 6px 12px; border: 1px solid var(--line); border-radius: 8px; text-decoration: none; font-size: 13.5px; } .hpQ { margin-bottom: 8px; padding: 0; } .hpQ summary { padding: 11px 14px; cursor: pointer; font-weight: 600; } .hpQ > div { padding: 0 14px 12px; }
+  @media (max-width: 760px) { .hpStep { grid-template-columns: minmax(0, 1fr); gap: 10px; } }
   .vpHead td { background: #f0f2f6; } #vpDlg thead th { cursor: default !important; text-decoration: none !important; } span.dateD { display: inline-flex !important; } .cbGrid .dateD { gap: 0; } .cbGrid .dateD input { min-width: 0; padding-left: 6px; padding-right: 4px; }
   .dateD { display: flex; align-items: center; gap: 4px; } .dateD .dow { flex: none; } .dateD input { flex: 1; min-width: 124px; } .dateD button { flex: none; } .dateD .dow::before { min-width: 26px; }
   dialog input, dialog select { width: 100%; }
@@ -402,12 +406,13 @@
 </header>
 
 <div id="utrRemind" class="remind" style="display:none">
-  <span id="rmTxt">⚠ <span id="utrTxt" title="Paid entries without a UTR or remarks. They are listed in Accounts Payable as “No UTR” but not counted until you add one."><b id="utrCount"></b><span class="note" id="utrOldest"></span></span><span id="drText"></span></span>
+  <span id="rmTxt">⚠ <span id="utrTxt" title="Paid entries without a UTR or remarks. They are listed in Accounts Payable as “No UTR” but not counted until you add one."><b id="utrCount"></b><span class="note" id="utrOldest"></span></span><span id="drText"></span><span id="ncText"></span></span>
   <button id="utrOpen" class="primary">Update UTR now</button>
   <button id="vpOpen" title="Entries your vendors still have to pay" style="display:none"></button>
   <button id="drSend" class="primary">Remind clients</button>
   <button id="drSendV" class="primary">Remind vendors</button>
-  <button id="drSkip" title="Hide the client and vendor reminders until tomorrow">Skip today</button>
+  <button id="ncOpen" class="primary" style="display:none">Set commission</button>
+  <button id="drSkip" title="Hide the client, vendor and commission reminders until tomorrow">Skip today</button>
 </div>
 <main>
   <!-- ================= DASHBOARD ================= -->
@@ -1089,6 +1094,7 @@
   <section data-page="settings">
     <div class="subtabs" id="setTabs">
       <a href="#settings/general" data-stab="general">General</a>
+      <a href="#settings/help" data-stab="help">Help (FAQ)</a>
       <a href="#settings/companies" data-stab="companies">Companies</a>
       <a href="#settings/clients" data-stab="clients">Clients</a>
       <a href="#settings/vendors" data-stab="vendors">Vendors</a>
@@ -1114,6 +1120,15 @@
         <div class="lbl">Default currency for new entries<span class="note">e.g. CAD – the Day Book then asks for the rate and works out the CAD from the ₹ amount</span></div>
         <input id="setDefCur" list="neCurList" placeholder="INR" maxlength="6" style="width:100px; text-transform:uppercase" autocomplete="off">
       </div>
+    </div>
+    <div class="stab" data-stab="help" id="hpView">
+      <div class="srchBar"><div class="srchBox"><input id="hpSearch" placeholder="Search the help, e.g. commission, UTR, statement…" aria-label="Search the help" autocomplete="off" spellcheck="false"></div></div>
+      <h3 id="hpH1" style="margin:14px 0 4px">Step by step – from the entry to the report</h3>
+      <p class="note" id="hpNote" style="margin:0 0 10px">The names and amounts in the pictures are made up. Tap a picture to see it larger.</p>
+      <div id="hpSteps"></div>
+      <h3 id="hpH2" style="margin:18px 0 8px">Common questions</h3>
+      <div id="hpFaq"></div>
+      <div class="empty" id="hpEmpty" style="display:none">Nothing in the help matches. Try one word, e.g. “date” or “commission”.</div>
     </div>
     <div class="card stab" data-stab="companies">
       <div class="setrow" style="display:block">
@@ -1579,7 +1594,7 @@
   <h3 id="neTitle">Add entry to Day Book</h3>
   <div class="note" id="neEditInfo" style="display:none; margin-bottom:6px"></div>
   <div class="grid2" style="grid-template-columns:1fr 1fr; gap:0 12px">
-    <div><label class="f">Client</label><select id="neClient"></select></div>
+    <div><label class="f">Client</label><select id="neClient"></select><div id="neNoComm" class="note" style="display:none; margin-top:4px; color:var(--bad)"></div></div>
     <div><label class="f">Client Order No. <span class="note" id="neOrdNote"></span></label><input id="neOrder" placeholder="blank = next from the series"></div>
     <div><label class="f">S.No <span class="note">(after the last entry)</span></label><input id="neSno"></div>
     <div><label class="f">Work Received on</label><input id="neRecv" type="date"></div>
@@ -1684,6 +1699,15 @@
 </dialog>
 
 <!-- Commission by date (a client or a vendor) -->
+<!-- Help: one picture, large -->
+<dialog id="hpDlg" style="max-width:min(1240px, 96vw); width:96vw"><h3 id="hpDlgT"></h3><div class="tablewrap" style="max-height:78vh"><img id="hpImg" alt="" style="display:block; width:100%; min-width:900px"></div><div class="actions"><button type="button" id="hpClose">Close</button></div></dialog>
+<!-- Clients with no commission set -->
+<dialog id="ncDlg" style="max-width:760px">
+  <h3>Set the commission</h3>
+  <div class="note" style="margin-bottom:8px">These clients have no commission set. It is used for new and pending entries. <b>Paid entries do not change</b> – use the button in the last column to add it to them.</div>
+  <div class="tablewrap" style="max-height:50vh"><table><thead><tr><th>Client</th><th>How you charge</th><th>Commission %</th><th>Entries without commission</th></tr></thead><tbody id="ncRows"></tbody></table></div>
+  <div class="actions"><button type="button" id="ncClose">Close</button> <button type="button" id="ncSave" class="primary">Save</button></div>
+</dialog>
 <dialog id="cfDlg" style="max-width:860px">
   <h3 id="cfTitle">Entries without commission</h3>
   <div id="cfNote" class="note" style="margin-bottom:8px"></div>
@@ -1972,7 +1996,7 @@ function route() {
     document.querySelectorAll('#exTabs a').forEach(a => a.classList.toggle('active', a.dataset.xt === (nx ? 'client' : 'main')));
   }
   if (page === 'settings') {
-    const tabs = ['general', 'companies', 'clients', 'vendors', 'banks', 'mybanks', 'currencies', 'cashbook', 'files', 'log', 'danger', ...(fmtOn ? ['formats'] : [])];
+    const tabs = ['general', 'help', 'companies', 'clients', 'vendors', 'banks', 'mybanks', 'currencies', 'cashbook', 'files', 'log', 'danger', ...(fmtOn ? ['formats'] : [])];
     $('#fmtTab').style.display = fmtOn ? '' : 'none';
     // Danger opens only when asked for by its own tab – never as the remembered tab
     const t = tabs.includes(sub) ? sub : (tabs.includes(settingsTab) && settingsTab !== 'danger' ? settingsTab : 'general');
@@ -2420,6 +2444,7 @@ function upCommPreview() {
     if (x.fx) out.push(`${x.fx} row${x.fx > 1 ? 's' : ''} by currency rate – no commission %`);
     if (x.none) { const h = rcPct(c); out.push(h ? `${x.none} row${x.none > 1 ? 's' : ''} without commission – you take ${esc(commText(h))} when ${esc(c)} pays you`
       : commByRate(c) ? `${x.none} row${x.none > 1 ? 's' : ''} without commission – ${esc(c)} is charged by currency rate in Settings`
+      : settings.clientNoComm?.[c] ? `no commission needed (Settings → Clients)`
       : commOrRate(c) ? `${x.none} row${x.none > 1 ? 's' : ''} without commission – type the % above, or give the ${esc(defCur())} rate later`
       : `<span style="color:var(--bad); font-weight:600">${x.none} row${x.none > 1 ? 's' : ''} will have no commission – type the % above</span>`); }
     if (typed && rcPct(c)) out.push(`<span style="color:var(--bad); font-weight:600">you also take ${esc(commText(rcPct(c)))} when ${esc(c)} pays you – this would charge both</span>`);
@@ -2523,7 +2548,7 @@ $('#upOk').addEventListener('click', () => {
       }
       if (vendorCode && !isOpen(rec)) { rec.vendor = vendorCode; rec.assignedOn = dateToISO(dayKey(wro) || todayISO()); rec.vendorOrder = rec.orderNumber || ''; rec.sentOn = ''; } // already paid: no work file for the vendor
       else if (vendorCode) assignVendor([rec], vendorCode, dayKey(wro) || todayISO());
-      if (commOf(rec).none && !rcPct(client) && !commByRate(client) && !commOrRate(client)) noComm.add(client);
+      if (commOf(rec).none && !rcPct(client) && !commByRate(client) && !commOrRate(client) && !settings.clientNoComm?.[client]) noComm.add(client);
       data.push(rec); added++; batch.count++; batch.total += rec.amount; batch.client = client;
     }
     if (batch.count) batches.unshift(batch);
@@ -2886,6 +2911,42 @@ $('#payRows').addEventListener('click', e => {
 // ---------- Commission earned on an entry (Day Book / Ledger) ----------
 // (charged by rate in Settings, or a rate is still to be typed when it is paid: no warning)
 const commByRate = c => entCharge({ client: c }) === 'rate', commOrRate = c => !!payCur({ client: c });
+// a client with no commission set at all: no % (also none by date), not charged by rate, not taken on receipts, not marked "No commission needed"
+const commUnset = c => !!c && !settings.clientNoComm?.[c] && !commByRate(c) && !rcPct(c) && !(+settings.clientComm?.[c]?.rate) && !commPeriods('client', c).some(p => +p.rate);
+const noCommClients = () => { const used = new Set(data.map(r => r.client)); return settings.clients.filter(c => used.has(c) && commUnset(c)); }; // with entries only
+const noCommN = c => data.filter(r => r.client === c && commOf(r).none).length;
+function openNc(only) {
+  const L = only ? [only] : noCommClients(); if (!L.length) return toast('Every client has a commission set');
+  $('#ncRows').innerHTML = L.map(c => { const n = noCommN(c); return `<tr data-client="${esc(c)}"><td><b>${esc(c)}</b></td>
+    <td><select class="ncHow" aria-label="How you charge ${esc(c)}"><option value="comm">Commission %</option><option value="rate">By currency rate</option><option value="none">No commission needed</option></select></td>
+    <td><input class="ncPct" type="number" step="0.01" min="0" max="99" placeholder="e.g. 0.5" aria-label="Commission % for ${esc(c)}" style="width:100px" autocomplete="off"></td>
+    <td>${n ? `<button type="button" class="cfBtn" data-client="${esc(c)}" title="See them and add the commission">${n} entr${n === 1 ? 'y' : 'ies'}…</button>` : '<span class="note">none</span>'}</td></tr>`; }).join('');
+  if (!$('#ncDlg').open) $('#ncDlg').showModal(); $('#ncRows .ncPct').focus();
+}
+$('#ncRows').addEventListener('change', e => { if (!e.target.classList.contains('ncHow')) return; const i = e.target.closest('tr').querySelector('.ncPct'); i.disabled = e.target.value !== 'comm'; if (i.disabled) i.value = ''; });
+$('#ncClose').addEventListener('click', () => $('#ncDlg').close());
+$('#ncSave').addEventListener('click', () => {
+  const set = [];
+  for (const tr of $('#ncRows').querySelectorAll('tr')) {
+    const how = tr.querySelector('.ncHow').value, i = tr.querySelector('.ncPct'), v = parseFloat(i.value) || 0;
+    if (how === 'comm') { if (!v) continue; if (!(v > 0 && v < 100)) { i.focus(); return toast('The commission is a %, e.g. 0.5'); } }
+    set.push([tr.dataset.client, how, v]);
+  }
+  if (!set.length) { $('#ncRows .ncPct')?.focus(); return toast('Type the % for a client, or choose how you charge them'); }
+  set.forEach(([c, how, v]) => {
+    if (how === 'none') { (settings.clientNoComm ||= {})[c] = true; return; }
+    freezeClientComm(c); // payments already made keep what they have
+    (settings.chargeBy ||= {})[c] = how;
+    if (how === 'comm') (settings.clientComm ||= {})[c] = { rate: v, type: 'pct' };
+  });
+  acMemo = null; save(); $('#ncDlg').close(); renderAll(); if ($('#neDlg').open) { neNoComm(); neFxSync(false); }
+  const paid = set.filter(([c, how]) => how === 'comm' && noCommN(c)).map(x => x[0]);
+  toast(set.map(([c, how, v]) => `${c}: ${how === 'comm' ? v + '%' : how === 'rate' ? 'by currency rate' : 'no commission needed'}`).join(' · ') + (paid.length ? ` – paid entries without commission: Settings → Clients → ${paid.join(', ')}` : ''));
+});
+$('#ncOpen').addEventListener('click', () => openNc());
+// Add entry window: the client chosen has no commission
+function neNoComm() { const c = $('#neClient').value, on = commUnset(c); $('#neNoComm').style.display = on ? '' : 'none'; $('#neNoComm').innerHTML = on ? `⚠ No commission set for ${esc(c)} <button type="button" class="link" id="neSetComm">Set it…</button>` : ''; }
+$('#neNoComm').addEventListener('click', e => { if (e.target.id === 'neSetComm') openNc($('#neClient').value); });
 // what is earned: on the payments made, plus what the rest will bring. fx: charged by a currency rate; none: nothing set; base: the ₹ with no commission
 function commOf(r) {
   const L = payEvents(r), left = remaining(r), cm = entCommOn(r, todayISO());
@@ -2902,6 +2963,7 @@ function commCell(r) {
   if (!x.none) return '';
   const h = rcPct(r.client); if (h) return `<span class="note" title="Taken when ${esc(r.client)} pays you (Settings → Clients)">on receipts</span>`;
   if (entCharge(r) === 'rate') return '<span class="note" title="This client is charged by currency rate (Settings → Clients)">by rate</span>';
+  if (settings.clientNoComm?.[r.client]) return '<span class="note" title="Marked “No commission needed” in Settings → Clients">none</span>';
   return `<button class="link noComm"${commOrRate(r.client) ? '' : ' style="color:var(--bad)"'} title="No commission % is set – click to add it">not set</button>`;
 }
 // ----- add the commission to a client's entries that have none -----
@@ -2965,6 +3027,46 @@ $('#cfUndo').addEventListener('click', () => {
   toast(`Undone on ${n} entr${n === 1 ? 'y' : 'ies'}${left ? ` – ${left} changed since then, left as they are` : ''}`);
 });
 document.addEventListener('click', e => { const b = e.target.closest('.cfBtn'); if (b) openCf(b.dataset.client); });
+
+// ---------- Settings → Help (FAQ) ----------
+// the pictures are in the folder "help" beside this page (made-up data only); they load when Help is opened
+const HELP = [
+  ['client', 'Add a client and set the commission', '#settings/clients', ['Type the client name and click <b>Add client</b>.', 'In their row, type your commission, e.g. <b>0.5</b> with “% of amount”.', 'If you charge by a currency rate instead, choose <b>Charge by: CAD rate</b>.', 'A client with no commission shows a red mark, and an alert at the top of the app.']],
+  ['vendor', 'Add a vendor and their commission', '#settings/vendors', ['Type a short code (e.g. V1) and the vendor name, then add them.', 'Add their WhatsApp number to send them their work.', 'Type the commission you pay them. Clients never see it.']],
+  ['upload', 'Upload a file, or add an entry by hand', '#daybook', ['In the Day Book click <b>Upload file(s)…</b> and choose the Excel, CSV or PDF.', 'Check the client, the Work received date and the commission, then click <b>Import</b>.', 'For one entry, click <b>+ Add entry</b> instead.', 'A row that is already in the app is skipped.']],
+  ['daybook', 'Check the entries in the Day Book', '#daybook', ['The Day Book holds work still to be paid.', 'Look at the dates, the amount and <b>Comm earned</b>. If it says “not set”, click it to add the commission.', 'To correct a name, account or amount, click <b>Edit</b> in the row.']],
+  ['assign', 'Give the work to a vendor', '#daybook', ['Tick the entries. The tools appear in place of the filters.', 'Choose the vendor and click <b>Assign</b>. Each entry gets a vendor order number.', 'Send the list to the vendor on WhatsApp.']],
+  ['done', 'Mark the work Done', '#daybook', ['When the vendor confirms, click <b>Status…</b> in the row, or tick several and click <b>Update status</b>.', 'Choose <b>Done</b>, check the date and type the <b>UTR</b>.', 'If only a part was paid, choose <b>Part paid</b> and type that amount. The rest stays in the Day Book.']],
+  ['payable', 'See it in Accounts Payable and the Ledger', '#payable', ['Paid work is now in <b>Accounts Payable</b>, with your commission, the vendor’s commission and your margin.', 'A payment without a UTR or remarks shows <b>No UTR</b> and is not counted until you add one.', 'The <b>Ledger</b> holds every closed entry.']],
+  ['receipt', 'Enter the money received from the client', '#receivable', ['Click <b>+ Receipt from client</b>, fill in the amount and save.', 'Check it in your bank, then click <b>Verify</b>. It counts only after that.', 'It then settles the client’s oldest payments first.']],
+  ['vpay', 'Enter the payment to the vendor', '#accounts', ['In Accounts, click <b>+ Payment to / from vendor</b> and choose the vendor.', 'Fill in the amount, the date and the reference, then save.', 'What you owe the vendor goes down at once.']],
+  ['statement', 'Make the client or vendor statement', '#reports', ['In Reports, choose <b>Client</b> or <b>Vendor</b>, then the name.', 'Choose the dates. <b>Since last statement</b> starts where the last one ended and brings its balance down.', 'Click <b>PDF</b> or <b>WhatsApp</b>. The app then asks whether to record it as sent.']],
+  ['report', 'Make a report and find it again', '#settings/files', ['Click <b>+ Make report…</b> and choose a pending report or a client report.', 'It is saved in <b>Settings → Report files</b>, where you can download it, open it or send it.', 'Client reports never show vendors, commission or margin.']],
+];
+const HELP_Q = [
+  ['Why is there no commission on an entry?', ['The client has no commission set, or the file had none. Click <b>not set</b> under Comm earned to add it.', 'In a file, use a <b>Commission %</b> column, or write 0.5% in the Rate column.', 'An entry with a currency rate (CAD, USD…) has no commission %: your earning is in the rate.']],
+  ['Why does the app say “no commission set”?', ['It lists clients who have entries but no commission. Click <b>Set commission</b> and type the %.', 'If you don’t charge a client, choose <b>No commission needed</b> and the alert stops for them.', 'Setting the % there does not change paid entries. Use the button in the last column to add it to them.']],
+  ['Why is a paid entry not counted?', ['It has no UTR or remarks yet. Click <b>Update UTR now</b> in the bar at the top, or <b>Add UTR…</b> in Accounts Payable.', 'Cash payments do not need a UTR.']],
+  ['How do I change a date?', ['Go to <a href="#settings/danger">Settings → Edit / Delete</a>, tick the entries and click <b>Change date of ticked…</b>.', 'Choose which date to change, choose the new date and type <b>EDIT</b>.']],
+  ['How do I change an order number?', ['Click the order number in the Day Book or Ledger, type the new one and press Enter.', 'For several entries, tick them and click <b>Renumber…</b>.']],
+  ['An entry was uploaded twice. How do I delete it?', ['Go to <a href="#settings/danger">Settings → Edit / Delete</a> and search for it.', 'Tick only the extra one, check it in the review and type <b>DELETE</b>.', 'Take a backup first: a deleted entry cannot be brought back without one.']],
+  ['What is the difference between Work received on and Work completed on?', ['<b>Work received on</b> is the day the work came to you. <b>Work completed on</b> is the day it was paid.', 'Balances always go by the completed date. In statements and reports you can choose which date to use.']],
+  ['What can clients and vendors see?', ['Clients never see your vendors, vendor rates or margin. Vendors never see client names in their statements, or your commission and margin.', 'The UTR and the words “Work received on” are not printed in their files either.', 'Files marked <b>Internal</b> show everything. Don’t send those.']],
+  ['How do I take a backup?', ['Go to <a href="#settings/general">Settings → General</a> and click <b>Export Excel</b>.', 'Keep the file somewhere safe. It holds your full data.']],
+];
+const hpPlain = h => h.replace(/<[^>]+>/g, ' ');
+function renderHelp() {
+  const q = srch($('#hpSearch').value), hit = t => !q || q.hit({ t: [hpPlain(t)], a: [], d: [] });
+  const A = HELP.map((s, i) => [...s, i + 1]).filter(s => hit(s[1] + ' ' + s[3].join(' '))), Q = HELP_Q.filter(x => hit(x[0] + ' ' + x[1].join(' ')));
+  const ul = L => `<ul>${L.map(l => `<li>${l}</li>`).join('')}</ul>`;
+  $('#hpSteps').innerHTML = A.map(([k, t, go, L, n]) => `<div class="card hpStep"><div><h4><span class="hpN">${n}</span>${esc(t)}</h4>${ul(L)}<a class="hpGo" href="${go}">Open this page</a></div><button type="button" data-k="${k}" aria-label="Larger picture: ${esc(t)}"><img src="help/${k}.png" loading="lazy" width="1200" height="640" alt="${esc(t)}"></button></div>`).join('');
+  $('#hpFaq').innerHTML = Q.map(([t, L]) => `<details class="card hpQ"${q ? ' open' : ''}><summary>${esc(t)}</summary><div>${ul(L)}</div></details>`).join('');
+  $('#hpH1').style.display = $('#hpNote').style.display = A.length ? '' : 'none'; $('#hpH2').style.display = Q.length ? '' : 'none'; $('#hpEmpty').style.display = A.length || Q.length ? 'none' : 'block';
+  $('#hpSteps').querySelectorAll('img').forEach(i => i.addEventListener('error', () => { i.parentElement.outerHTML = '<div class="note">The picture could not be loaded. Check the internet and open Help again.</div>'; }));
+}
+$('#hpSearch').addEventListener('input', renderHelp);
+$('#hpSteps').addEventListener('click', e => { const b = e.target.closest('button[data-k]'); if (!b) return; const s = HELP.find(x => x[0] === b.dataset.k); $('#hpDlgT').textContent = s[1]; $('#hpImg').src = `help/${s[0]}.png`; $('#hpImg').alt = s[1]; $('#hpDlg').showModal(); });
+$('#hpClose').addEventListener('click', () => $('#hpDlg').close());
 
 // ---------- Register ----------
 function filtered(allDates) {
@@ -4018,7 +4120,8 @@ function renderSettings() {
     const peek = off ? [] : peekOrders(c, todayISO(), 3);
     const nextMonth = (() => { const d = new Date(); return monthKey(new Date(d.getFullYear(), d.getMonth() + 1, 1)); })();
     const ph = settings.clientPhone?.[c] || '';
-    return `<tr data-client="${esc(c)}"><td><input class="cEdit" value="${esc(c)}" style="width:180px"></td>
+    return `<tr data-client="${esc(c)}"><td><input class="cEdit" value="${esc(c)}" style="width:180px">${commUnset(c) ? '<div class="ncMark" style="margin-top:4px; color:var(--bad); font-weight:600; font-size:12.5px">⚠ No commission set</div>' : ''}
+        ${rcPct(c) || chargeBy(c) === 'rate' || +settings.clientComm?.[c]?.rate ? '' : `<div><label class="note"><input type="checkbox" class="cNoComm" style="width:auto"${settings.clientNoComm?.[c] ? ' checked' : ''}> No commission needed</label></div>`}</td>
       <td><input class="cPhone" value="${esc(ph)}" placeholder="Add number" style="width:150px${ph ? '' : ';border-color:var(--warn)'}">
         <div><label class="note"><input type="checkbox" class="cDaily" style="width:auto"${settings.clientNoDaily?.[c] ? '' : ' checked'}> Daily reminder</label></div></td>
       <td><select class="sEdit" data-f="scheme">
@@ -4032,7 +4135,7 @@ function renderSettings() {
           <option value=""${!chargeBy(c) ? ' selected' : ''}>Charge by: not set (both)</option>
           <option value="comm"${chargeBy(c) === 'comm' ? ' selected' : ''}>Charge by: Commission</option>
           <option value="rate"${chargeBy(c) === 'rate' ? ' selected' : ''}>Charge by: CAD rate</option></select>
-        ${chargeBy(c) === 'rate' ? '<div class="note">No commission – the earning is in the rate</div>' : `<div>${commInputs(settings.clientComm?.[c])}${cpButton('client', c)}</div>${chargeBy(c) === 'comm' ? '<div class="note">Rupees only – no CAD rate asked</div>' : ''}`}${(n => n ? `<div style="margin-top:4px"><button class="cfBtn" data-client="${esc(c)}" title="See them and add the commission">${n} without commission…</button></div>` : '')(rcPct(c) || chargeBy(c) === 'rate' ? 0 : mine.filter(r => commOf(r).none).length)}
+        ${chargeBy(c) === 'rate' ? '<div class="note">No commission – the earning is in the rate</div>' : `<div>${commInputs(settings.clientComm?.[c])}${cpButton('client', c)}</div>${chargeBy(c) === 'comm' ? '<div class="note">Rupees only – no CAD rate asked</div>' : ''}`}${(n => n ? `<div style="margin-top:4px"><button class="cfBtn" data-client="${esc(c)}" title="See them and add the commission">${n} without commission…</button></div>` : '')(rcPct(c) || chargeBy(c) === 'rate' || settings.clientNoComm?.[c] ? 0 : mine.filter(r => commOf(r).none).length)}
         <div style="margin-top:4px"><label class="note">Usual currency <input class="cUcur mono" value="${esc(usualCur(c))}" maxlength="5" style="width:64px" title="Shown on the Dashboard for work without a rate, at the last rate used for this currency"></label></div>
         <div style="margin-top:4px"><label class="note"><input type="checkbox" class="cOnly" style="width:auto"${coOf(c) ? ' checked' : ''}> Deals only in ${esc(coOf(c) || usualCur(c))}</label>${coOf(c) ? `<br><label class="note">My commission on receipts <input class="cOnlyRate" type="number" step="any" min="0" value="${(h => h?.type === 'pct' && h.rate || '')(settings.rcHow?.[c]?.[coOf(c)])}" placeholder="1.5" style="width:64px"> %</label>` : ''}</div></td>
       <td class="num">${mine.length}</td><td class="num">${fmtINR(sum(p))}</td>
@@ -4381,7 +4484,13 @@ $('#clientSetRows').addEventListener('change', e => {
     const old = settings.clientComm[c], nu = readComm(e.target.closest('.cm'));
     freezeComm('client', c, old);
     settings.clientComm[c] = nu;
-    save(); toast(`Commission for ${c}: ${commText(nu)}`);
+    save(); renderDailyRemind(); const mk = e.target.closest('tr').querySelector('.ncMark'); if (mk && +nu.rate) mk.remove(); toast(`Commission for ${c}: ${commText(nu)}`);
+    return;
+  }
+  if (e.target.classList.contains('cNoComm')) {
+    const c = e.target.closest('tr').dataset.client;
+    if (e.target.checked) (settings.clientNoComm ||= {})[c] = true; else delete settings.clientNoComm?.[c];
+    save(); renderAll(); toast(`${c}: ${e.target.checked ? 'no commission needed – no alert' : 'you are alerted until a commission is set'}`);
     return;
   }
   if (e.target.classList.contains('cDaily')) {
@@ -4412,7 +4521,7 @@ $('#clientSetRows').addEventListener('change', e => {
     data.forEach(r => { if (r.client === old) r.client = target; });
     batches.forEach(b => { if (b.client === old) b.client = target; });
     money.forEach(m => { if (m.kind !== 'out' && m.party === old) m.party = target; });
-    delete settings.onlyCur?.[old]; delete settings.rcHow?.[old]; delete settings.stBy?.[old];
+    delete settings.onlyCur?.[old]; delete settings.rcHow?.[old]; delete settings.stBy?.[old]; delete settings.clientNoComm?.[old];
     siClear(new Set(siList(old).map(x => x.id))); delete settings.stmts?.[old]; // merged in: its entries count as not sent yet
     delete settings.orderSeries?.[old];
   } else {
@@ -4425,7 +4534,7 @@ $('#clientSetRows').addEventListener('change', e => {
     if (settings.clientPhone?.[old]) { settings.clientPhone[nu] = settings.clientPhone[old]; delete settings.clientPhone[old]; }
     if (settings.clientReminded?.[old]) { settings.clientReminded[nu] = settings.clientReminded[old]; delete settings.clientReminded[old]; }
     money.forEach(m => { if (m.kind !== 'out' && m.party === old) m.party = nu; });
-    ['onlyCur', 'rcHow', 'stmts', 'stBy'].forEach(k => { if (settings[k]?.[old]) { settings[k][nu] = settings[k][old]; delete settings[k][old]; } });
+    ['onlyCur', 'rcHow', 'stmts', 'stBy', 'clientNoComm'].forEach(k => { if (settings[k]?.[old]) { settings[k][nu] = settings[k][old]; delete settings[k][old]; } });
     data.forEach(r => { if (r.client === old) r.client = nu; });
     batches.forEach(b => { if (b.client === old) b.client = nu; });
   }
@@ -6642,7 +6751,10 @@ function dailyDueV() {
 function renderDailyRemind() {
   const cfg = dailyCfg(), left = dailyDue().filter(x => !x.done), vl = dailyDueV();
   const show = (left.length || vl.length) && cfg.skip !== todayISO();
-  $('#drText').style.display = $('#drSkip').style.display = show ? '' : 'none';
+  const nc = cfg.skip !== todayISO() ? noCommClients() : [];
+  $('#drText').style.display = show ? '' : 'none'; $('#drSkip').style.display = show || nc.length ? '' : 'none';
+  $('#ncText').style.display = $('#ncOpen').style.display = nc.length ? '' : 'none';
+  if (nc.length) { $('#ncText').innerHTML = `<b>${nc.length} client${nc.length === 1 ? ' has' : 's have'} no commission set</b><span class="note">${esc(nc.slice(0, 3).join(', '))}${nc.length > 3 ? ' …' : ''}</span>`; $('#ncText').title = nc.join(', '); }
   $('#drSend').style.display = show && left.length ? '' : 'none';
   $('#drSendV').style.display = show && vl.length ? '' : 'none';
   remindBar();
@@ -7692,6 +7804,7 @@ const entryFxBoth = r => !isFxEntry(r) ? '' : vRateOf(r) === +r.fxRate ? entryFx
 $('#neUpi').addEventListener('input', neCheck);
 // next S.No for the client and date; preview of the next order number; account / IFSC checks
 function neRefresh() {
+  neNoComm();
   const c = $('#neClient').value, ymd = $('#neRecv').value, dmy = ymdToDmy(ymd);
   if (neEdit) { // editing: a new S.No only if the client or date was changed
     if (c !== neEdit.client || dmy !== neEdit.workReceivedOn) {
@@ -7722,6 +7835,7 @@ function neCheck() {
   $('#neCheck').innerHTML = msg.join(' ');
 }
 ['#neClient', '#neRecv'].forEach(s => $(s).addEventListener('change', neRefresh));
+$('#neClient').addEventListener('change', neNoComm);
 // a commission client starts on INR (the rate box = commission %); a currency carried over from the last entry is cleared
 $('#neClient').addEventListener('change', () => {
   if (chargeBy($('#neClient').value) === 'comm' && !(neEdit && isFxEntry(neEdit)) && cNorm($('#neCur').value) !== 'INR') { $('#neCur').value = ''; $('#neRate').value = ''; $('#neVRate').value = ''; }
@@ -7922,10 +8036,10 @@ function renderUtrRemind() {
 }
 // the one yellow line: UTR, clients and vendors. Shown when any of its buttons is needed.
 function remindBar() {
-  const on = s => $(s).style.display !== 'none', utr = on('#utrTxt'), dr = on('#drText');
-  $('#rmTxt').style.display = utr || dr ? '' : 'none';
-  $('#drText').classList.toggle('sep', utr && dr);
-  $('#utrRemind').style.display = utr || dr || on('#vpOpen') ? '' : 'none';
+  const on = s => $(s).style.display !== 'none', utr = on('#utrTxt'), dr = on('#drText'), nc = on('#ncText');
+  $('#rmTxt').style.display = utr || dr || nc ? '' : 'none';
+  $('#drText').classList.toggle('sep', utr && dr); $('#ncText').classList.toggle('sep', nc && (utr || dr));
+  $('#utrRemind').style.display = utr || dr || nc || on('#vpOpen') ? '' : 'none';
 }
 let utrList = [];
 function openUtr(rows) {
@@ -8040,8 +8154,9 @@ function renderSummaryIn() {
   const un = clientUnpaid(7), late = Object.entries(un).filter(([, x]) => x.overdue > 0.005).sort((a, b) => b[1].overdue - a[1].overdue);
   const loss = plSummary('c', from, to).filter(x => x.profit < -0.005), vloss = plSummary('v', from, to).filter(x => x.profit < -0.005);
   const oldest = open.reduce((m, r) => Math.max(m, ageDays(r)), 0);
-  const remLeft = dailyDue().filter(x => !x.done), remV = dailyDueV();
+  const remLeft = dailyDue().filter(x => !x.done), remV = dailyDueV(), nc = noCommClients();
   const A = [
+    nc.length && [`${nc.length} client${nc.length === 1 ? ' has' : 's have'} no commission set`, `${nc.slice(0, 4).join(', ')}${nc.length > 4 ? ' …' : ''} · click to set it`, 'nocomm', 'bad'],
     remV.length && [`${remV.length} vendor${remV.length === 1 ? '' : 's'} with pending work not reminded today (${fmtINR(remV.reduce((s, x) => s + x.amt, 0))})`, `${remV.slice(0, 4).map(x => vendorLabel(x.code)).join(', ')}${remV.length > 4 ? ' …' : ''} · click to send the WhatsApp reminders`, 'remindV', 'warn'],
     remLeft.length && [`${remLeft.length} client${remLeft.length === 1 ? '' : 's'} with a balance due not reminded today (${fmtINR(remLeft.reduce((s, x) => s + x.due, 0))})`, `${remLeft.slice(0, 4).map(x => x.c).join(', ')}${remLeft.length > 4 ? ' …' : ''} · click to send the WhatsApp reminders`, 'remind', 'warn'],
     open.length && [`${open.length} entr${open.length === 1 ? 'y' : 'ies'} still to transfer (${fmtINR(openAmt)})`, `oldest ${oldest} day(s)`, 'daybook', oldest > 2 ? 'warn' : ''],
@@ -8091,6 +8206,7 @@ document.querySelector('[data-page="summary"]').addEventListener('click', e => {
   if (k === 'daybook') location.hash = '#daybook';
   else if (k === 'remind') sendDailyReminders();
   else if (k === 'remindV') sendVendorReminders();
+  else if (k === 'nocomm') openNc();
   else if (k === 'noutr') goRegister({ status: 'noutr' }, 'payable');
   else if (k === 'returned') goRegister({ status: 'returned' }, 'daybook');
   else if (k === 'verify') { $('#arSearch').value = ''; $('#arVer').value = 'no'; settings.arPeriod = 'all'; save(); location.hash = '#receivable'; }
@@ -9386,7 +9502,7 @@ function renderAll() {
   if (page === 'bankbook') renderMyBanks();
   if (page === 'receivable') renderReceivable();
   if (page === 'reports') renderReports();
-  if (page === 'settings') { renderSettings(); if (settingsTab === 'log') renderLog(); if (settingsTab === 'files') renderFiles(); }
+  if (page === 'settings') { renderSettings(); if (settingsTab === 'log') renderLog(); if (settingsTab === 'files') renderFiles(); if (settingsTab === 'help' && !$('#hpSteps').innerHTML) renderHelp(); }
   if (page === 'cashbook') renderCash();
   if (page === 'inventory') renderInventory();
 }

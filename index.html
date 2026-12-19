@@ -4848,7 +4848,7 @@ function exportReport(p, kind) {
         theme: 'grid', styles: st, headStyles: { fillColor: [40, 40, 40], textColor: 255 }, columnStyles: { [AMT]: { halign: 'right' } } });
       doc.autoTable({ startY: doc.lastAutoTable.finalY + 16, head: [['SUMMARY', '']], body: sumRows.map(([k, v]) => [k, String(v)]), tableWidth: 260,
         theme: 'grid', styles: st, headStyles: { fillColor: [235, 235, 235], textColor: 20 }, columnStyles: { 0: { fontStyle: 'bold' }, 1: { halign: 'right' } } });
-      doc.save(rpBase(p) + '.pdf');
+      pdfPages(doc); doc.save(rpBase(p) + '.pdf');
     } else { // PDF tool not loaded: open a print page – choose "Save as PDF"
       const w = window.open('', '_blank'); if (!w) return toast('Allow pop-ups to make the PDF');
       w.document.write(`<!DOCTYPE html><title>${esc(rpBase(p))}</title><style>body{font:12px Arial;margin:24px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #999;padding:4px 6px}th{background:#eee}td.n{text-align:right}</style>
@@ -4975,7 +4975,7 @@ function exportClientReport(p, kind) {
       doc.autoTable({ startY: doc.lastAutoTable.finalY + 14, head: [HEAD], body: body.map(b => b.map((c, j) => j === AMT ? rsS(c) : c)), theme: 'grid', styles: st, headStyles: { fillColor: [40, 40, 40], textColor: 255 }, columnStyles: { [AMT]: { halign: 'right' } } });
       doc.autoTable({ startY: doc.lastAutoTable.finalY + 16, head: [['SUMMARY', '']], body: sumRows.map(([k, v]) => [k, String(v)]), tableWidth: 300,
         theme: 'grid', styles: st, headStyles: { fillColor: [235, 235, 235], textColor: 20 }, columnStyles: { 0: { fontStyle: 'bold' }, 1: { halign: 'right' } } });
-      doc.save(base + '.pdf');
+      pdfPages(doc); doc.save(base + '.pdf');
     } else {
       const w = window.open('', '_blank'); if (!w) return toast('Allow pop-ups to make the PDF');
       w.document.write(`<!DOCTYPE html><title>${esc(base)}</title><style>body{font:12px Arial;margin:24px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #999;padding:4px 6px}th{background:#eee}td.n{text-align:right}</style>
@@ -5412,7 +5412,7 @@ function coHtml(st) {
 }
 function coSpec(st) {
   const x = coStmt(st), [from, to] = csSpan(st), n = v => v ? pdfNum(v) : '', sg = v => v < -0.005 ? `(${pdfNum(-v)})` : pdfNum(Math.abs(v));
-  return { title: stL(st).title, client: st.c, from, to, sub: `Amounts in ${x.K}`, file: csName(st), right: [2, 3, 4], head: ['Date', 'Details', `In ${x.K}`, `Out ${x.K}`, `Balance ${x.K}`],
+  return { title: stL(st).title, client: st.c, from, to, sub: `Amounts in ${x.K}`, file: csName(st), pageLbl: stPageLbl(st), right: [2, 3, 4], head: ['Date', 'Details', `In ${x.K}`, `Out ${x.K}`, `Balance ${x.K}`],
     body: [[st.from ? ymdToDmy(st.from) : '', obLbl(st), '', '', sg(x.open)], ...x.rows.map(l => [ymdToDmy(l.day), [l.note, l.sub].filter(Boolean).join(' · '), n(l.inn), n(l.out), sg(l.bal)])],
     foot: ['', `Balance carried down – ${coBal(x.close, x.K)}`, n(x.inn), n(x.out), sg(x.close)] };
 }
@@ -5922,6 +5922,16 @@ $('#plCsv').addEventListener('click', () => exportAs('csv', applyCopy(plSpec(), 
 // first and last day of the statement: the period, or the first entry when the period has no start
 const csSpan = st => [st.from || spanOf((st.lines || []).map(l => l.day))[0], st.to || todayISO()];
 const csName = st => exportName(st.side === 'v' ? st.who : st.c, ...csSpan(st), (st.side === 'v' ? 'Vendor Statement' : 'Statement') + (st.no ? ' ' + st.no : ''));
+// "Page 1 of 3" at the bottom right of every page, once the whole PDF is made; lbl = what the PDF is, at the bottom left
+function pdfPages(doc, lbl = '') {
+  const n = doc.internal.getNumberOfPages(), { pageSize: p } = doc.internal;
+  for (let i = 1; i <= n; i++) {
+    doc.setPage(i); const W = p.getWidth(), y = p.getHeight() - 16; doc.setFontSize(8); doc.setFont(undefined, 'normal'); doc.setTextColor(90);
+    doc.text(`Page ${i} of ${n}`, W - 40, y, { align: 'right' });
+    if (lbl) doc.text(doc.splitTextToSize(String(lbl).replace(/[–—]/g, '-'), W - 180)[0], 40, y);
+  }
+}
+const stPageLbl = st => `${(st.side === 'v' && st.who) || st.c} · ${st.side === 'v' ? 'Vendor statement' : 'Statement'}${st.no ? ' ' + st.no : ''}`;
 function statementPdf(st) {
   if (st.side === 'c' && coOf(st.c)) return exportAs('pdf', coSpec(st));
   if (!(window.jspdf?.jsPDF && window.jspdf.jsPDF.API?.autoTable)) { // PDF tool not loaded: print page – choose "Save as PDF"
@@ -5985,13 +5995,13 @@ function statementPdf(st) {
       const base = (st.lines.length || 1) + (bt ? 2 : 0);
       if (d.section === 'body' && st.pw?.lines?.length && d.row.index > base) { d.cell.styles.textColor = 120; d.cell.styles.fontStyle = d.row.index === base + st.pw.lines.length + 1 ? 'bolditalic' : 'italic'; } } });
   let y = doc.lastAutoTable.finalY + 18; doc.setFontSize(9); doc.setTextColor(60);
-  if (y + 40 + 26 * C.length > doc.internal.pageSize.getHeight() - 20) { doc.addPage(); y = 40; } // no room under the table
-  const put = t => { const p = doc.splitTextToSize(t, W - 72); doc.text(p, 36, y); y += 12 * p.length + 2; };
+  if (y + 40 + 26 * C.length > doc.internal.pageSize.getHeight() - 36) { doc.addPage(); y = 40; } // no room under the table
+  const put = t => { const p = doc.splitTextToSize(t, W - 72); if (y + 12 * (p.length - 1) > doc.internal.pageSize.getHeight() - 36) { doc.addPage(); y = 40; } doc.text(p, 36, y); y += 12 * p.length + 2; };
   put(`${st.base ? 'Balance brought down' : 'Opening balance'}: ${rs(st.open)} ${dueTxt(st.open)}${st.adj ? `   ·   Added or corrected: ${st.adj < 0 ? '-' : '+'} ${rs(st.adj)}` : ''}   ·   ${SL.paidOut}: ${st.nOut} · ${rs(st.out)}   ·   Commission: ${rs(st.comm)}`);
   put(`${st.nBack ? `Returned by bank (added back): ${rs(st.back)}   ·   ` : ''}${SL.recd}: ${rs(st.recd)}${st.coll ? `   ·   Collected by you: ${rs(st.coll)}` : ''}   ·   Closing balance: ${rs(st.close)} ${dueTxt(st.close)}`);
   doc.setTextColor(31, 95, 168);
   C.forEach(x => { const K = x.cur; put(`In ${K} (each payment at its own rate): opening ${fmtQ(K, x.openQ)} ${dueTxt(x.openQ)}  ·  paid out + commission ${fmtQ(K, x.chgQ)}  ·  received ${fmtQ(K, x.recdQ)}  ·  closing ${fmtQ(K, x.closeQ)} ${dueTxt(x.closeQ)}`); });
-  doc.save(csName(st) + '.pdf');
+  pdfPages(doc, stPageLbl(st)); doc.save(csName(st) + '.pdf');
 }
 function statementXlsx(st, kind = 'xlsx') {
   if (st.side === 'c' && coOf(st.c)) return exportAs(kind, coSpec(st));
@@ -6351,20 +6361,18 @@ function printList(s) {
   const { title, head, body, foot, file, right = [] } = s, info = listDetails(s);
   if (window.jspdf?.jsPDF && window.jspdf.jsPDF.API?.autoTable) {
     const doc = new window.jspdf.jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' }), W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight();
-    const pageNo = () => { doc.setFontSize(8); doc.setFont(undefined, 'normal'); doc.setTextColor(90); doc.text(`Page ${doc.internal.getNumberOfPages()}`, W - 40, H - 16, { align: 'right' }); };
     const colStyles = Object.fromEntries(right.map(i => [i, { halign: 'right' }]));
     doc.autoTable({ startY: 36, head: [head], body, foot: foot ? [foot] : undefined, showFoot: 'lastPage', theme: 'grid', margin: { top: 36, bottom: 36 },
       styles: { fontSize: 8, cellPadding: 3, overflow: 'linebreak', lineColor: [150, 150, 150], lineWidth: 0.5, textColor: 30 },
       headStyles: { fillColor: [40, 40, 40], textColor: 255 }, footStyles: { fillColor: [235, 235, 235], textColor: 20, fontStyle: 'bold' }, columnStyles: colStyles,
-      didParseCell: d => { if (d.section === 'body' && s.bold?.includes(d.row.index)) d.cell.styles.fontStyle = 'bold'; },
-      didDrawPage: pageNo });
+      didParseCell: d => { if (d.section === 'body' && s.bold?.includes(d.row.index)) d.cell.styles.fontStyle = 'bold'; } });
     // details at the end (long lines wrap)
     doc.setFontSize(9); const wrapped = info.map((t, i) => i ? doc.splitTextToSize(String(t), W - 80) : [String(t)]);
     let y = doc.lastAutoTable.finalY + 22;
-    if (y + 13 * wrapped.flat().length + 4 > H - 36) { doc.addPage(); pageNo(); y = 40; }
+    if (y + 13 * wrapped.flat().length + 4 > H - 36) { doc.addPage(); y = 40; }
     doc.setDrawColor(150); doc.line(40, y - 12, W - 40, y - 12);
     wrapped.forEach((ls, i) => { doc.setTextColor(30); doc.setFont(undefined, i ? 'normal' : 'bold'); doc.setFontSize(i ? 9 : 12); ls.forEach(t => { doc.text(t, 40, y + (i ? 4 : 0)); y += 13; }); });
-    doc.save(file + '.pdf');
+    pdfPages(doc, s.pageLbl); doc.save(file + '.pdf');
   } else { // PDF tool not loaded: print page – choose "Save as PDF"
     const w = window.open('', '_blank'); if (!w) return toast('Allow pop-ups to print');
     const td = (c, i, tag = 'td') => `<${tag}${right.includes(i) ? ' class="n"' : ''}>${esc(c)}</${tag}>`;
@@ -8554,18 +8562,17 @@ function nxExport(kind) {
     if (!(window.jspdf?.jsPDF && window.jspdf.jsPDF.API?.autoTable)) return toast('The PDF tool could not load – check the internet connection and reload');
     const doc = new window.jspdf.jsPDF({ unit: 'pt', format: 'a4' }), W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight();
     const asc = t => String(t).replace(/₹/g, 'Rs. ').replace(/[–—]/g, '-').replace(/[‘’]/g, "'").replace(/[“”]/g, '"');
-    const pageNo = () => { doc.setFontSize(8); doc.setFont(undefined, 'normal'); doc.setTextColor(90); doc.text(`Page ${doc.internal.getNumberOfPages()}`, W - 40, H - 16, { align: 'right' }); };
     let y = 46; doc.setFont(undefined, 'bold'); doc.setFontSize(16); doc.setTextColor(20); doc.text(asc(title), 40, y);
     if (int) { doc.setFontSize(9); doc.setTextColor(180, 0, 0); doc.text('INTERNAL - not for clients or vendors', W - 40, y, { align: 'right' }); }
     if (perT) { doc.setFontSize(10); doc.setFont(undefined, 'normal'); doc.setTextColor(60); doc.text(asc(perT), 40, y += 16); }
     y += 8;
-    const room = need => { if (y + need > H - 40) { doc.addPage(); pageNo(); y = 46; } };
+    const room = need => { if (y + need > H - 40) { doc.addPage(); y = 46; } };
     R.S.forEach(s => {
       room(60); doc.setFont(undefined, 'bold'); doc.setFontSize(12); doc.setTextColor(20); doc.text(asc(s.h), 40, y += 22);
       doc.autoTable({ startY: y + 6, head: [s.head.map(asc)], body: s.body.map(r => r.map(asc)), theme: 'grid', margin: { left: 40, right: 40, top: 40, bottom: 36 },
         styles: { fontSize: 8.5, cellPadding: 3, lineColor: [150, 150, 150], lineWidth: 0.5, textColor: 30 }, headStyles: { fillColor: [40, 40, 40], textColor: 255 },
         columnStyles: Object.fromEntries(s.right.map(i => [i, { halign: 'right' }])),
-        didParseCell: d => { if (d.section === 'body' && s.bold?.includes(d.row.index)) { d.cell.styles.fontStyle = 'bold'; d.cell.styles.fillColor = [238, 238, 238]; } }, didDrawPage: pageNo });
+        didParseCell: d => { if (d.section === 'body' && s.bold?.includes(d.row.index)) { d.cell.styles.fontStyle = 'bold'; d.cell.styles.fillColor = [238, 238, 238]; } } });
       y = doc.lastAutoTable.finalY;
       if (s.note) { doc.setFont(undefined, 'normal'); doc.setFontSize(9); doc.setTextColor(60); doc.splitTextToSize(asc(s.note), W - 80).forEach(t => { room(14); doc.text(t, 40, y += 14); }); }
     });
@@ -8575,7 +8582,7 @@ function nxExport(kind) {
     // details at the end
     room(14 * info.length + 30); y += 18; doc.setDrawColor(150); doc.line(40, y, W - 40, y); y += 4;
     info.forEach((t, i) => { doc.setFont(undefined, i ? 'normal' : 'bold'); doc.setFontSize(i ? 9 : 11); doc.setTextColor(30); doc.splitTextToSize(asc(t), W - 80).forEach(l => { room(13); doc.text(l, 40, y += 13); }); });
-    pageNo(); doc.save(file + '.pdf'); return;
+    pdfPages(doc); doc.save(file + '.pdf'); return;
   }
   // Excel / CSV: one sheet – title, each section as a table, observations, details at the end
   const numOf = v => { const t = String(v).trim(), m = t.match(/^\(([\d,]+(\.\d+)?)\)$/); return m ? -m[1].replace(/,/g, '') : /^-?[\d,]+(\.\d+)?$/.test(t) ? +t.replace(/,/g, '') : v; };
@@ -9602,18 +9609,17 @@ function ivExport(kind) {
   if (kind === 'pdf') {
     if (!(window.jspdf?.jsPDF && window.jspdf.jsPDF.API?.autoTable)) return toast('The PDF tool could not load – check the internet connection and reload');
     const doc = new window.jspdf.jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' }), W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight(), asc = t => String(t).replace(/₹/g, 'Rs. ').replace(/[–—−]/g, '-').replace(/÷/g, '/');
-    const pageNo = () => { doc.setFontSize(8); doc.setFont(undefined, 'normal'); doc.setTextColor(90); doc.text(`Page ${doc.internal.getNumberOfPages()}`, W - 40, H - 16, { align: 'right' }); };
-    let y = 40; const room = need => { if (y + need > H - 36) { doc.addPage(); pageNo(); y = 36; } };
-    doc.setFont(undefined, 'bold'); doc.setFontSize(15); doc.setTextColor(20); doc.text(asc(`${title}, ${periodTxt(from, to)}`), 40, y); doc.setFontSize(9); doc.setTextColor(180, 0, 0); doc.text('INTERNAL - not for clients or vendors', W - 40, y, { align: 'right' }); pageNo();
+    let y = 40; const room = need => { if (y + need > H - 36) { doc.addPage(); y = 36; } };
+    doc.setFont(undefined, 'bold'); doc.setFontSize(15); doc.setTextColor(20); doc.text(asc(`${title}, ${periodTxt(from, to)}`), 40, y); doc.setFontSize(9); doc.setTextColor(180, 0, 0); doc.text('INTERNAL - not for clients or vendors', W - 40, y, { align: 'right' });
     S.forEach(s => { const cell = (v, i) => isNum(v) ? (s.head[i] === 'Deals' ? String(v) : ['Rate', 'Average cost Rs.', 'My rate Rs.'].includes(s.head[i]) ? ivR(v) : pdfNum(v)) : asc(v), right = s.head.map((_, i) => i).filter(i => i && !(s.text || []).includes(i));
       room(70); doc.setFont(undefined, 'bold'); doc.setFontSize(11); doc.setTextColor(20); doc.text(asc(s.h), 40, y += 22);
       doc.autoTable({ startY: y + 6, head: [s.head], body: s.body.length ? s.body.map(r => r.map(cell)) : [['None', ...s.head.slice(1).map(() => '')]], foot: s.foot ? [s.foot.map(cell)] : undefined, showFoot: 'lastPage', theme: 'grid', margin: { left: 40, right: 40, top: 36, bottom: 36 }, rowPageBreak: 'avoid',
         styles: { fontSize: 7.5, cellPadding: 3, overflow: 'linebreak', lineColor: [150, 150, 150], lineWidth: 0.5, textColor: 30 }, headStyles: { fillColor: [40, 40, 40], textColor: 255 }, footStyles: { fillColor: [235, 235, 235], textColor: 20, fontStyle: 'bold' },
-        didParseCell: d => { if (right.includes(d.column.index)) d.cell.styles.halign = 'right'; }, didDrawPage: pageNo });
+        didParseCell: d => { if (right.includes(d.column.index)) d.cell.styles.halign = 'right'; } });
       y = doc.lastAutoTable.finalY; });
     const lines = info.flatMap((t, i) => { doc.setFontSize(i ? 9 : 11); return doc.splitTextToSize(asc(t), W - 80).map(l => [l, i]); }); room(13 * lines.length + 24); y += 18; doc.setDrawColor(150); doc.line(40, y, W - 40, y); y += 4;
     lines.forEach(([l, i]) => { doc.setFont(undefined, i ? 'normal' : 'bold'); doc.setFontSize(i ? 9 : 11); doc.setTextColor(30); doc.text(l, 40, y += 13); });
-    return doc.save(file + '.pdf');
+    pdfPages(doc); return doc.save(file + '.pdf');
   }
   if (typeof XLSX === 'undefined') return toast('The Excel tool could not load – check the internet connection and reload');
   const wb = XLSX.utils.book_new();

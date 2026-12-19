@@ -329,7 +329,7 @@
   #drop, #selBar .assignOnly { display: inline-flex; gap: 6px; align-items: center; } #selBar { flex-wrap: nowrap; overflow-x: auto; margin-bottom: 8px; gap: 8px; font-size: 13px; scrollbar-width: thin; } #selBar .assignOnly { gap: 4px; } #selBar > * { flex: none; } #selBar :is(button, select, input) { height: 36px; padding: 0 7px; font-size: 12.5px; } #selBar select { max-width: 112px; } #assignDate { width: 112px; } #assignInfo { white-space: nowrap; }
   section.hover { outline: 2px dashed var(--accent); outline-offset: 6px; border-radius: 8px; background: #eef3ff; }
   #rows :is(.rowRate, .rowCur) { padding-top: 3px; padding-bottom: 3px; }
-  .note.keepN { color: var(--warn); } .keepN button { margin-left: 6px; font-size: 12px; text-decoration: underline; } #payRows td:first-child, #payRows td:nth-child(7), #payRows td:nth-child(13), #payRows td:nth-child(14) { white-space: nowrap; } #payRows .link { font-size: 12px; margin-left: 6px; }
+  .note.keepN { color: var(--warn); } .keepN button { margin-left: 6px; font-size: 12px; text-decoration: underline; } #payRows td:first-child, #payRows td:nth-child(2), #payRows td:nth-child(8), #payRows td:nth-child(14), #payRows td:nth-child(15) { white-space: nowrap; } #payRows .link { font-size: 12px; margin-left: 6px; }
   #regBar { flex-wrap: nowrap; margin-bottom: 8px; } #regBar > * { flex: 1 1 auto; min-width: 0; } #payBal tr[data-code] { cursor: pointer; } #payBal tr.on td { background: #eef3ff; }
   #cuNew::placeholder, #cuNewS::placeholder { text-transform: none; }
   @media (max-width: 599.98px) { /* phone: filters and totals are one line each, swiped sideways */
@@ -745,7 +745,7 @@
     </div>
     <div class="note helpBox" id="payHelp" hidden>
       <div data-m="daybook"><b>Upload:</b> drop a client folder or files anywhere on this page, or use the buttons. Excel, CSV or PDF order sheets. The folder name becomes the Client (a folder named by date, e.g. 2026-12-07, gives the Work Received date instead). Order IDs in the file are kept.<br><b>Ticked entries:</b> tick one or more and the filters change to the tools for them – status, vendor, client, rate, order numbers. “Clear” brings the filters back.<br><b>Rate:</b> CAD etc.: ₹ ÷ rate = CAD amount · INR: the rate is the commission % (0.5 = 0.5%).</div>
-      <div data-m="payable"><b>What is here:</b> work the vendor has confirmed paying (Done or part paid). Until then it stays in the Day Book. Click a vendor in Vendor balances to see only theirs.<br><b>Dates:</b> <b>Work completed on</b> is the Confirmed on date; <b>Work received on</b> is the day the work came in. The period goes by the one you choose. The list, its totals and the files follow it. Vendor balances and Total payable do not: they are what you owe now. A search looks in all dates.<br><b>Upload paid entries:</b> your filled-in file (Status = Done, Done on, UTR, Vendor…). Entries already in the Day Book are marked Done; new ones are added as paid.</div>
+      <div data-m="payable"><b>What is here:</b> work the vendor has confirmed paying (Done or part paid). Until then it stays in the Day Book. Click a vendor in Vendor balances to see only theirs.<br><b>Dates:</b> <b>Work completed on</b> is the day the vendor paid; <b>Work received on</b> is the day the work came in. The period goes by the one you choose. The list, its totals and the files follow it. Vendor balances and Total payable do not: they are what you owe now. A search looks in all dates.<br><b>Upload paid entries:</b> your filled-in file (Status = Done, Done on, UTR, Vendor…). Entries already in the Day Book are marked Done; new ones are added as paid.</div>
       <div data-m="ledger"><b>Entries:</b> work that is closed – done, cancelled, reassigned or given twice. Tick entries to change their status or numbers.<br><b>Dates:</b> <b>Work completed on</b> is the day the entry was done or closed; <b>Work received on</b> is the day the work came in. The period goes by the one you choose. Work still pending is in the Day Book. A search looks in all dates. Daily balance has its own dates.<br><b>Daily balance:</b> what came in and went out each day, with the opening and closing balance.</div>
     </div>
     <div id="ledgerTop">
@@ -822,7 +822,7 @@
     </div>
     <div class="tablewrap tall" id="payWrap" style="display:none">
       <table>
-        <thead><tr><th>Confirmed on</th><th>Client</th><th>Order</th><th>Name</th><th>Account</th><th>Vendor</th><th>Type</th><th class="num">Amount ₹</th><th class="num">Comm earned</th><th class="num">Comm payable</th><th class="num">Margin</th><th>Company / Paid by</th><th>UTR</th><th>Entry now</th></tr></thead>
+        <thead><tr><th>Work received on</th><th>Work completed on</th><th>Client</th><th>Order</th><th>Name</th><th>Account</th><th>Vendor</th><th>Type</th><th class="num">Amount ₹</th><th class="num">Comm earned</th><th class="num">Comm payable</th><th class="num">Margin</th><th>Company / Paid by</th><th>UTR</th><th>Entry now</th></tr></thead>
         <tbody id="payRows"></tbody>
         <tfoot id="payFoot"></tfoot>
       </table>
@@ -856,7 +856,7 @@
       <button id="rpHelpBtn" title="What this tab shows" aria-label="Help" aria-expanded="false" aria-controls="rpHelp">?</button>
     </div>
     <div class="note helpBox" id="rpHelp" hidden>
-      <div data-h="files">A <b>work file</b> is made every time work is assigned to a vendor; a <b>pending report</b> when entries come back (returned by the bank or not completed by the vendor); a <b>client report</b> for every batch of work a client sends. Use <b>+ Make report…</b> for a pending report of everything open now, or a client report between dates. Client reports never show vendors, vendor rates, commission or margin.</div>
+      <div data-h="files">A <b>work file</b> is made every time work is assigned to a vendor; a <b>pending report</b> when entries come back (returned by the bank or not completed by the vendor); a <b>client report</b> for every batch of work a client sends. Use <b>+ Make report…</b> for a pending report of everything open now, or a client report between dates (by the day the work was received or completed). Client reports never show vendors, vendor rates, commission or margin.</div>
       <div data-h="cs" id="csHint"></div>
       <div data-h="cr">Every client in ₹ and in each currency they deal in, for the dates chosen here. Each payment is at its own rate. INTERNAL – not for clients or vendors.</div>
       <div data-h="pl">You act as an agent: money paid out for clients is not income. Income is the commission earned (on payouts and collections) and the rate difference; the cost is the commission to vendors. Click a client or vendor in the summary to see them on their own. INTERNAL.</div>
@@ -951,8 +951,9 @@
   </div>
   <div class="card" style="margin:0">
     <b>Client report</b>
-    <p class="note" style="margin:4px 0 8px">Work received from a client between two dates (blank = all). Never shows vendors, vendor rates, commission or margin.</p>
+    <p class="note" style="margin:4px 0 8px">A client's work between two dates (blank = all). <b>Work completed on</b> leaves out work that is still pending. Never shows vendors, vendor rates, commission or margin.</p>
     <label class="f">Client</label><select id="rpClNowC"></select>
+    <label class="f">Dates go by</label><select id="rpClNowBy" autocomplete="off"><option value="">Work received on</option><option value="done">Work completed on</option></select>
     <div style="display:flex; gap:10px; margin-top:8px"><label class="note" style="flex:1">From <input type="date" id="rpClNowF"></label><label class="note" style="flex:1">To <input type="date" id="rpClNowT"></label></div>
     <button id="rpClNow" class="primary" style="margin-top:10px">Make client report</button>
   </div>
@@ -2689,7 +2690,7 @@ document.addEventListener('keydown', e => {
 });
 
 // ---------- Accounts Payable: one line per confirmed payment (full, part, or a reversal when it came back) ----------
-// the period of the list: Accounts Payable by the Confirmed on date (settings.apPeriod, apDates = [from, to] for Choose dates…),
+// the period of the list: Accounts Payable by the day the work was completed (settings.apPeriod, apDates = [from, to] for Choose dates…),
 // Ledger entries by the day they were closed (settings.lePeriod, leDates). settings.apBy / leBy = 'recv': by the Work received date instead
 const perK = () => mode === 'ledger' ? ['lePeriod', 'leDates', 'leBy'] : ['apPeriod', 'apDates', 'apBy'];
 const byRecv = () => settings[perK()[2]] === 'recv';
@@ -2703,7 +2704,7 @@ function apDates() {
 }
 function apShow() {
   const [kp, kd] = perK(), sq = !!$('#search').value.trim(), p = sq || apAll ? 'all' : settings[kp] || 'month', on = mode !== 'daybook' && payTab === 'ent';
-  $('#apPer').title = byRecv() ? 'Period – by the Work received date' : mode === 'ledger' ? 'Period – by the day the entry was closed' : 'Period – by the Confirmed on date';
+  $('#apPer').title = byRecv() ? 'Period – by the Work received date' : mode === 'ledger' ? 'Period – by the day the entry was closed' : 'Period – by the day the work was completed';
   $('#apBy').style.display = on ? '' : 'none'; $('#apBy').value = byRecv() ? 'recv' : ''; $('#apBy').disabled = sq;
   $('#apPer').style.display = on ? '' : 'none'; $('#apPer').value = p; $('#apPer').disabled = sq;
   document.querySelectorAll('.apDate').forEach(l => { l.style.display = on && p === 'custom' ? '' : 'none'; });
@@ -2764,7 +2765,7 @@ function renderPayable() {
     const fxNote = !isFxEntry(r) ? '' : `<div class="note mono">${e.part ? '' : (e.rev ? '− ' : '') + esc(entryFxBoth(r))}</div>` +
       (e.vendor && e.fx ? `<div class="note">vendor ${fmtINR(e.vAmount)}</div>` : '');
     const type = e.rev ? '<span class="pill twice">Returned (−)</span>' : e.part ? '<span class="pill returned">Part</span>' : '<span class="pill done">Full</span>';
-    return `<tr data-id="${r.id}"${e.rev ? ' style="background:#fff6f6"' : e.noUtr ? ' style="background:#fff8e6"' : ''}><td>${dowTag(e.ev.on)}${esc(fmtDate(new Date(e.ev.on)))}${byRecv() ? `<div class="note">received ${esc(ymdToDmy(receivedDay(r)))}</div>` : ''}</td><td>${esc(r.client)}</td><td>${esc(r.orderNumber)}</td>
+    return `<tr data-id="${r.id}"${e.rev ? ' style="background:#fff6f6"' : e.noUtr ? ' style="background:#fff8e6"' : ''}><td>${dowTag(receivedDay(r))}${esc(ymdToDmy(receivedDay(r)))}</td><td>${dowTag(e.ev.on)}${esc(fmtDate(new Date(e.ev.on)))}</td><td>${esc(r.client)}</td><td>${esc(r.orderNumber)}</td>
       <td>${esc(r.name)}</td><td class="mono">${esc(payModeOf(r) === 'bank' ? r.accountNumber : payText(r))}</td><td>${esc(e.vendor ? vendorLabel(e.vendor) : 'own company')}</td><td>${type}${clientPaid(e)}</td>
       ${n(e.amount).replace('</td>', fxNote + '</td>')}${n(e.cComm)}${n(e.vComm)}<td class="num" style="color:${mg < 0 ? 'var(--bad)' : 'var(--ok)'}">${fmtINR(mg)}${e.fx ? `<div class="note">incl. rate ${fmtINR(e.fx)}</div>` : ''}</td>
       <td>${esc(e.ev.company || '')}${e.ev.mode ? `<div class="note">${esc(PAYMODES[e.ev.mode] || '')}</div>` : ''}</td>
@@ -2776,7 +2777,7 @@ function renderPayable() {
   // totals: confirmed payments only – those still waiting for a UTR are listed, not counted
   const C = L.filter(e => !e.noUtr), nu = L.length - C.length;
   const S = k => C.reduce((s, e) => s + (e[k] || 0), 0), mg = S('cComm') - S('vComm') + S('fx');
-  $('#payFoot').innerHTML = L.length ? `<tr class="total"><td colspan="7">${eCount(C)} payments · ${C.filter(e => e.part && !e.rev).length} parts${C.some(e => e.rev) ? ` · ${C.filter(e => e.rev).length} returned` : ''}${nu ? `<div class="note" style="color:var(--bad)">+ ${nu} awaiting UTR (${fmtINR(L.filter(e => e.noUtr).reduce((s, e) => s + e.amount, 0))}) – not in the totals</div>` : ''}</td>
+  $('#payFoot').innerHTML = L.length ? `<tr class="total"><td colspan="8">${eCount(C)} payments · ${C.filter(e => e.part && !e.rev).length} parts${C.some(e => e.rev) ? ` · ${C.filter(e => e.rev).length} returned` : ''}${nu ? `<div class="note" style="color:var(--bad)">+ ${nu} awaiting UTR (${fmtINR(L.filter(e => e.noUtr).reduce((s, e) => s + e.amount, 0))}) – not in the totals</div>` : ''}</td>
     <td class="num">${fmtINR(S('amount'))}</td><td class="num">${fmtINR(S('cComm'))}</td><td class="num">${fmtINR(S('vComm'))}</td><td class="num">${fmtINR(mg)}</td><td colspan="3"></td></tr>` : '';
   const one = (k, v, t = '') => `<span${t ? ` title="${t}"` : ''}><i>${k}</i> <b>${fmtINR(v).replace(/\.00$/, '')}</b></span>`;
   $('#payStats').innerHTML = one('Total payable', payOwe, 'To all vendors, now') + `<span><i>Entries</i> <b>${eCount(C)}</b></span>` + one('Amount', S('amount')) + one('Comm earned', S('cComm')) + one('Comm payable', S('vComm')) + one('Margin', mg, 'Only on your screen – never in client or vendor files') +
@@ -4502,19 +4503,21 @@ function clientReports() {
     const p = by[r.client + '|' + d] ||= { id: 'cl|' + r.client + '|' + d, kind: 'client', client: r.client, assignDate: d, rows: [], at: '' };
     p.rows.push(r); if (String(r.importedAt || '') > p.at) p.at = String(r.importedAt || ''); });
   Object.values(by).forEach(p => { if (!p.at) p.at = p.assignDate + 'T00:00'; });
+  // x.dt = 'done': by the day the work was completed (only completed work), else by the day it was received
   // made with "Make client report now": a blank client = all clients, a blank From / To = from the first / up to the last entry
   const made = (settings.clReports || []).map(x => {
-    const rows = data.filter(r => { const d = dayKey(r.workReceivedOn); return (!x.client || r.client === x.client) && (!x.from || d >= x.from) && (!x.to || d <= x.to); });
-    const ds = rows.map(r => dayKey(r.workReceivedOn)).filter(Boolean).sort();
+    const rows = clRpPick(x), ds = rows.map(r => clRpDay(r, x.dt)).filter(Boolean).sort();
     return { ...x, made: true, kind: 'client', rows, first: ds[0] || '', last: ds[ds.length - 1] || '', assignDate: x.to || ds[ds.length - 1] || '' };
   });
   return [...Object.values(by), ...made];
 }
+function clRpDay(r, dt) { return dt === 'done' ? (isPaid(r) ? dayKey(r.doneOn) : '') : dayKey(r.workReceivedOn); }
+function clRpPick(x) { return data.filter(r => { const d = clRpDay(r, x.dt); return (!x.client || r.client === x.client) && (x.dt !== 'done' || d) && (!x.from || d >= x.from) && (!x.to || d <= x.to); }); }
 const clRpWho = p => p.client ? p.client.toUpperCase() : 'ALL CLIENTS';
-// From / To as dates: a blank From / To = the first / last entry's received date
+// From / To as dates: a blank From / To = the first / last entry's date
 const clRpF = p => p.from || p.first || '', clRpT = p => p.to || p.last || '';
 const clRpSpan = p => clRpF(p) ? `${ymdToDmy(clRpF(p))} – ${ymdToDmy(clRpT(p) || todayISO())}` : 'no entries';
-const clRpBase = p => p.made ? `${clRpWho(p)} ${clRpF(p) ? ymdToDmy(clRpF(p)) : 'START'} TO ${clRpT(p) ? ymdToDmy(clRpT(p)) : 'LATEST'} REPORT`
+const clRpBase = p => p.made ? `${clRpWho(p)} ${p.dt === 'done' ? 'COMPLETED ' : ''}${clRpF(p) ? ymdToDmy(clRpF(p)) : 'START'} TO ${clRpT(p) ? ymdToDmy(clRpT(p)) : 'LATEST'} REPORT`
   : (([, m, d]) => `${d} ${MONTHS[+m - 1].toUpperCase()} ${p.client.toUpperCase()} CLIENT REPORT`)(p.assignDate.split('-'));
 const clRpUtr = r => r.utr || payEvents(r).map(ev => ev.ref).filter(Boolean).join(', ');
 // total work by the entry's own currency (no currency = INR)
@@ -4527,13 +4530,13 @@ function clientReportRow(p) {
   const open = n('open'), paid = n('paid'), other = n('other'), dl = settings.clRpDl?.[p.id];
   return `<tr data-cl="${esc(p.id)}"><td>${esc(fmtDateTime(p.at))}<div><span class="pill done">Client</span></div></td>
     <td>${p.client ? `<b>${esc(p.client)}</b> <span class="note">client</span>` : '<b>All clients</b>'}<div class="note mono" style="font-weight:600;color:#1f5fa8">${clRpByCur(p.rows).map(x => x.cur === 'INR' ? `INR ${fmtINR(x.amt)}` : fmtQ(x.cur, x.q)).join(' · ')}</div></td>
-    <td>${p.made ? esc(clRpSpan(p)) : esc(ymdToDmy(p.assignDate))}<div class="note">received</div></td><td class="num">${p.rows.length}</td><td class="num">${fmtINR(sum(p.rows))}</td>
+    <td>${p.made ? esc(clRpSpan(p)) : esc(ymdToDmy(p.assignDate))}<div class="note">${p.dt === 'done' ? 'completed' : 'received'}</div></td><td class="num">${p.rows.length}</td><td class="num">${fmtINR(sum(p.rows))}</td>
     <td>${paid ? `<span class="pill done">${paid} done</span> ` : ''}${open ? `<span class="pill pending">${open} pending</span> ` : ''}${other ? `<span class="pill cancel">${other} cancelled / other</span>` : ''}</td>
     <td class="note mono">${esc(clRpBase(p))}${dl ? `<div>downloaded ${esc(fmtDateTime(dl))}</div>` : '<div style="color:var(--warn)">not downloaded yet</div>'}</td>
-    <td><button class="primary clDl" data-kind="xlsx">Excel</button> <button class="clDl" data-kind="csv">CSV</button> <button class="clDl" data-kind="pdf">PDF</button> <button class="clView">Open in Day Book</button>${p.made ? ' <button class="danger clDel" title="Delete this report (entries stay)">✕</button>' : ''}</td></tr>`;
+    <td><button class="primary clDl" data-kind="xlsx">Excel</button> <button class="clDl" data-kind="csv">CSV</button> <button class="clDl" data-kind="pdf">PDF</button> <button class="clView">Open in ${p.dt === 'done' ? 'Ledger' : 'Day Book'}</button>${p.made ? ' <button class="danger clDel" title="Delete this report (entries stay)">✕</button>' : ''}</td></tr>`;
 }
 function exportClientReport(p, kind) {
-  const rows = [...p.rows].sort((a, b) => (p.client ? 0 : String(a.client).localeCompare(String(b.client))) || dayKey(a.workReceivedOn).localeCompare(dayKey(b.workReceivedOn)) || (+a.sno || 0) - (+b.sno || 0));
+  const rows = [...p.rows].sort((a, b) => (p.client ? 0 : String(a.client).localeCompare(String(b.client))) || (p.dt === 'done' ? dayKey(a.doneOn).localeCompare(dayKey(b.doneOn)) : 0) || dayKey(a.workReceivedOn).localeCompare(dayKey(b.workReceivedOn)) || (+a.sno || 0) - (+b.sno || 0));
   if (!rows.length) return toast('No entries in this report');
   const withFx = rows.some(isFxEntry), base = clRpBase(p), title = base, allC = !p.client; // all clients: a CLIENT column first
   const HEAD = [...(allC ? ['CLIENT'] : []), 'ORDER', 'RECEIVED', 'NAME', 'ACCOUNT', 'IFSC', 'AMOUNT', ...(withFx ? ['CURRENCY'] : []), 'STATUS', 'DONE ON', 'UTR'];
@@ -4547,7 +4550,7 @@ function exportClientReport(p, kind) {
   const sumRows = [['Total entries', rows.length], ['Total amount', rsS(sum(rows))], ...Object.entries(fxT).map(([c, q]) => [`Total in ${c}`, `${c} ${fmtNum(r2(q))}`]),
     ['Done', `${paid.length} · ${rsS(sum(paid))}`], ['Pending', `${open.length} · ${rsS(open.reduce((s, r) => s + remaining(r), 0))}`],
     ...(allC ? [['Clients', [...new Set(rows.map(r => r.client))].length]] : []),
-    ['Date received', p.made ? (p.first === p.last ? ymdToDmy(p.first) : `${ymdToDmy(p.first)} to ${ymdToDmy(p.last)}`) : ymdToDmy(p.assignDate)]];
+    [p.dt === 'done' ? 'Date completed' : 'Date received', p.made ? (p.first === p.last ? ymdToDmy(p.first) : `${ymdToDmy(p.first)} to ${ymdToDmy(p.last)}`) : ymdToDmy(p.assignDate)]];
   // total work at the top, on the left: one line per currency, then the total
   const BC = clRpByCur(rows), en = n => `${n} entr${n === 1 ? 'y' : 'ies'}`;
   const topRows = [['TOTAL WORK'], ...BC.map(x => x.cur === 'INR' ? ['INR', en(x.n), rsS(x.amt)] : [x.cur, en(x.n), `${x.cur} ${fmtNum(x.q)}`, `= ${rsS(x.amt)}`]), ['Total', en(rows.length), rsS(sum(rows))], []];
@@ -4588,21 +4591,21 @@ $('#rpRows').addEventListener('click', e => {
   const tr = e.target.closest('tr[data-cl]'); if (!tr) return;
   const p = clientReports().find(x => x.id === tr.dataset.cl); if (!p) return;
   if (e.target.classList.contains('clDl')) exportClientReport(p, e.target.dataset.kind);
-  else if (e.target.classList.contains('clView')) goRegister({ client: p.client, recv: p.made ? '' : ymdToDmy(p.assignDate) }, 'daybook');
+  else if (e.target.classList.contains('clView')) goRegister({ client: p.client, recv: p.made ? '' : ymdToDmy(p.assignDate) }, p.dt === 'done' ? 'ledger' : 'daybook');
   else if (e.target.classList.contains('clDel') && confirm(`Delete the client report for ${p.client || 'all clients'} (${clRpSpan(p)})?\nThe entries themselves are not deleted.`)) {
     settings.clReports = (settings.clReports || []).filter(x => x.id !== p.id); save(); renderReports();
   }
 });
 $('#rpClNow').addEventListener('click', () => {
   // blank client = all clients; blank From / To = all dates on that side
-  const c = $('#rpClNowC').value, f = $('#rpClNowF').value, t = $('#rpClNowT').value;
+  const c = $('#rpClNowC').value, f = $('#rpClNowF').value, t = $('#rpClNowT').value, dt = $('#rpClNowBy').value;
   if (f && t && f > t) return toast('From is after To');
-  const n = data.filter(r => { const d = dayKey(r.workReceivedOn); return r.client && (!c || r.client === c) && (!f || d >= f) && (!t || d <= t); });
-  if (!n.length) return toast(`No work from ${c || 'any client'} received ${f || t ? 'between those dates' : 'yet'}`);
-  (settings.clReports ||= []).unshift({ id: 'clr' + Date.now().toString(36), client: c, from: f, to: t, at: new Date().toISOString() });
+  const n = clRpPick({ client: c, from: f, to: t, dt }).filter(r => r.client);
+  if (!n.length) return toast(`No work from ${c || 'any client'} ${dt ? 'completed' : 'received'} ${f || t ? 'between those dates' : 'yet'}`);
+  (settings.clReports ||= []).unshift({ id: 'clr' + Date.now().toString(36), client: c, from: f, to: t, ...(dt ? { dt } : {}), at: new Date().toISOString() });
   $('#rpKind').value = 'client'; $('#rpClientF').value = ''; $('#rpSearch').value = ''; $('#rpMakeDlg').close(); save(); renderReports();
-  const ds = n.map(r => dayKey(r.workReceivedOn)).filter(Boolean).sort();
-  toast(`Client report made – ${c || 'all clients'}, ${clRpSpan({ from: f || ds[0], to: t || ds[ds.length - 1] })}, ${n.length} entries, ${fmtINR(sum(n))}`);
+  const ds = n.map(r => clRpDay(r, dt)).filter(Boolean).sort();
+  toast(`Client report made – ${c || 'all clients'}, ${dt ? 'completed ' : 'received '}${clRpSpan({ from: f || ds[0], to: t || ds[ds.length - 1] })}, ${n.length} entries, ${fmtINR(sum(n))}`);
 });
 // Reports tabs: files, statements, currency report, profit & loss – the page opens on the files
 let rpTab = 'files', rpGo = '';
@@ -4863,8 +4866,8 @@ function clientStatement(c, from, to, o = {}) {
     const sub = [payTo(r), r.orderNumber && 'Order ' + r.orderNumber, rateTxt, e.ev.ref && 'UTR ' + e.ev.ref, late(e.day)].filter(Boolean).join(' · ');
     // the commission sits on the entry's own line (amount, then "+ Comm", like the currency amount); the line counts amount + commission
     const cmm = r2(e.cComm || 0);
-    if (!e.rev) lines.push({ day: e.day, on: e.ev.on, note: `Paid to ${r.name}${e.part ? ' (part payment)' : ''}`, sub, chg: r2(e.amount + cmm), amt: e.amount, comm: cmm, chgQ: qc ? e.cad + e.cadComm : 0, amtQ: qc ? e.cad : 0, qc, work: true, e });
-    else lines.push({ day: e.day, on: e.ev.on, note: `Returned by bank – ${r.name} (amount${cmm ? ' and commission' : ''} added back)`, sub: [sub, e.ev.note].filter(Boolean).join(' · '), pay: r2(-e.amount - cmm), amt: -e.amount, comm: -cmm, payQ: qc ? -e.cad - e.cadComm : 0, amtQ: qc ? -e.cad : 0, qc, work: true, e });
+    if (!e.rev) lines.push({ day: e.day, on: e.ev.on, note: `Paid to ${r.name}${e.part ? ' (part payment)' : ''}`, sub, rcv: receivedDay(r), chg: r2(e.amount + cmm), amt: e.amount, comm: cmm, chgQ: qc ? e.cad + e.cadComm : 0, amtQ: qc ? e.cad : 0, qc, work: true, e });
+    else lines.push({ day: e.day, on: e.ev.on, note: `Returned by bank – ${r.name} (amount${cmm ? ' and commission' : ''} added back)`, sub: [sub, e.ev.note].filter(Boolean).join(' · '), rcv: receivedDay(r), pay: r2(-e.amount - cmm), amt: -e.amount, comm: -cmm, payQ: qc ? -e.cad - e.cadComm : 0, amtQ: qc ? -e.cad : 0, qc, work: true, e });
   });
   M.filter(m => isIn(m.on, m)).forEach(m => {
     const f = fxOf(m), qc = f ? f.cur : '';
@@ -4909,8 +4912,8 @@ function vendorStatement(v, from, to) {
   E.filter(e => inP(e.day)).forEach(e => {
     const r = e.r, qc = e.cur && e.rate ? e.cur : '', cmm = r2(e.vComm || 0);
     const sub = [payTo(r), (r.vendorOrder || r.orderNumber) && 'Order ' + (r.vendorOrder || r.orderNumber), qc ? `rate ${fmtNum(vRateOf(r))}` : '', e.ev.ref && 'UTR ' + e.ev.ref].filter(Boolean).join(' · ');
-    if (!e.rev) lines.push({ day: e.day, on: e.ev.on, note: `Paid to ${r.name}${e.part ? ' (part payment)' : ''}`, sub, chg: r2(e.vAmount + cmm), amt: e.vAmount, comm: cmm, amtQ: qc ? e.cad : 0, qc, work: true });
-    else lines.push({ day: e.day, on: e.ev.on, note: `Returned by bank – ${r.name}`, sub: [sub, e.ev.note].filter(Boolean).join(' · '), pay: r2(-e.vAmount - cmm), amt: -e.vAmount, comm: -cmm, amtQ: qc ? -e.cad : 0, qc, work: true });
+    if (!e.rev) lines.push({ day: e.day, on: e.ev.on, note: `Paid to ${r.name}${e.part ? ' (part payment)' : ''}`, sub, rcv: receivedDay(r), chg: r2(e.vAmount + cmm), amt: e.vAmount, comm: cmm, amtQ: qc ? e.cad : 0, qc, work: true });
+    else lines.push({ day: e.day, on: e.ev.on, note: `Returned by bank – ${r.name}`, sub: [sub, e.ev.note].filter(Boolean).join(' · '), rcv: receivedDay(r), pay: r2(-e.vAmount - cmm), amt: -e.vAmount, comm: -cmm, amtQ: qc ? -e.cad : 0, qc, work: true });
   });
   money.filter(m => m.kind === 'out' && m.party === v && inP(m.on)).forEach(m => lines.push({ day: m.on, on: m.on + 'T23:59', note: m.dir === 'from' ? 'Money from you' : `Payment to you – ${moneyMode(m).split(' · ')[0]}`,
     sub: [m.ref, m.note].filter(Boolean).join(' · '), pay: m.dir === 'from' ? -m.amount : m.amount }));
@@ -4939,6 +4942,8 @@ function stWork(es, amtOf) {
   const curs = Object.keys(by).filter(c => by[c].n || Math.abs(by[c].amt) > 0.005).sort((a, b) => (b === 'INR') - (a === 'INR') || a.localeCompare(b)); // INR first
   return { n, amt, by, curs };
 }
+// the small text under a statement line, with the day the work came in (the line's own date is the day it was completed); WhatsApp keeps the short text
+const stSub = l => [l.sub, l.rcv && `Work received ${ymdToDmy(l.rcv)}`].filter(Boolean).join(' · ');
 const workCurTxt = (w, c) => c === 'INR' ? `INR ${fmtINR(w.by[c].amt)}` : `${fmtQ(c, w.by[c].q)} (${fmtINR(w.by[c].amt)})`;
 // labels: a client statement, or a vendor statement (the vendor sees only their own figures)
 const stL = st => st.side === 'v'
@@ -4952,7 +4957,7 @@ function coOf(c) { return (c && settings.onlyCur?.[c]) || ''; }
 function coStmt(st) { // balance: + = held for the client, − = due from the client
   const K = coOf(st.c), x = (st.curs || []).find(k => k.cur === K) || { openQ: 0 }, fxT = new RegExp(`^[\\d,.]+ ${K}( @.*)?$|^rate `); let b = -x.openQ;
   const rows = st.lines.filter(l => l.qc === K).map(l => { const inn = r2(l.payQ || 0), out = r2(l.chgQ || 0); b = r2(b + inn - out);
-    return { day: l.day, note: l.note, sub: String(l.sub || '').split(' · ').filter(t => t && !fxT.test(t)).join(' · '), inn, out, bal: b }; });
+    return { day: l.day, rcv: l.rcv, note: l.note, sub: String(l.sub || '').split(' · ').filter(t => t && !fxT.test(t)).join(' · '), inn, out, bal: b }; });
   const S = k => r2(rows.reduce((s, r) => s + r[k], 0)); return { K, open: r2(-x.openQ), rows, inn: S('inn'), out: S('out'), close: r2(b), other: st.lines.filter(l => l.qc !== K && !l.adj).length };
 }
 const coBal = (v, K) => Math.abs(v) < 0.005 ? 'Settled' : `${pdfNum(Math.abs(v))} ${K} ${v > 0 ? 'held for you' : 'due from you'}`;
@@ -4964,14 +4969,14 @@ function coHtml(st) {
     <div class="cs-cards"><div class="cs-card net${x.close > 0.005 ? ' adv' : ''}" style="grid-column:1 / -1"><div class="k">Balance</div><div class="v">${esc(coBal(x.close, x.K))}</div><div class="s">As of ${dLong(st.to || todayISO())}</div></div></div>
     <table><thead><tr><th style="width:110px">Date</th><th>Details</th><th class="n">In ${esc(x.K)}</th><th class="n">Out ${esc(x.K)}</th><th class="n">Balance ${esc(x.K)}</th></tr></thead><tbody>
       <tr class="bd"><td>${st.from ? dLong(st.from) : ''}</td><td>${esc(obLbl(st))}</td><td></td><td></td><td class="n">${sg(x.open)}</td></tr>
-      ${x.rows.map(l => `<tr><td>${dLong(l.day)}</td><td>${esc(l.note)}${l.sub ? `<div class="sub">${esc(l.sub)}</div>` : ''}</td><td class="n">${n(l.inn)}</td><td class="n">${n(l.out)}</td><td class="n">${sg(l.bal)}</td></tr>`).join('')}
+      ${x.rows.map(l => `<tr><td>${dLong(l.day)}</td><td>${esc(l.note)}${stSub(l) ? `<div class="sub">${esc(stSub(l))}</div>` : ''}</td><td class="n">${n(l.inn)}</td><td class="n">${n(l.out)}</td><td class="n">${sg(l.bal)}</td></tr>`).join('')}
       <tr class="bd"><td></td><td>Balance carried down</td><td class="n">${n(x.inn)}</td><td class="n">${n(x.out)}</td><td class="n">${sg(x.close)}</td></tr></tbody></table></div>
     ${x.other ? `<p class="note" style="color:var(--warn)">${x.other} line(s) of ${esc(st.c)} in another currency are not in this ${esc(x.K)} statement. (Only you see this note.)</p>` : ''}`;
 }
 function coSpec(st) {
   const x = coStmt(st), [from, to] = csSpan(st), n = v => v ? pdfNum(v) : '', sg = v => v < -0.005 ? `(${pdfNum(-v)})` : pdfNum(Math.abs(v));
   return { title: stL(st).title, client: st.c, from, to, sub: `Amounts in ${x.K}`, file: csName(st), right: [2, 3, 4], head: ['Date', 'Details', `In ${x.K}`, `Out ${x.K}`, `Balance ${x.K}`],
-    body: [[st.from ? ymdToDmy(st.from) : '', obLbl(st), '', '', sg(x.open)], ...x.rows.map(l => [ymdToDmy(l.day), [l.note, l.sub].filter(Boolean).join(' · '), n(l.inn), n(l.out), sg(l.bal)])],
+    body: [[st.from ? ymdToDmy(st.from) : '', obLbl(st), '', '', sg(x.open)], ...x.rows.map(l => [ymdToDmy(l.day), [l.note, stSub(l)].filter(Boolean).join(' · '), n(l.inn), n(l.out), sg(l.bal)])],
     foot: ['', `Balance carried down – ${coBal(x.close, x.K)}`, n(x.inn), n(x.out), sg(x.close)] };
 }
 function coMessage(st, full) {
@@ -5004,7 +5009,7 @@ function statementHtml(st) {
     </div>
     <table><thead><tr><th style="width:110px">Date</th><th>Details</th><th class="n pay">${L.pay} (${st.nPay})<br>${fmtINR(st.paid)}${kq('paidQ')}</th><th class="n cr">${L.chg} (${st.nChg})<br>${fmtINR(st.chg)}${kq('chgQ')}</th>${bt ? '<th class="n">Balance</th>' : ''}</tr></thead><tbody>
       ${bd(obLbl(st), 'open', st.from)}
-      ${st.lines.map(l => `<tr><td>${dLong(l.day)}</td><td>${esc(l.note)}${l.sub ? `<div class="sub">${esc(l.sub)}</div>` : ''}</td><td class="n pay">${l.pay ? lc(l) : ''}</td><td class="n cr">${l.chg ? lc(l) : ''}</td>${bt ? `<td class="n bal">${esc(balCell(st, l, fmtINR, '\n')).replace(/\n/g, '<br>')}</td>` : ''}</tr>`).join('')
+      ${st.lines.map(l => `<tr><td>${dLong(l.day)}</td><td>${esc(l.note)}${stSub(l) ? `<div class="sub">${esc(stSub(l))}</div>` : ''}</td><td class="n pay">${l.pay ? lc(l) : ''}</td><td class="n cr">${l.chg ? lc(l) : ''}</td>${bt ? `<td class="n bal">${esc(balCell(st, l, fmtINR, '\n')).replace(/\n/g, '<br>')}</td>` : ''}</tr>`).join('')
       || `<tr><td colspan="${bt ? 5 : 4}" class="note" style="text-align:center">Nothing in this period</td></tr>`}
       ${bd('Balance carried down', 'close')}
       ${st.pw?.lines?.length ? `<tr><td colspan="${bt ? 5 : 4}" style="background:#f3f4f6; text-align:center; font-weight:700; color:#555">Pending entries (not paid yet)</td></tr>` +
@@ -5531,7 +5536,7 @@ function statementPdf(st) {
   }
   doc.autoTable({ startY: tY, margin: { left: 36, right: 36 },
     head: [['Date', 'Details', `${SL.pay} (${st.nPay})\n${rs(st.paid)}${kq('paidQ')}`, `${SL.chg} (${st.nChg})\n${rs(st.chg)}${kq('chgQ')}`, ...(bt ? ['Balance'] : [])]],
-    body: [...bb(obLbl(st), 'open', st.from), ...(st.lines.length ? st.lines.map(l => [dLong(l.day), (l.note + (l.sub ? '\n' + l.sub : '')).replace(/₹/g, 'Rs. '), l.pay ? lineChg(l, rsS, '\n') : '', l.chg ? lineChg(l, rsS, '\n') : '', ...(bt ? [balCell(st, l, rs, '\n')] : [])]) : [['', 'Nothing in this period', '', '']]), ...bb('Balance carried down', 'close'),
+    body: [...bb(obLbl(st), 'open', st.from), ...(st.lines.length ? st.lines.map(l => [dLong(l.day), (l.note + (stSub(l) ? '\n' + stSub(l) : '')).replace(/₹/g, 'Rs. '), l.pay ? lineChg(l, rsS, '\n') : '', l.chg ? lineChg(l, rsS, '\n') : '', ...(bt ? [balCell(st, l, rs, '\n')] : [])]) : [['', 'Nothing in this period', '', '']]), ...bb('Balance carried down', 'close'),
       // pending entries (not paid yet): grey, under their own heading
       ...(st.pw?.lines?.length ? [[{ content: 'Pending entries (not paid yet)', colSpan: nc, styles: { halign: 'center', fontStyle: 'bold', fillColor: [243, 244, 246], textColor: 80 } }],
         ...st.pw.lines.map(l => [dLong(l.day), l.note + (l.sub ? '\n' + l.sub : ''), '', pwCell(l, rs, '\n')]),
@@ -5570,7 +5575,7 @@ function statementXlsx(st, kind = 'xlsx') {
       [pwAfterLbl(st.pw.after), '', Math.abs(st.pw.after), dueTxt(st.pw.after), ...st.pw.curs.filter(x => Math.abs(x.afterQ) > 0.005).flatMap(x => [`${x.cur} ${Math.abs(x.afterQ)}`, dueTxt(x.afterQ)])]] : []), [],
     ['Date', 'Details', `${SL.pay} ₹`, `${SL.chg.replace(' + commission', '')} ₹`, 'Commission ₹', 'Line total ₹', ...(anyQ ? ['Currency', 'Amount (currency)'] : []), ...(bt ? ['Balance ₹', '', ...(anyQ ? ['Currency', 'Balance (currency)', ''] : [])] : [])],
     ...bl(obLbl(st), 'open', st.from),
-    ...st.lines.map(l => [dLong(l.day), l.note + (l.sub ? ' – ' + l.sub : ''), l.pay ? amtOf(l) : '', l.chg ? amtOf(l) : '', l.comm || '', l.chg || (l.work ? l.pay : '') || '', ...(anyQ ? [l.qc || '', q(l.amtQ ?? (l.chgQ || l.payQ))] : []), ...(bt ? bc(l.bal, l.qc ? [l.qc, r2(Math.abs(l.balQ)), dueTxt(l.balQ)] : []) : [])]), ...bl('Balance carried down', 'close'),
+    ...st.lines.map(l => [dLong(l.day), l.note + (stSub(l) ? ' – ' + stSub(l) : ''), l.pay ? amtOf(l) : '', l.chg ? amtOf(l) : '', l.comm || '', l.chg || (l.work ? l.pay : '') || '', ...(anyQ ? [l.qc || '', q(l.amtQ ?? (l.chgQ || l.payQ))] : []), ...(bt ? bc(l.bal, l.qc ? [l.qc, r2(Math.abs(l.balQ)), dueTxt(l.balQ)] : []) : [])]), ...bl('Balance carried down', 'close'),
     ['', 'TOTAL', st.paid, '', r2(st.lines.reduce((s, l) => s + (l.comm || 0), 0)), st.chg], ...C.map(x => ['', `TOTAL ${x.cur}`, '', '', '', '', x.cur, r2(x.chgQ - x.paidQ)]), [],
     // pending entries (not paid yet) – not in the balance above; they make up "after pending work"
     ...(st.pw?.lines?.length ? [['Pending entries (not paid yet)'],
@@ -5970,12 +5975,12 @@ function registerSpec(copy = copyOf('#copyFor')) {
     const S = k => C.reduce((s, e) => s + (e[k] || 0), 0);
     const amt = copy === 'vendor' ? 'vAmount' : 'amount'; // a vendor sees the rupees at their own rate, never the client's
     const client = clientOf(L.map(e => e.r.client), $('#fClient').value), per = apDates(), rc = byRecv() && per.some(Boolean), [from, to] = spanOf(L.map(e => rc ? receivedDay(e.r) : e.day));
-    return applyCopy({ title: 'Accounts Payable', client, from, to, sub: [rc && `Work received ${periodTxt(...per)}`, regFilterText(copy) || 'All', `${eCount(L)} payments`].filter(Boolean).join(' · '), file: exportName(copy === 'vendor' ? vendorLabel(vend) : client, from, to, 'Accounts Payable'), right: [7, 8, 9, 10, 11, 12],
-      head: ['Confirmed on', 'Client', 'Order', 'Name', 'Account / UPI', 'Vendor', 'Type', 'Amount Rs.', 'Rate', 'In currency', 'Comm earned', 'Comm payable', 'Margin', 'Company', 'UTR'],
-      body: L.map(e => { const r = e.r; return [fmtDate(new Date(e.ev.on)), r.client, r.orderNumber || '', r.name, payModeOf(r) === 'bank' ? r.accountNumber : payText(r), e.vendor ? vendorLabel(e.vendor) : 'own company',
+    return applyCopy({ title: 'Accounts Payable', client, from, to, sub: [rc && `Work received ${periodTxt(...per)}`, regFilterText(copy) || 'All', `${eCount(L)} payments`].filter(Boolean).join(' · '), file: exportName(copy === 'vendor' ? vendorLabel(vend) : client, from, to, 'Accounts Payable'), right: [8, 9, 10, 11, 12, 13],
+      head: ['Work received on', 'Work completed on', 'Client', 'Order', 'Name', 'Account / UPI', 'Vendor', 'Type', 'Amount Rs.', 'Rate', 'In currency', 'Comm earned', 'Comm payable', 'Margin', 'Company', 'UTR'],
+      body: L.map(e => { const r = e.r; return [ymdToDmy(receivedDay(r)), fmtDate(new Date(e.ev.on)), r.client, r.orderNumber || '', r.name, payModeOf(r) === 'bank' ? r.accountNumber : payText(r), e.vendor ? vendorLabel(e.vendor) : 'own company',
         e.rev ? 'Returned (-)' : e.part ? 'Part' : 'Full', pdfNum(e[amt]), e.rate ? fmtNum(e.rate) : '', e.cur && e.rate ? `${e.cur} ${pdfNum(e.cad)}` : '',
         pdfNum(e.cComm), pdfNum(e.vComm), pdfNum(e.cComm - e.vComm + (e.fx || 0)), e.ev.company || '', e.rev ? (e.ev.note || '') : e.noUtr ? 'No UTR (not in totals)' : (e.ev.ref || '')]; }),
-      foot: ['Total', '', '', '', '', '', '', pdfNum(S(amt)), '', curTotals(cur), pdfNum(S('cComm')), pdfNum(S('vComm')), pdfNum(S('cComm') - S('vComm') + S('fx')), '', ''] }, copy);
+      foot: ['Total', '', '', '', '', '', '', '', pdfNum(S(amt)), '', curTotals(cur), pdfNum(S('cComm')), pdfNum(S('vComm')), pdfNum(S('cComm') - S('vComm') + S('fx')), '', ''] }, copy);
   }
   const rows = filtered(); if (!rows.length) return null;
   if (!copyGuard(copy, rows.map(r => r.client), vend)) return false;

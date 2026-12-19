@@ -360,6 +360,8 @@
   .setrow .lbl .note { font-weight: 400; display: block; }
   #csMonths { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 8px; } #csMonths:empty { display: none; }
   #csMonths button { padding: 4px 10px; font-size: 13px; font-weight: 600; } #csMonths button.next { border-color: var(--accent); color: var(--accent); } #csMonths button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+  #emBox { position: fixed; z-index: 60; max-width: calc(100vw - 8px); max-height: 264px; overflow: auto; background: #fff; color: #1a1f2b; border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 8px 24px rgba(0, 0, 0, .18); padding: 4px; font-size: 14px; } #emBox[hidden] { display: none; }
+  #emBox div { padding: 8px 10px; border-radius: 6px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } #emBox div:hover, #emBox div.on { background: #e3ebff; }
   .chips { display: flex; flex-wrap: wrap; gap: 6px; }
   .chip { background: #eef1f6; border-radius: 999px; padding: 3px 6px 3px 12px; display: inline-flex; align-items: center; gap: 6px; }
   .chip button { border: 0; background: none; padding: 0 4px; color: var(--muted); }
@@ -3161,6 +3163,60 @@ $('#dfGo').addEventListener('click', () => {
 $('#dfUndo').addEventListener('click', () => { let n = 0, left = 0;
   (dfU || []).forEach(u => { const A = u.money ? money : data, i = A.findIndex(o => o.id === u.id); if (i < 0 || JSON.stringify(A[i]) !== u.now) { left++; return; } A[i] = JSON.parse(u.was); n++; });
   dfU = null; acMemo = null; save(); renderAll(); dfRender(); $('#dfUndo').hidden = true; toast(`Undone on ${n} entr${n === 1 ? 'y' : 'ies'}${left ? ` – ${left} changed since then, left as they are` : ''}`); });
+
+// ---------- UTR / reference boxes: emails already used are offered while typing (never UTR numbers: each belongs to one payment) ----------
+const EM_BOX = '#dRef, .rRef, .pRef, .uIn, #mnRef, #nePdRef, #neRcRef, #rtRef', EM_RE = /[^\s@,;:<>()[\]"']+@[^\s@,;:<>()[\]"']+\.[^\s@,;:<>()[\]"']*[^\s@,;:<>()[\]"'.]/g;
+// the client / vendor the box is about: their emails come first
+function emWho(el) {
+  const tr = el.closest('tr'), r = el.matches('.uIn') ? utrList[tr?.dataset.i]?.r : el.matches('.rRef') ? data.find(x => x.id === tr?.dataset.id) : el.matches('#dRef, .pRef') ? data.find(x => x.id === editing?.[0]) : null;
+  return (r ? [tr?.querySelector('.pVen')?.value || r.vendor, r.client] : el.id === 'mnRef' ? [$('#mnParty').value] : el.id === 'nePdRef' ? [$('#neVendor').value, $('#neClient').value] : el.id === 'neRcRef' ? [$('#neClient').value] : [rtFor]).filter(Boolean);
+}
+// every email in the saved payments and receipts: [email, last used, used for this client / vendor]
+function emAll(el) {
+  const M = new Map(), who = new Set(emWho(el)), add = (ref, on, ...p) => { if (!ref || !String(ref).includes('@')) return;
+    (String(ref).match(EM_RE) || []).forEach(m => { const k = m.toLowerCase(), o = M.get(k) || { m, on: '', own: false }, d = String(on || ''); if (d >= o.on) { o.on = d; o.m = m; } if (p.some(x => who.has(x))) o.own = true; M.set(k, o); }); };
+  data.forEach(r => (r.history || []).forEach(ev => add(ev.ref, ev.on, ev.vendor ?? r.vendor, r.client)));
+  money.forEach(m => add(m.ref, m.on, m.party, m.collector));
+  (el.closest('dialog') || document).querySelectorAll(EM_BOX).forEach(x => { if (x !== el) add(x.value, todayISO()); }); // typed in another line just now
+  return [...M.values()];
+}
+const emBox = document.createElement('div'); emBox.id = 'emBox'; emBox.setAttribute('role', 'listbox'); emBox.hidden = true;
+let emEl = null, emL = [], emAt = -1;
+function emHide() { if (emEl) { emEl.removeAttribute('aria-expanded'); emEl.removeAttribute('aria-activedescendant'); } emBox.hidden = true; emAt = -1; }
+function emShow(el) {
+  const q = el.value.trim().toLowerCase(); if (emEl !== el) { emHide(); emEl = el; }
+  const A = q ? emAll(el).filter(x => x.m.toLowerCase().includes(q)) : [], st = x => x.m.toLowerCase().startsWith(q);
+  emL = A.sort((a, b) => b.own - a.own || st(b) - st(a) || b.on.localeCompare(a.on) || a.m.localeCompare(b.m)).slice(0, 8).map(x => x.m);
+  if (!emL.length || (A.length === 1 && emL[0].toLowerCase() === q)) return emHide();
+  emAt = -1; emBox.innerHTML = emL.map((m, i) => { const p = m.toLowerCase().indexOf(q); return `<div role="option" id="emO${i}" data-i="${i}">${esc(m.slice(0, p))}<b>${esc(m.slice(p, p + q.length))}</b>${esc(m.slice(p + q.length))}</div>`; }).join('');
+  const home = el.closest('dialog') || document.body; if (emBox.parentNode !== home) home.append(emBox); // inside the window, or it would be behind it
+  emBox.hidden = false; el.setAttribute('aria-expanded', 'true'); emPlace();
+}
+function emPlace() {
+  const b = emEl.getBoundingClientRect(), vw = document.documentElement.clientWidth; emBox.style.left = emBox.style.top = '0px'; emBox.style.minWidth = b.width + 'px';
+  const z = emBox.getBoundingClientRect(), under = b.bottom + 2 + z.height <= innerHeight - 4 || b.top < z.height + 6; // z: where 0, 0 is
+  emBox.style.left = Math.max(4, Math.min(b.left, vw - z.width - 4)) - z.left + 'px'; emBox.style.top = (under ? b.bottom + 2 : b.top - z.height - 2) - z.top + 'px';
+}
+function emPick(i) { const el = emEl; el.value = emL[i]; emHide(); el.focus(); emMute = true; ['input', 'change'].forEach(t => el.dispatchEvent(new Event(t, { bubbles: true }))); emMute = false; }
+let emMute = false;
+document.addEventListener('focusin', e => { if (e.target.matches?.(EM_BOX)) e.target.autocomplete = 'off'; }); // not the browser's own list on top of this one
+document.addEventListener('input', e => { if (!emMute && e.target.matches?.(EM_BOX)) emShow(e.target); });
+document.addEventListener('focusout', e => { if (e.target === emEl) emHide(); });
+// the page or the window moved (also when a phone's keyboard opens): the list follows its box, and closes only when the box is out of sight
+document.addEventListener('scroll', e => { if (emBox.hidden || emBox.contains(e.target) || e.target === emEl) return;
+  const b = emEl.getBoundingClientRect(), w = (emEl.closest('.tablewrap') || emEl.closest('dialog') || document.documentElement).getBoundingClientRect();
+  if (b.bottom < Math.max(0, w.top) || b.top > Math.min(innerHeight, w.bottom)) emHide(); else emPlace(); }, true);
+addEventListener('resize', () => { if (!emBox.hidden) emPlace(); });
+document.addEventListener('keydown', e => {
+  if (emBox.hidden || e.target !== emEl) return;
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { emAt = (emAt + (e.key === 'ArrowDown' ? 1 : emAt < 0 ? 0 : -1) + emL.length) % emL.length; [...emBox.children].forEach((d, i) => { d.classList.toggle('on', i === emAt); d.setAttribute('aria-selected', i === emAt); }); emBox.children[emAt].scrollIntoView({ block: 'nearest' }); emEl.setAttribute('aria-activedescendant', 'emO' + emAt); }
+  else if (e.key === 'Enter' && emAt >= 0) emPick(emAt);
+  else if (e.key === 'Escape') emHide(); // closes the list, not the window
+  else return;
+  e.preventDefault(); e.stopPropagation();
+}, true);
+emBox.addEventListener('mousedown', e => e.preventDefault()); // the box keeps the cursor
+emBox.addEventListener('click', e => { const d = e.target.closest('[data-i]'); if (d) emPick(+d.dataset.i); });
 
 // ---------- Settings → Help (FAQ) ----------
 // the pictures are in the folder "help" beside this page (made-up data only); they load when Help is opened

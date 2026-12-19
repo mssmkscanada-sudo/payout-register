@@ -730,7 +730,7 @@
       <span class="grow"></span>
       <label class="note apDate" style="display:none">From <input type="date" id="apFrom" autocomplete="off"></label>
       <label class="note apDate" style="display:none">To <input type="date" id="apTo" autocomplete="off"></label>
-      <select id="apPer" title="Period – by the Confirmed on date" aria-label="Period" autocomplete="off" style="display:none"><option value="today">Today</option><option value="month">This month</option><option value="lastmonth">Last month</option><option value="all">All dates</option><option value="custom">Choose dates…</option></select>
+      <select id="apPer" title="Period" aria-label="Period" autocomplete="off" style="display:none"><option value="today">Today</option><option value="month">This month</option><option value="lastmonth">Last month</option><option value="all">All dates</option><option value="custom">Choose dates…</option></select>
       <button id="waFiltered" style="display:none">WhatsApp this vendor's list</button>
       <button id="waRemind" style="display:none">Send reminder</button>
       <button id="utrLedgerBtn" style="display:none">Update UTR…</button>
@@ -745,7 +745,7 @@
     <div class="note helpBox" id="payHelp" hidden>
       <div data-m="daybook"><b>Upload:</b> drop a client folder or files anywhere on this page, or use the buttons. Excel, CSV or PDF order sheets. The folder name becomes the Client (a folder named by date, e.g. 2026-12-07, gives the Work Received date instead). Order IDs in the file are kept.<br><b>Ticked entries:</b> tick one or more and the filters change to the tools for them – status, vendor, client, rate, order numbers. “Clear” brings the filters back.<br><b>Rate:</b> CAD etc.: ₹ ÷ rate = CAD amount · INR: the rate is the commission % (0.5 = 0.5%).</div>
       <div data-m="payable"><b>What is here:</b> work the vendor has confirmed paying (Done or part paid). Until then it stays in the Day Book. Click a vendor in Vendor balances to see only theirs.<br><b>Dates:</b> the period at the top goes by the Confirmed on date. The list, its totals and the files follow it. Vendor balances and Total payable do not: they are what you owe now. A search looks in all dates.<br><b>Upload paid entries:</b> your filled-in file (Status = Done, Done on, UTR, Vendor…). Entries already in the Day Book are marked Done; new ones are added as paid.</div>
-      <div data-m="ledger"><b>Entries:</b> work that is closed – done, cancelled, reassigned or given twice. Tick entries to change their status or numbers.<br><b>Daily balance:</b> what came in and went out each day, with the opening and closing balance.</div>
+      <div data-m="ledger"><b>Entries:</b> work that is closed – done, cancelled, reassigned or given twice. Tick entries to change their status or numbers.<br><b>Dates:</b> the period at the top goes by the day the entry was closed. A search looks in all dates. Daily balance has its own dates.<br><b>Daily balance:</b> what came in and went out each day, with the opening and closing balance.</div>
     </div>
     <div id="ledgerTop">
     <div class="toolbar" style="margin-top:8px">
@@ -795,7 +795,6 @@
       <select id="fVendor"></select>
       <select id="fAge"></select>
       <select id="fCompany"></select>
-      <input type="date" id="fDoneOn" title="Done on date">
       <select id="fStatus"></select>
     </div>
     <div class="toolbar oneLine" id="selBar" style="display:none">
@@ -1967,7 +1966,7 @@ function route() {
   if (section === 'register' && mode !== valid) { // switching Day Book <-> Ledger: start with clear filters
     mode = valid; apAll = false;
     ['#fClient', '#fCur', '#fRecv', '#fVendor', '#fAge', '#fStatus', '#fBank', '#fCompany'].forEach(s => $(s).dataset.want = '');
-    $('#search').value = ''; $('#fDoneOn').value = ''; $('#fPay').value = '';
+    $('#search').value = ''; $('#fPay').value = '';
   }
   document.querySelectorAll('section[data-page]').forEach(s => s.classList.toggle('show', s.dataset.page === section));
   document.querySelectorAll('[data-nav]').forEach(a => a.classList.toggle('active', a.dataset.nav === valid));
@@ -2021,7 +2020,7 @@ function goRegister(filters, toMode = 'daybook') {
   $('#fCur').dataset.want = filters.cur ?? ''; // a currency picked earlier does not stay on
   $('#fBank').dataset.want = ''; $('#fPay').value = '';
   $('#search').value = '';
-  apAll = toMode === 'payable'; // the link's entries may be of any date
+  apAll = toMode !== 'daybook'; // the link's entries may be of any date
   mode = toMode; // already set, so route() keeps these filters
   if (location.hash !== '#' + toMode) location.hash = '#' + toMode; else route();
 }
@@ -2664,7 +2663,7 @@ function srch(text) {
   return { hit, mark };
 }
 const srText = r => [r.name, r.orderNumber, r.accountNumber, r.upi, r.ifsc, rowBank(r), r.client, r.vendorOrder, r.remarks];
-const REG_F = ['#fClient', '#fCur', '#fRecv', '#fBank', '#fPay', '#fVendor', '#fStatus', '#fAge', '#fCompany', '#fDoneOn'], AR_F = ['#arClient', '#arCur', '#arMode', '#arBy', '#arVer'];
+const REG_F = ['#fClient', '#fCur', '#fRecv', '#fBank', '#fPay', '#fVendor', '#fStatus', '#fAge', '#fCompany'], AR_F = ['#arClient', '#arCur', '#arMode', '#arBy', '#arVer'];
 const srOn = F => F.filter(s => $(s).value).length; // how many filters are on
 // the ✕, "Clear filters", and what to say when nothing is found; box: '#reg' or '#ar'
 function srShow(box, input, F, empty, base) {
@@ -2689,24 +2688,28 @@ document.addEventListener('keydown', e => {
 });
 
 // ---------- Accounts Payable: one line per confirmed payment (full, part, or a reversal when it came back) ----------
-// the period of the list, by the Confirmed on date: settings.apPeriod, settings.apDates = [from, to] for Choose dates…
+// the period of the list: Accounts Payable by the Confirmed on date (settings.apPeriod, apDates = [from, to] for Choose dates…),
+// Ledger entries by the day they were closed (settings.lePeriod, leDates)
+const perK = () => mode === 'ledger' ? ['lePeriod', 'leDates'] : ['apPeriod', 'apDates'];
+const closedDay = r => dayKey(lastEvent(r)?.on) || dayKey(r.doneOn);
 var apAll = false; // opened from a link (a vendor's balance, payments without a UTR…): all dates, without changing the period chosen here
 function apDates() {
-  settings.apPeriod ||= 'month';
-  const p = $('#search').value.trim() || apAll ? 'all' : settings.apPeriod;
-  return p === 'custom' ? settings.apDates || ['', ''] : periodDates(p);
+  const [kp, kd] = perK(); settings[kp] ||= 'month';
+  const p = $('#search').value.trim() || apAll ? 'all' : settings[kp];
+  return p === 'custom' ? settings[kd] || ['', ''] : periodDates(p);
 }
 function apShow() {
-  const sq = !!$('#search').value.trim(), p = sq || apAll ? 'all' : settings.apPeriod || 'month', on = mode === 'payable' && payTab === 'ent';
+  const [kp, kd] = perK(), sq = !!$('#search').value.trim(), p = sq || apAll ? 'all' : settings[kp] || 'month', on = mode !== 'daybook' && payTab === 'ent';
+  $('#apPer').title = mode === 'ledger' ? 'Period – by the day the entry was closed' : 'Period – by the Confirmed on date';
   $('#apPer').style.display = on ? '' : 'none'; $('#apPer').value = p; $('#apPer').disabled = sq;
   document.querySelectorAll('.apDate').forEach(l => { l.style.display = on && p === 'custom' ? '' : 'none'; });
-  if (p === 'custom') [$('#apFrom').value, $('#apTo').value] = settings.apDates || ['', ''];
+  if (p === 'custom') [$('#apFrom').value, $('#apTo').value] = settings[kd] || ['', ''];
   $('#apSrchNote').hidden = !(on && sq);
 }
 $('#apPer').addEventListener('change', e => {
-  const v = e.target.value; if (v === 'custom') settings.apDates = apDates(); // starts with the dates shown until now
-  settings.apPeriod = v; apAll = false; save(); renderRegister(); });
-['#apFrom', '#apTo'].forEach(s => $(s).addEventListener('change', () => { settings.apPeriod = 'custom'; settings.apDates = [$('#apFrom').value, $('#apTo').value]; apAll = false; save(); renderRegister(); }));
+  const v = e.target.value, [kp, kd] = perK(); if (v === 'custom') settings[kd] = apDates(); // starts with the dates shown until now
+  settings[kp] = v; apAll = false; save(); renderRegister(); });
+['#apFrom', '#apTo'].forEach(s => $(s).addEventListener('change', () => { const [kp, kd] = perK(); settings[kp] = 'custom'; settings[kd] = [$('#apFrom').value, $('#apTo').value]; apAll = false; save(); renderRegister(); }));
 $('#payStats').addEventListener('click', e => { if (!e.target.closest('#payNoUtr')) return; apAll = true; $('#fStatus').dataset.want = 'noutr'; renderRegister(); });
 function payableLines(per = apDates()) {
   const [pf, pt] = per, q = srch($('#search').value), fc = $('#fClient').value, fr = $('#fRecv').value, fs = $('#fStatus').value, fv = $('#fVendor').value,
@@ -2806,7 +2809,8 @@ $('#payRows').addEventListener('click', e => {
 });
 
 // ---------- Register ----------
-function filtered() {
+function filtered(allDates) {
+  const [pf, pt] = mode === 'ledger' && !allDates ? apDates() : ['', ''];
   const q = srch($('#search').value);
   const fcu = $('#fCur').value, fc = $('#fClient').value, fr = $('#fRecv').value, fs = $('#fStatus').value, fb = $('#fBank').value, fpm = $('#fPay').value, fv = $('#fVendor').value, fa = $('#fAge').value;
   return data.filter(r => {
@@ -2816,9 +2820,9 @@ function filtered() {
     else if (mode === 'ledger' ? isOpen(r) : !isOpen(r)) return false; // Day Book: open work only (pending, part paid, returned) – once paid it moves to Accounts Payable
     if (fa && mode === 'daybook' && ageBucket(r) !== fa) return false;
     if (mode === 'ledger') {
-      const fco = $('#fCompany').value, fdo = $('#fDoneOn').value;
+      const fco = $('#fCompany').value, day = closedDay(r);
       if (fco && r.company !== fco) return false;
-      if (fdo && dayKey(lastEvent(r)?.on) !== fdo) return false;
+      if ((pf && day < pf) || (pt && day > pt)) return false;
     }
     if (fv === '-' && r.vendor) return false;
     if (fv && fv !== '-' && (mode === 'payable' ? !payEvents(r).some(h => (h.vendor ?? r.vendor) === fv) : r.vendor !== fv)) return false;
@@ -2900,7 +2904,7 @@ function renderRegister() {
   const daybook = mode === 'daybook', payable = mode === 'payable';
   regLayout();
   $('#fAge').style.display = daybook ? '' : 'none';
-  $('#fCompany').style.display = $('#fDoneOn').style.display = mode === 'ledger' ? '' : 'none';
+  $('#fCompany').style.display = mode === 'ledger' ? '' : 'none';
   $('#utrLedgerBtn').style.display = !daybook && data.some(needsUtr) ? '' : 'none';
   $('#payHint').style.display = 'none';
   // Accounts Payable: one line per vendor – what you owe them now (confirmed payouts + their commission − paid to them)
@@ -2943,13 +2947,12 @@ function renderRegister() {
     settings.clients.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
   $('#assignClient').value = settings.clients.includes(ac) ? ac : '';
   $('#waFiltered').style.display = $('#waRemind').style.display = vendorBy(fv.value) && daybook ? '' : 'none';
-  if (payable) $('#fDoneOn').value = ''; // the period at the top is used there
   if (payable) return renderPayable();
 
   const rows = filtered();
   $('#empty').style.display = rows.length ? 'none' : 'block';
   srShow('#reg', '#search', REG_F, '#empty', !data.length ? (mode === 'daybook' ? 'No records yet. Upload a client folder or file above.' : payable ? 'Nothing confirmed by vendors yet.' : 'No ledger entries yet.')
-    : mode === 'daybook' ? 'Nothing pending matches the filters.' : payable ? 'Nothing confirmed by vendors matches the filters. Mark work Done (or Part paid) in the Day Book when the vendor confirms.' : 'No ledger entries match the filters. Entries appear here once their status is Done, Cancelled, Given twice or Recovered.');
+    : mode === 'daybook' ? 'Nothing pending matches the filters.' : payable ? 'Nothing confirmed by vendors matches the filters. Mark work Done (or Part paid) in the Day Book when the vendor confirms.' : apDates().some(Boolean) ? 'No entries were closed in these dates. Choose “All dates” at the top to see every entry.' : 'No ledger entries match the filters. Entries appear here once their status is Done, Cancelled, Given twice or Recovered.');
   $('#rows').innerHTML = rows.map(r => {
     const p = isOpen(r) ? problems(r) : [];
     const st = statusOf(r), le = lastEvent(r);
@@ -3007,7 +3010,7 @@ function updateSelBtn() {
 }
 $('#selClear').addEventListener('click', () => { document.querySelectorAll('.sel:checked, #selAll').forEach(c => { c.checked = false; }); updateSelBtn(); });
 
-['#fClient','#fCur','#fRecv','#fBank','#fPay','#fVendor','#fStatus','#fAge','#fCompany','#fDoneOn'].forEach(s => $(s).addEventListener('change', renderRegister));
+['#fClient','#fCur','#fRecv','#fBank','#fPay','#fVendor','#fStatus','#fAge','#fCompany'].forEach(s => $(s).addEventListener('change', renderRegister));
 $('#selAll').addEventListener('change', e => { document.querySelectorAll('.sel').forEach(c => c.checked = e.target.checked); updateSelBtn(); });
 $('#rows').addEventListener('change', e => {
   if (e.target.classList.contains('sel')) updateSelBtn();
@@ -7754,7 +7757,7 @@ $('#vpRows').addEventListener('click', e => {
   if (e.target.classList.contains('vpSt')) openDone([e.target.closest('tr').dataset.id]);
   else if (e.target.classList.contains('vpShow')) { $('#vpDlg').close(); goRegister({ vendor: e.target.dataset.v }, 'daybook'); }
 });
-$('#utrLedgerBtn').addEventListener('click', () => openUtr(filtered()));
+$('#utrLedgerBtn').addEventListener('click', () => openUtr(filtered(true))); // of any date
 $('#utrCancel').addEventListener('click', () => $('#utrDlg').close());
 $('#utrSave').addEventListener('click', () => {
   let n = 0;

@@ -305,7 +305,8 @@
   label.f { display: block; margin: 10px 0 4px; color: var(--muted); font-size: 12px; }
   /* the day (Thu) in grey before a date: drawn only, so it is never copied, sorted or exported */
   .dow::before { content: attr(data-d); display: inline-block; min-width: 30px; color: #9aa3b2; font-size: 12px; }
-  :is(#drText, #ncText).sep::before { content: ' · '; white-space: pre; }
+  :is(#dfDlg, #cfDlg) .actions { flex-wrap: wrap; }
+  :is(#dfText, #drText, #ncText).sep::before { content: ' · '; white-space: pre; }
   .hpStep { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 18px; align-items: start; margin-bottom: 12px; } .hpStep h4 { margin: 0 0 6px; font-size: 15.5px; } .hpStep ul, .hpQ ul { margin: 0 0 10px; padding-left: 18px; } .hpStep li, .hpQ li { margin-bottom: 5px; } .hpStep > button { display: block; width: 100%; padding: 0; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: #fff; cursor: zoom-in; } .hpStep img { display: block; width: 100%; height: auto; } .hpN { display: inline-grid; place-items: center; width: 24px; height: 24px; margin-right: 8px; border-radius: 50%; background: var(--accent, #2458d3); color: #fff; font-size: 13px; }
   .hpGo { display: inline-block; padding: 6px 12px; border: 1px solid var(--line); border-radius: 8px; text-decoration: none; font-size: 13.5px; } .hpQ { margin-bottom: 8px; padding: 0; } .hpQ summary { padding: 11px 14px; cursor: pointer; font-weight: 600; } .hpQ > div { padding: 0 14px 12px; }
   @media (max-width: 760px) { .hpStep { grid-template-columns: minmax(0, 1fr); gap: 10px; } }
@@ -406,11 +407,12 @@
 </header>
 
 <div id="utrRemind" class="remind" style="display:none">
-  <span id="rmTxt">⚠ <span id="utrTxt" title="Paid entries without a UTR or remarks. They are listed in Accounts Payable as “No UTR” but not counted until you add one."><b id="utrCount"></b><span class="note" id="utrOldest"></span></span><span id="drText"></span><span id="ncText"></span></span>
+  <span id="rmTxt">⚠ <span id="utrTxt" title="Paid entries without a UTR or remarks. They are listed in Accounts Payable as “No UTR” but not counted until you add one."><b id="utrCount"></b><span class="note" id="utrOldest"></span></span><span id="dfText"></span><span id="drText"></span><span id="ncText"></span></span>
   <button id="utrOpen" class="primary">Update UTR now</button>
   <button id="vpOpen" title="Entries your vendors still have to pay" style="display:none"></button>
   <button id="drSend" class="primary">Remind clients</button>
   <button id="drSendV" class="primary">Remind vendors</button>
+  <button id="dfOpen" class="primary" style="display:none">Correct dates</button>
   <button id="ncOpen" class="primary" style="display:none">Set commission</button>
   <button id="drSkip" title="Hide the client, vendor and commission reminders until tomorrow">Skip today</button>
 </div>
@@ -1439,6 +1441,7 @@
   <label class="f">Work Received on</label>
   <input id="upDate" type="date">
   <div class="note" id="upDateNote" style="margin-top:4px"></div>
+  <div class="note" id="upDateInfo" style="margin-top:4px"></div>
   <label class="f">Order numbers</label>
   <select id="upNum">
     <option value="empty">Give order numbers to rows that have none</option>
@@ -1701,6 +1704,14 @@
 <!-- Commission by date (a client or a vendor) -->
 <!-- Help: one picture, large -->
 <dialog id="hpDlg" style="max-width:min(1240px, 96vw); width:96vw"><h3 id="hpDlgT"></h3><div class="tablewrap" style="max-height:78vh"><img id="hpImg" alt="" style="display:block; width:100%; min-width:900px"></div><div class="actions"><button type="button" id="hpClose">Close</button></div></dialog>
+<!-- Dates saved wrongly from a file -->
+<dialog id="dfDlg" style="max-width:920px">
+  <h3>Dates to correct</h3>
+  <div class="note" style="margin-bottom:8px">These dates were read wrongly from a file. Check the new date of each line – you can change it. If the day and month are the wrong way round (07-09 instead of 09-07), tick the lines and click <b>Swap day and month</b>. Nothing changes until you click <b>Correct</b>.</div>
+  <div class="tablewrap" style="max-height:46vh"><table><thead><tr><th><input type="checkbox" id="dfAll" aria-label="Tick all"></th><th>Which date</th><th>Saved as</th><th>Correct date</th><th>Client / vendor</th><th>Order</th><th>Name</th><th class="num">Amount ₹</th></tr></thead><tbody id="dfRows"></tbody></table><div class="empty" id="dfEmpty">Every date is fine.</div></div>
+  <div id="dfSum" style="margin-top:8px"></div>
+  <div class="actions"><button type="button" id="dfSwap">Swap day and month</button> <button type="button" id="dfBackup">Download a backup first</button> <button type="button" id="dfUndo" hidden>Undo</button> <button type="button" id="dfClose">Close</button> <button type="button" id="dfGo" class="primary">Correct</button></div>
+</dialog>
 <!-- Clients with no commission set -->
 <dialog id="ncDlg" style="max-width:760px">
   <h3>Set the commission</h3>
@@ -2373,7 +2384,7 @@ function buildRows(s) {
     if (!(pctRaw > 0 && pctRaw < 100)) pctRaw = 0;
     out.push({
       client: String(get('client')).trim(),
-      workReceivedOn: fmtDate(get('workReceivedOn')),
+      workReceivedOn: fmtDate(fileDate(get('workReceivedOn')) || get('workReceivedOn')),
       sno: map.sno === '__auto' ? String(auto) : String(get('sno')).trim(),
       orderNumber: String(get('orderNumber')).trim(),
       priority: normPriority(get('priority')),
@@ -2382,7 +2393,7 @@ function buildRows(s) {
       ifsc: String(get('ifsc')).toUpperCase().replace(/\s/g, ''),
       amount: isNaN(amt) ? 0 : Math.round(amt * 100) / 100,
       doneBy: String(get('doneBy')).trim(),
-      doneOn: doneOnRaw instanceof Date ? doneOnRaw.toISOString() : String(doneOnRaw || '').trim(),
+      doneOn: fileDate(doneOnRaw)?.toISOString() || String(doneOnRaw || '').trim(),
       utr: String(get('utr')).trim(),
       remarks: String(get('remarks')).trim(),
       vendorRaw: String(get('vendor')).trim(),
@@ -2425,6 +2436,25 @@ const upFx = r => r.rateRaw > 0 ? (r.curRaw && r.curRaw !== 'INR' ? r.curRaw : !
 // a client whose commission is taken from what they pay you (Settings → Clients: Deals only in …)
 const rcPct = c => { const h = coOf(c) && settings.rcHow?.[c]?.[coOf(c)]; return h?.how === 'comm' && +h.rate ? h : null; };
 const upPct = () => { const v = parseFloat($('#upComm').value) || 0; return v > 0 && v < 100 ? v : 0; };
+// the received dates in the file are used only when its own Client column is, or when Settings says the file comes first
+const upRecvFile = sel => settings.prefer === 'file' || sel === '__file';
+// the dates in the file, as they will be saved, and what looks wrong with them
+function upDatePreview() {
+  if (!pending) return;
+  const rows = pending.flatMap(it => it.rows), useR = upRecvFile($('#upClient').value), out = [], today = todayISO(), old = dayKey(new Date(Date.now() - 366 * 864e5)), red = t => `<span style="color:var(--bad); font-weight:600">${t}</span>`, N = (n, t) => `${n} row${n > 1 ? 's' : ''} ${t}`;
+  const day = v => { const d = fileDate(v); return d ? dayKey(d) : ''; };
+  const line = (lbl, f, fall) => { const has = rows.filter(r => r[f]); if (!has.length) return;
+    const D = has.map(r => day(r[f])).filter(Boolean).sort(), bad = has.filter(r => !day(r[f])), L = [];
+    if (D.length) L.push(`<b>${ymdToDmy(D[0])}</b>${D[D.length - 1] !== D[0] ? ` to <b>${ymdToDmy(D[D.length - 1])}</b>` : ''}`);
+    if (bad.length) L.push(red(`${N(bad.length, `with a date that cannot be read (${esc(String(bad[0][f]).slice(0, 16))})`)} – ${fall}`));
+    const fu = D.filter(d => d > today).length, ol = D.filter(d => d < old).length;
+    if (fu) L.push(red(N(fu, 'in the future – check the day and month'))); if (ol) L.push(red(N(ol, 'more than a year old – check the year')));
+    out.push(`${lbl}: ${L.join(' · ')}`); };
+  if (useR) line('Work received on, from the file', 'workReceivedOn', 'the date above is used');
+  line('Done on, from the file', 'doneOn', 'today is used');
+  if (useR) { const n = rows.filter(r => day(r.doneOn) && day(r.workReceivedOn) && day(r.doneOn) < day(r.workReceivedOn)).length; if (n) out.push(red(N(n, 'completed before the work was received – check the day and month'))); }
+  $('#upDateInfo').innerHTML = out.join('<br>');
+}
 // the commission each client's rows will get, before they are saved
 function upCommPreview() {
   if (!pending) return;
@@ -2453,7 +2483,7 @@ function upCommPreview() {
 $('#upComm').addEventListener('input', upCommPreview);
 function upNumPreview() {
   if (!pending) return;
-  upCommPreview();
+  upCommPreview(); upDatePreview();
   const mode = $('#upNum').value, sel = $('#upClient').value, day = $('#upDate').value;
   if (mode === 'none') { $('#upNumInfo').textContent = 'Order numbers stay as they are in the file (Client Order No.).'; return; }
   const parts = [];
@@ -2491,7 +2521,7 @@ $('#upOk').addEventListener('click', () => {
       const uploadClient = uploadClientFor(sel, it, r);
       const client = settings.prefer === 'file' ? (r.client || uploadClient) : (uploadClient || r.client);
       if (client) addClientName(client);
-      const wro = settings.prefer === 'file' || sel === '__file' ? (r.workReceivedOn || recv) : recv;
+      const wro = upRecvFile(sel) && fileDate(r.workReceivedOn) ? r.workReceivedOn : recv;
       if (!client) missingClient = true;
       const rec = { ...r, id: crypto.randomUUID(), client, workReceivedOn: wro, batchId: batch.id, source: it.path, importedAt: batch.uploadedAt };
       delete rec.vendorRaw; delete rec.rateRaw; delete rec.curRaw; delete rec.companyRaw; delete rec.pctRaw;
@@ -2634,12 +2664,19 @@ const paidSoFar = r => r2(payEvents(r).filter(h => h.status === 'part').reduce((
 const remaining = r => isOpen(r) ? r2(r.amount - paidSoFar(r)) : 0; // what is still to pay on an open entry
 const isPaid = r => ['done', 'twice', 'recovered'].includes(statusOf(r));
 const lastEvent = r => (r.history || [])[(r.history || []).length - 1];
+// Excel keeps a date as a number of days (46272 = 07-09-2026); it comes like that when the cell is not formatted as a date
+const xlDate = s => /^\d{5}(\.\d+)?$/.test(s) && +s >= 36526 && +s < 73051 ? new Date(1899, 11, 30 + Math.floor(+s)) : null; // 2000 to 2099
+const dateOk = d => d && d.getFullYear() >= 2000 && d.getFullYear() < 2100 ? d : null;
+// a date from a file: a Date, or null when it cannot be read
+const fileDate = v => { const m = String(v ?? '').trim().match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/); return dateOk(m ? new Date(+m[1], +m[2] - 1, +m[3]) : parseAnyDate(v)); };
 function parseAnyDate(v) {
   if (!v) return null;
   if (v instanceof Date) return isNaN(v) ? null : v;
-  const s = String(v).trim();
-  let m = s.match(/^(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{4})(?:[ T](\d{1,2}):(\d{2}))?/);
-  if (m) return new Date(+m[3], +m[2] - 1, +m[1], +(m[4] || 0), +(m[5] || 0));
+  const s = String(v).trim(), x = xlDate(s);
+  if (x) return x;
+  let m = s.match(/^(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{4}|\d{2}(?!\d))(?:[ T](\d{1,2}):(\d{2}))?/); // day first, as everywhere in the app
+  if (m) { let d = +m[1], mo = +m[2]; if (mo > 12 && d <= 12) [d, mo] = [mo, d]; // 12/25/2026 can only be month first
+    return mo > 12 || d > 31 || !mo || !d ? null : new Date(+m[3] + (m[3].length === 2 ? 2000 : 0), mo - 1, d, +(m[4] || 0), +(m[5] || 0)); }
   const d = new Date(s);
   return isNaN(d) ? null : d;
 }
@@ -2670,7 +2707,7 @@ function migrate(r) { // records saved before statuses existed, or rows imported
   r.history = [];
   const st = r.status && STATUS[r.status] ? r.status : (r.doneOn ? 'done' : 'pending');
   if (st !== 'pending') {
-    const on = parseAnyDate(r.doneOn) || parseAnyDate(r.importedAt) || new Date();
+    const on = dateOk(parseAnyDate(r.doneOn)) || parseAnyDate(r.importedAt) || new Date();
     r.history.push({ status: st, on: on.toISOString(), by: r.doneBy || '', ref: r.utr || '', amount: r.amount });
   }
   derive(r);
@@ -3028,6 +3065,63 @@ $('#cfUndo').addEventListener('click', () => {
 });
 document.addEventListener('click', e => { const b = e.target.closest('.cfBtn'); if (b) openCf(b.dataset.client); });
 
+// ---------- Dates saved wrongly from a file (e.g. Excel's 46272 taken as the year) ----------
+const dfNum = v => { const s = String(v ?? '').trim(), m = s.match(/^\+?0*(\d{5})-01-01/) || s.match(/^\+?0*(\d{5})-12-31T/); return m ? xlDate(String(+m[1] + (/-12-31T/.test(s) ? 1 : 0))) : null; }; // the year is the Excel number (stored in UTC: can be the evening before)
+const dfBad = v => !!v && !dateOk(parseAnyDate(v));
+// every wrong date: the entry, which date, what it should be ('' = not known)
+function wrongDates() {
+  const L = [], ymd = d => d ? dayKey(d) : '';
+  data.forEach(r => {
+    const w = String(r.workReceivedOn || '').trim();
+    if (w && !/^\d{2}-\d{2}-\d{4}$/.test(w) || dfBad(w)) L.push({ k: 'recv', r, was: w, to: ymd(dfNum(w) || fileDate(w)) });
+    (r.history || []).forEach((ev, i) => { if (dfBad(ev.on)) L.push({ k: 'ev', r, i, was: ev.on, to: ymd(dfNum(ev.on)) }); });
+  });
+  money.forEach(m => { if (dfBad(m.on)) L.push({ k: 'money', m, was: m.on, to: ymd(dfNum(m.on)) }); });
+  return L;
+}
+let dfL = [], dfOff = new Set(), dfTo = new Map(), dfU = null;
+const dfKey = x => x.k + '|' + (x.r || x.m).id + '|' + (x.i ?? ''), dfSaved = v => { const s = String(v), m = s.match(/^\+?0*(\d{5})-/); return m ? `year ${m[1]}` : s.slice(0, 20); };
+function openDf() { dfOff = new Set(); dfTo = new Map(); dfU = null; $('#dfUndo').hidden = true; dfRender(); $('#dfDlg').showModal(); }
+function dfRender() {
+  dfL = wrongDates();
+  $('#dfRows').innerHTML = dfL.map((x, i) => { const r = x.r, m = x.m, k = dfKey(x), ev = x.k === 'ev' && r.history[x.i];
+    return `<tr data-i="${i}"><td><input type="checkbox" class="dfSel"${dfOff.has(k) ? '' : ' checked'} aria-label="Tick"></td><td>${x.k === 'recv' ? 'Work received on' : x.k === 'money' ? (m.kind === 'in' ? 'Receipt' : 'Payment') : ev.status === 'done' || ev.status === 'part' ? 'Work completed on' : esc(STATUS[ev.status]?.label || 'Status')}</td>
+    <td class="mono">${esc(dfSaved(x.was))}</td><td><input type="date" class="dfDate" value="${esc(dfTo.get(k) ?? x.to)}" aria-label="Correct date"></td><td>${esc(r ? r.client : m.party)}</td><td>${esc(r?.orderNumber || '')}</td><td>${esc(r ? r.name : m.ref || '')}</td><td class="num">${fmtINR(m ? m.amount : ev ? ev.amount ?? r.amount : r.amount)}</td></tr>`; }).join('');
+  $('#dfEmpty').style.display = dfL.length ? 'none' : 'block'; dfSum();
+}
+const dfDay = x => dfTo.get(dfKey(x)) ?? x.to, dfOn = () => dfL.filter(x => !dfOff.has(dfKey(x)));
+function dfSum() {
+  const T = dfOn(), go = T.filter(x => dateOk(new Date(dfDay(x) + 'T00:00'))), fut = go.filter(x => dfDay(x) > todayISO()).length;
+  const pair = go.filter(x => { if (x.k !== 'ev') return false; const rx = go.find(y => y.k === 'recv' && y.r === x.r), rc = rx ? dfDay(rx) : receivedDay(x.r); return rc && dfDay(x) < rc; }).length;
+  const paid = go.filter(x => x.k === 'money' || (x.k === 'ev' && ['done', 'part', 'returned'].includes(x.r.history[x.i].status))).length;
+  $('#dfAll').checked = !!dfL.length && T.length === dfL.length; $('#dfGo').disabled = !go.length || fut > 0; $('#dfSwap').disabled = !T.length;
+  const red = t => `<div class="note" style="color:var(--bad); font-weight:600">${t}</div>`;
+  $('#dfSum').innerHTML = !dfL.length ? '' : `<b>${go.length}</b> of ${dfL.length} will be corrected.` + (T.length > go.length ? red(`${T.length - go.length} ticked without a date – type it, or they are left as they are.`) : '') + (fut ? red(`${fut} in the future – check the day and month.`) : '') + (pair ? red(`${pair} completed before the work was received – check the day and month.`) : '') +
+    (paid ? `<div class="note" style="color:var(--warn)">Payments come back into the statements and balances on their correct date. If a statement was already sent for those dates, the next one shows the difference as “Added or corrected”.</div>` : '');
+}
+$('#dfOpen').addEventListener('click', openDf); $('#dfClose').addEventListener('click', () => $('#dfDlg').close()); $('#dfBackup').addEventListener('click', () => $('#exportBtn').click());
+$('#dfAll').addEventListener('change', e => { dfL.forEach(x => dfOff[e.target.checked ? 'delete' : 'add'](dfKey(x))); dfRender(); });
+$('#dfRows').addEventListener('change', e => { const x = dfL[e.target.closest('tr')?.dataset.i]; if (!x) return;
+  if (e.target.classList.contains('dfSel')) dfOff[e.target.checked ? 'delete' : 'add'](dfKey(x)); else dfTo.set(dfKey(x), e.target.value); dfSum(); });
+$('#dfSwap').addEventListener('click', () => { let n = 0, no = 0;
+  dfOn().forEach(x => { const [y, m, d] = dfDay(x).split('-'); if (!y) return; if (+d > 12) { no++; return; } dfTo.set(dfKey(x), `${y}-${d}-${m}`); n++; });
+  dfRender(); toast(`Day and month swapped on ${n} line${n === 1 ? '' : 's'}${no ? ` – ${no} cannot be swapped (day over 12)` : ''}. Click Correct to save.`); });
+$('#dfGo').addEventListener('click', () => {
+  const go = dfOn().filter(x => dateOk(new Date(dfDay(x) + 'T00:00'))); if (!go.length || go.some(x => dfDay(x) > todayISO())) return;
+  const recs = [...new Set(go.map(x => x.r || x.m))], was = recs.map(o => JSON.stringify(o));
+  go.forEach(x => { const d = dfDay(x), iso = dateToISO(d);
+    if (x.k === 'money') x.m.on = d;
+    else if (x.k === 'recv') x.r.workReceivedOn = ymdToDmy(d);
+    else x.r.history[x.i].on = iso; });
+  recs.forEach(o => { if (!o.history) return; if (dfBad(o.assignedOn)) { const d = fileDate(o.workReceivedOn); if (d) o.assignedOn = dateToISO(dayKey(d)); } derive(o);
+    (o.edits ||= []).push({ on: new Date().toISOString(), by: settings.me || '', from: 'Dates to correct', changes: go.filter(x => x.r === o).map(x => ({ f: x.k === 'recv' ? 'workReceivedOn' : 'date', from: dfSaved(x.was), to: ymdToDmy(dfDay(x)) })) }); });
+  dfU = recs.map((o, i) => ({ id: o.id, was: was[i], now: JSON.stringify(o), money: !o.history }));
+  acMemo = null; save(); renderAll(); dfTo.clear(); dfRender(); $('#dfUndo').hidden = false; toast(`${go.length} date${go.length === 1 ? '' : 's'} corrected`);
+});
+$('#dfUndo').addEventListener('click', () => { let n = 0, left = 0;
+  (dfU || []).forEach(u => { const A = u.money ? money : data, i = A.findIndex(o => o.id === u.id); if (i < 0 || JSON.stringify(A[i]) !== u.now) { left++; return; } A[i] = JSON.parse(u.was); n++; });
+  dfU = null; acMemo = null; save(); renderAll(); dfRender(); $('#dfUndo').hidden = true; toast(`Undone on ${n} entr${n === 1 ? 'y' : 'ies'}${left ? ` – ${left} changed since then, left as they are` : ''}`); });
+
 // ---------- Settings → Help (FAQ) ----------
 // the pictures are in the folder "help" beside this page (made-up data only); they load when Help is opened
 const HELP = [
@@ -3048,6 +3142,7 @@ const HELP_Q = [
   ['Why does the app say “no commission set”?', ['It lists clients who have entries but no commission. Click <b>Set commission</b> and type the %.', 'If you don’t charge a client, choose <b>No commission needed</b> and the alert stops for them.', 'Setting the % there does not change paid entries. Use the button in the last column to add it to them.']],
   ['Why is a paid entry not counted?', ['It has no UTR or remarks yet. Click <b>Update UTR now</b> in the bar at the top, or <b>Add UTR…</b> in Accounts Payable.', 'Cash payments do not need a UTR.']],
   ['How do I change a date?', ['Go to <a href="#settings/danger">Settings → Edit / Delete</a>, tick the entries and click <b>Change date of ticked…</b>.', 'Choose which date to change, choose the new date and type <b>EDIT</b>.']],
+  ['Why does a date show a strange year, like 46272?', ['Excel keeps dates as numbers, and an older upload saved that number as the year. Click <b>Correct dates</b> in the bar at the top, check the dates and click <b>Correct</b>.', 'New uploads read these dates correctly. The upload window shows the dates it found, so you can check them first.']],
   ['How do I change an order number?', ['Click the order number in the Day Book or Ledger, type the new one and press Enter.', 'For several entries, tick them and click <b>Renumber…</b>.']],
   ['An entry was uploaded twice. How do I delete it?', ['Go to <a href="#settings/danger">Settings → Edit / Delete</a> and search for it.', 'Tick only the extra one, check it in the review and type <b>DELETE</b>.', 'Take a backup first: a deleted entry cannot be brought back without one.']],
   ['What is the difference between Work received on and Work completed on?', ['<b>Work received on</b> is the day the work came to you. <b>Work completed on</b> is the day it was paid.', 'Balances always go by the completed date. In statements and reports you can choose which date to use.']],
@@ -6358,7 +6453,7 @@ $('#arFile').addEventListener('change', async e => {
       const row = grid[i], get = f => f in map ? row[map[f]] ?? '' : '';
       if (!row.some(v => String(v).trim() !== '')) continue;
       const line = `${sn} row ${i + 1}`, num = v => parseFloat(String(v).replace(/[₹,\s]|rs\.?/gi, '')) || 0;
-      const party = String(get('party')).trim(), d = parseAnyDate(get('on')), on = d ? dayKey(d) : '';
+      const party = String(get('party')).trim(), d = fileDate(get('on')), on = d ? dayKey(d) : '';
       let cur = cNorm(get('cur')); const mode = rcMode(get('mode'), cur); if (mode === 'USDT') cur = 'USDT';
       const fx = cur && cur !== 'INR', qty = num(get('qty')), rate = num(get('rate')) || (fx && coOf(party) === cur ? ccSaved(cur) || 0 : 0); // one-currency client: no rate needed
       const amount = r2(num(get('amount')) || (fx ? qty * rate : 0));
@@ -6751,6 +6846,8 @@ function dailyDueV() {
 function renderDailyRemind() {
   const cfg = dailyCfg(), left = dailyDue().filter(x => !x.done), vl = dailyDueV();
   const show = (left.length || vl.length) && cfg.skip !== todayISO();
+  const wd = wrongDates().length; // never skipped: these entries are missing from the statements
+  $('#dfText').style.display = $('#dfOpen').style.display = wd ? '' : 'none'; $('#dfText').innerHTML = wd ? `<b>${wd} wrong date${wd === 1 ? '' : 's'}</b>` : ''; $('#dfText').title = 'Read wrongly from a file. Payments with a wrong date are missing from statements.';
   const nc = cfg.skip !== todayISO() ? noCommClients() : [];
   $('#drText').style.display = show ? '' : 'none'; $('#drSkip').style.display = show || nc.length ? '' : 'none';
   $('#ncText').style.display = $('#ncOpen').style.display = nc.length ? '' : 'none';
@@ -7972,7 +8069,7 @@ function neSave(more) {
   renderAll();
 }
 // save an edit: only changed fields, each kept in the entry's edit log (old → new)
-const EDIT_LABELS = { charge: 'Charged by', client: 'Client', workReceivedOn: 'Work received', sno: 'S.No', orderNumber: 'Order No.', name: 'Name', payMode: 'Pay by', accountNumber: 'Account No.',
+const EDIT_LABELS = { charge: 'Charged by', date: 'Date', client: 'Client', workReceivedOn: 'Work received', sno: 'S.No', orderNumber: 'Order No.', name: 'Name', payMode: 'Pay by', accountNumber: 'Account No.',
   ifsc: 'IFSC', bankName: 'Bank name', upi: 'UPI ID', cur: 'Currency', fxAmt: 'Foreign amount', fxRate: 'Client rate', vRate: 'Vendor rate', amount: 'Amount', priority: 'Priority', remarks: 'Remarks' };
 function neSaveEdit(sect, nv, inrPct = null) { // inrPct: INR chosen → commission % typed (0 = none, the client's own applies); null = another currency
   const r = neEdit, vendNew = $('#neVendor').value, vend = isOpen(r) && vendNew !== (r.vendor || '') ? (vendNew || '-') : ''; // '-' = vendor removed
@@ -8036,10 +8133,10 @@ function renderUtrRemind() {
 }
 // the one yellow line: UTR, clients and vendors. Shown when any of its buttons is needed.
 function remindBar() {
-  const on = s => $(s).style.display !== 'none', utr = on('#utrTxt'), dr = on('#drText'), nc = on('#ncText');
-  $('#rmTxt').style.display = utr || dr || nc ? '' : 'none';
-  $('#drText').classList.toggle('sep', utr && dr); $('#ncText').classList.toggle('sep', nc && (utr || dr));
-  $('#utrRemind').style.display = utr || dr || nc || on('#vpOpen') ? '' : 'none';
+  const on = s => $(s).style.display !== 'none', utr = on('#utrTxt'), dr = on('#drText'), nc = on('#ncText'), wd = on('#dfText');
+  $('#rmTxt').style.display = utr || dr || nc || wd ? '' : 'none';
+  $('#dfText').classList.toggle('sep', utr && wd); $('#drText').classList.toggle('sep', (utr || wd) && dr); $('#ncText').classList.toggle('sep', nc && (utr || dr || wd));
+  $('#utrRemind').style.display = utr || dr || nc || wd || on('#vpOpen') ? '' : 'none';
 }
 let utrList = [];
 function openUtr(rows) {
@@ -8155,7 +8252,9 @@ function renderSummaryIn() {
   const loss = plSummary('c', from, to).filter(x => x.profit < -0.005), vloss = plSummary('v', from, to).filter(x => x.profit < -0.005);
   const oldest = open.reduce((m, r) => Math.max(m, ageDays(r)), 0);
   const remLeft = dailyDue().filter(x => !x.done), remV = dailyDueV(), nc = noCommClients();
+  const wd = wrongDates().length;
   const A = [
+    wd && [`${wd} wrong date${wd === 1 ? '' : 's'}, read from a file`, 'payments with a wrong date are missing from statements · click to correct', 'dates', 'bad'],
     nc.length && [`${nc.length} client${nc.length === 1 ? ' has' : 's have'} no commission set`, `${nc.slice(0, 4).join(', ')}${nc.length > 4 ? ' …' : ''} · click to set it`, 'nocomm', 'bad'],
     remV.length && [`${remV.length} vendor${remV.length === 1 ? '' : 's'} with pending work not reminded today (${fmtINR(remV.reduce((s, x) => s + x.amt, 0))})`, `${remV.slice(0, 4).map(x => vendorLabel(x.code)).join(', ')}${remV.length > 4 ? ' …' : ''} · click to send the WhatsApp reminders`, 'remindV', 'warn'],
     remLeft.length && [`${remLeft.length} client${remLeft.length === 1 ? '' : 's'} with a balance due not reminded today (${fmtINR(remLeft.reduce((s, x) => s + x.due, 0))})`, `${remLeft.slice(0, 4).map(x => x.c).join(', ')}${remLeft.length > 4 ? ' …' : ''} · click to send the WhatsApp reminders`, 'remind', 'warn'],
@@ -8207,6 +8306,7 @@ document.querySelector('[data-page="summary"]').addEventListener('click', e => {
   else if (k === 'remind') sendDailyReminders();
   else if (k === 'remindV') sendVendorReminders();
   else if (k === 'nocomm') openNc();
+  else if (k === 'dates') openDf();
   else if (k === 'noutr') goRegister({ status: 'noutr' }, 'payable');
   else if (k === 'returned') goRegister({ status: 'returned' }, 'daybook');
   else if (k === 'verify') { $('#arSearch').value = ''; $('#arVer').value = 'no'; settings.arPeriod = 'all'; save(); location.hash = '#receivable'; }

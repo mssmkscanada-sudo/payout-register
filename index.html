@@ -175,6 +175,7 @@
   #nxOut tr.tot td { font-weight: 700; background: #f3f3f3; }
   #nxOut .obs { padding: 9px 12px; margin-bottom: 8px; border-left: 4px solid var(--warn); }
   #nxOut .int { color: var(--muted); font-size: 11px; font-weight: 400; }
+  input.dtBad { border-color: var(--bad) !important; background: var(--badbg) !important; }
   .stab { display: none; }
   .stab.show { display: block; }
   #setTabs { overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; gap: 0; } #setTabs a { flex: none; white-space: nowrap; padding-left: 11px; padding-right: 11px; }
@@ -429,7 +430,7 @@
         <h2 style="margin:0 12px 0 0" id="nxTitle">Client account report</h2>
         <label><b>Client</b> <select id="nxClient" style="min-width:180px"></select></label>
         <label><b>Dates</b> <select id="nxPer" autocomplete="off"><option value="">All dates</option><option value="today">Today</option><option value="yesterday">Yesterday</option><option value="month">This month</option><option value="lastmonth">Last month</option><option value="fy">This year (Apr–Mar)</option><option value="custom">Choose dates…</option></select></label>
-        <span id="nxDates" hidden><label>From <input type="date" id="nxFrom" autocomplete="off"></label> <label>To <input type="date" id="nxTo" autocomplete="off"></label></span>
+        <span id="nxDates" hidden><label>From <input type="date" max="2099-12-31" id="nxFrom" autocomplete="off"></label> <label>To <input type="date" max="2099-12-31" id="nxTo" autocomplete="off"></label></span>
         <span class="note grow" id="nxAsOf"></span>
         <select id="nxCopy" autocomplete="off" title="Who the file is for – your margin is never shown to a client"><option value="client">For client (no vendor / margin)</option><option value="internal">Internal – all figures</option></select>
         <button id="nxPdf" class="primary">PDF</button>
@@ -491,7 +492,7 @@
         <div class="seg" id="ivType"><button data-t="buy">Buy</button><button data-t="sell" class="on">Sell</button><button data-t="swap">Swap</button></div>
       </div>
       <div class="ivGrid">
-        <label>Date<input type="date" id="ivOn"></label>
+        <label>Date<input type="date" max="2099-12-31" id="ivOn"></label>
         <label><span id="ivPartyLbl">Sold to</span><input id="ivParty" list="ivPartyList" autocomplete="off" placeholder="Name"></label><datalist id="ivPartyList"></datalist>
         <label><span id="ivCurLbl">Currency</span><input id="ivCur" class="up" list="neCurList" maxlength="6" autocomplete="off"></label>
         <label><span id="ivQtyLbl">Amount</span><input type="number" id="ivQty" step="any" min="0" placeholder="1000"></label>
@@ -509,8 +510,8 @@
     <div class="toolbar" style="margin:0 0 8px">
       <h3 style="margin:0 6px 0 0">Deals</h3>
       <div class="seg" id="ivQuick"><button data-q="today">Today</button><button data-q="month">This month</button><button data-q="lastmonth">Last month</button><button data-q="all">All</button></div>
-      <label class="note">From <input type="date" id="ivFrom"></label>
-      <label class="note">To <input type="date" id="ivTo"></label>
+      <label class="note">From <input type="date" max="2099-12-31" id="ivFrom"></label>
+      <label class="note">To <input type="date" max="2099-12-31" id="ivTo"></label>
       <select id="ivFCur" aria-label="Currency"></select><select id="ivFParty" aria-label="Party" style="max-width:180px"></select>
       <select id="ivFStatus" aria-label="Status"><option value="">All statuses</option><option value="settled">Settled</option><option value="pending">Pending</option></select>
       <span class="grow" style="min-width:0"></span>
@@ -537,7 +538,7 @@
     <div class="toolbar" style="margin:0 0 10px">
       <h2 style="margin:0 12px 0 0">Daily cash book</h2>
       <span class="note grow">Receipts from clients and payments to / from vendors are also saved in Accounts Receivable / payments to vendors.</span>
-      <button id="cbPrev" title="Previous day">‹</button><span class="dateD"><span class="dow"></span><input type="date" id="cbDate"></span><button id="cbNext" title="Next day">›</button><button id="cbToday">Today</button>
+      <button id="cbPrev" title="Previous day">‹</button><span class="dateD"><span class="dow"></span><input type="date" max="2099-12-31" id="cbDate"></span><button id="cbNext" title="Next day">›</button><button id="cbToday">Today</button>
     </div>
     <div class="cbTop">
       <div class="card cbBal"><div class="note" id="cbBalLbl">Balance now</div><div class="cbBig" id="cbBalNow">₹0</div><div class="note" id="cbBalSplit"></div></div>
@@ -554,7 +555,7 @@
         <div class="seg cbTypes" id="cbTypes"><button data-t="in" class="on">Money received</button><button data-t="out">Money given</button><button data-t="exp">Expense</button><button data-t="xfer">Transfer</button></div>
         <div class="note" id="cbLock" style="display:none; margin:8px 0; padding:8px; background:var(--warnbg); border-radius:6px"></div>
         <div class="cbGrid">
-          <div><label class="f">Date</label><div class="dateD"><span class="dow"></span><input type="date" id="cbOn"></div></div>
+          <div><label class="f">Date</label><div class="dateD"><span class="dow"></span><input type="date" max="2099-12-31" id="cbOn"></div></div>
           <div><label class="f">Time</label><input type="time" id="cbTime"></div>
           <div class="cbFull" id="cbPartyWrap"><label class="f" id="cbPartyLbl">Received from (client / vendor)</label><input id="cbParty" list="cbPartyList" autocomplete="off" placeholder="Client, vendor or any name"><datalist id="cbPartyList"></datalist>
             <div class="note" id="cbLinkNote"></div></div>
@@ -589,7 +590,7 @@
     </div>
     <div class="grid2" style="margin-top:16px">
       <div class="card">
-        <div class="toolbar" style="margin:0 0 8px"><h3 style="margin:0" class="grow">Month report</h3><input type="month" id="cbMonth">
+        <div class="toolbar" style="margin:0 0 8px"><h3 style="margin:0" class="grow">Month report</h3><input type="month" max="2099-12" id="cbMonth">
           <button id="cbmPdf">PDF</button><button id="cbmXlsx">Excel</button><button id="cbmCsv">CSV</button></div>
         <div class="cbMonthCards" id="cbMonthCards"></div>
         <h4 style="margin:12px 0 6px">Expenses by category</h4>
@@ -618,8 +619,8 @@
       <div class="seg" id="dbQuick">
         <button data-q="today">Today</button><button data-q="month">This month</button><button data-q="lastmonth">Last month</button><button data-q="all">All</button>
       </div>
-      <label class="note">From <input type="date" id="dbFrom"></label>
-      <label class="note">To <input type="date" id="dbTo"></label>
+      <label class="note">From <input type="date" max="2099-12-31" id="dbFrom"></label>
+      <label class="note">To <input type="date" max="2099-12-31" id="dbTo"></label>
       <span class="note grow">Counts work the vendor confirmed (Done / parts) on the day it was confirmed, plus collections.</span>
     </div>
     <div class="stats" id="dbMoney"></div>
@@ -736,8 +737,8 @@
       <input type="file" id="folderIn" webkitdirectory multiple hidden>
       <span class="grow"></span>
       <select id="apBy" title="Which date the period goes by" aria-label="Date type" autocomplete="off" style="display:none"><option value="">Work completed on</option><option value="recv">Work received on</option></select>
-      <label class="note apDate" style="display:none">From <input type="date" id="apFrom" autocomplete="off"></label>
-      <label class="note apDate" style="display:none">To <input type="date" id="apTo" autocomplete="off"></label>
+      <label class="note apDate" style="display:none">From <input type="date" max="2099-12-31" id="apFrom" autocomplete="off"></label>
+      <label class="note apDate" style="display:none">To <input type="date" max="2099-12-31" id="apTo" autocomplete="off"></label>
       <select id="apPer" title="Period" aria-label="Period" autocomplete="off" style="display:none"><option value="today">Today</option><option value="month">This month</option><option value="lastmonth">Last month</option><option value="all">All dates</option><option value="custom">Choose dates…</option></select>
       <button id="waFiltered" style="display:none">WhatsApp this vendor's list</button>
       <button id="waRemind" style="display:none">Send reminder</button>
@@ -761,8 +762,8 @@
       <div class="seg" id="lgQuick">
         <button data-q="today">Today</button><button data-q="yesterday">Yesterday</button><button data-q="month">This month</button><button data-q="lastmonth">Last month</button><button data-q="all">All</button>
       </div>
-      <label class="note">From <input type="date" id="lgFrom"></label>
-      <label class="note">To <input type="date" id="lgTo"></label>
+      <label class="note">From <input type="date" max="2099-12-31" id="lgFrom"></label>
+      <label class="note">To <input type="date" max="2099-12-31" id="lgTo"></label>
     </div>
     <div class="grid2" style="margin-bottom:8px">
       <div class="tablewrap">
@@ -812,7 +813,7 @@
       <select id="selStatus" disabled title="Change the status of the ticked entries – then go to that account">
         <option value="">Set status…</option><option value="done">Done</option><option value="part">Part paid</option><option value="returned">Returned</option>
         <option value="cancelled">Cancelled</option><option value="twice">Given twice</option><option value="recovered">Recovered</option><option value="xfer">Reassign</option><option value="vback">Not completed by vendor</option></select>
-      <span class="assignOnly"><select id="assignVendor"></select><input type="date" id="assignDate" title="Assign date (used in the vendor order number)"><button id="assignBtn" class="primary" disabled>Assign</button></span>
+      <span class="assignOnly"><select id="assignVendor"></select><input type="date" max="2099-12-31" id="assignDate" title="Assign date (used in the vendor order number)"><button id="assignBtn" class="primary" disabled>Assign</button></span>
       <span class="assignOnly"><select id="assignClient"></select><button id="clientBtn" class="primary" disabled>Set</button></span>
       <span class="assignOnly"><input id="bulkCur" list="neCurList" maxlength="6" placeholder="usual" title="Currency – leave blank for each client's usual currency (short codes: Settings → Currencies)" style="width:62px; text-transform:uppercase" autocomplete="off"><input id="bulkRate" type="number" step="0.0001" min="0" placeholder="₹ rate" title="₹ per 1 unit of the currency" style="width:70px"><button id="rateBtn" class="primary" disabled>Apply rate</button></span>
       <button id="rnBtn" disabled title="Give the ticked entries new order numbers from a number you choose (open or paid)">Renumber…</button>
@@ -875,8 +876,8 @@
         <select id="csClient"></select>
         <select id="csBy" title="Which date the work is placed on in the statement – remembered for each client" aria-label="Date type" autocomplete="off"><option value="">Work completed on</option><option value="recv">Work received on</option></select>
         <select id="csPer" title="Period" autocomplete="off"><option value="since">Since last statement</option><option value="today">Daily (today)</option><option value="yesterday">Yesterday</option><option value="month">Monthly (this month)</option><option value="lastmonth">Last month</option><option value="all">All dates</option><option value="custom">Choose dates…</option></select>
-        <label class="note csDate">From <input type="date" id="csFrom"></label>
-        <label class="note csDate">To <input type="date" id="csTo"></label>
+        <label class="note csDate">From <input type="date" max="2099-12-31" id="csFrom"></label>
+        <label class="note csDate">To <input type="date" max="2099-12-31" id="csTo"></label>
         <span class="grow"></span>
         <button id="csWa" class="ok">WhatsApp</button>
         <button id="csPdf" class="primary">PDF</button>
@@ -894,8 +895,8 @@
       <div class="toolbar arBar oneLine">
         <select id="crCur" title="Currency"></select>
         <select id="crPer" title="Period" autocomplete="off"><option value="today">Today</option><option value="yesterday">Yesterday</option><option value="month">This month</option><option value="lastmonth">Last month</option><option value="fy">This year (Apr–Mar)</option><option value="all">All dates</option><option value="custom">Choose dates…</option></select>
-        <label class="note crDate">From <input type="date" id="crFrom"></label>
-        <label class="note crDate">To <input type="date" id="crTo"></label>
+        <label class="note crDate">From <input type="date" max="2099-12-31" id="crFrom"></label>
+        <label class="note crDate">To <input type="date" max="2099-12-31" id="crTo"></label>
         <span class="note" id="crPerTxt"></span>
         <span class="grow"></span>
         <button id="crPdf" class="primary">PDF</button>
@@ -916,8 +917,8 @@
         <div class="seg" id="plView"><button data-v="all">Whole business</button><button data-v="c">Client-wise</button><button data-v="v">Vendor-wise</button></div>
         <select id="plParty" title="Client / vendor"></select>
         <select id="plPer" title="Period" autocomplete="off"><option value="month">This month</option><option value="lastmonth">Last month</option><option value="fy">This year (Apr–Mar)</option><option value="lastfy">Last year</option><option value="custom">Choose dates…</option></select>
-        <label class="note plDate">From <input type="date" id="plFrom"></label>
-        <label class="note plDate">To <input type="date" id="plTo"></label>
+        <label class="note plDate">From <input type="date" max="2099-12-31" id="plFrom"></label>
+        <label class="note plDate">To <input type="date" max="2099-12-31" id="plTo"></label>
         <span class="grow"></span>
         <button id="plPdf" class="primary">PDF</button>
         <details class="fMenu"><summary>Files <span aria-hidden="true">▾</span></summary><div><div class="arDl"><button id="plXlsx">Excel</button><button id="plCsv">CSV</button></div></div></details>
@@ -939,7 +940,7 @@
     <p class="note" style="margin:4px 0 8px">A client's work between two dates (blank = all). <b>Work completed on</b> leaves out work that is still pending. Never shows vendors, vendor rates, commission or margin.</p>
     <label class="f">Client</label><select id="rpClNowC"></select>
     <label class="f">Dates go by</label><select id="rpClNowBy" autocomplete="off"><option value="">Work received on</option><option value="done">Work completed on</option></select>
-    <div style="display:flex; gap:10px; margin-top:8px"><label class="note" style="flex:1">From <input type="date" id="rpClNowF"></label><label class="note" style="flex:1">To <input type="date" id="rpClNowT"></label></div>
+    <div style="display:flex; gap:10px; margin-top:8px"><label class="note" style="flex:1">From <input type="date" max="2099-12-31" id="rpClNowF"></label><label class="note" style="flex:1">To <input type="date" max="2099-12-31" id="rpClNowT"></label></div>
     <button id="rpClNow" class="primary" style="margin-top:10px">Make client report</button>
   </div>
   <div class="actions"><button id="rpMakeClose">Close</button></div>
@@ -951,8 +952,8 @@
       <h2 style="margin:0 8px 0 0">Accounts Receivable</h2>
       <div class="seg pgTabs" id="arTabs"><button data-t="rec">Receipts</button><button data-t="bal">Client balances</button><button data-t="back">Paid back</button></div>
       <span class="grow"></span>
-      <label class="note arDate">From <input type="date" id="arFrom"></label>
-      <label class="note arDate">To <input type="date" id="arTo"></label>
+      <label class="note arDate">From <input type="date" max="2099-12-31" id="arFrom"></label>
+      <label class="note arDate">To <input type="date" max="2099-12-31" id="arTo"></label>
       <select id="arPer" title="Period" autocomplete="off"><option value="today">Today</option><option value="month">This month</option><option value="lastmonth">Last month</option><option value="all">All dates</option><option value="custom">Choose dates…</option></select>
       <button id="arAdd" class="primary">+ Receipt from client</button>
     </div>
@@ -1016,8 +1017,8 @@
       <div class="seg" id="acQuick">
         <button data-q="today">Today</button><button data-q="month">This month</button><button data-q="lastmonth">Last month</button><button data-q="all">All</button>
       </div>
-      <label class="note">From <input type="date" id="acFrom"></label>
-      <label class="note">To <input type="date" id="acTo"></label>
+      <label class="note">From <input type="date" max="2099-12-31" id="acFrom"></label>
+      <label class="note">To <input type="date" max="2099-12-31" id="acTo"></label>
       <span class="grow"></span>
       <button id="acRemindAll" class="ok" style="display:none">WhatsApp payment reminder</button>
       <button id="acIn" class="primary">+ Receipt from client</button>
@@ -1077,8 +1078,8 @@
     <div class="toolbar">
       <h2 style="margin:0 12px 0 0">Bank accounts</h2>
       <div class="seg" id="bpQuick"><button data-q="today">Today</button><button data-q="month">This month</button><button data-q="lastmonth">Last month</button><button data-q="all">All</button></div>
-      <label class="note">From <input type="date" id="bpFrom"></label>
-      <label class="note">To <input type="date" id="bpTo"></label>
+      <label class="note">From <input type="date" max="2099-12-31" id="bpFrom"></label>
+      <label class="note">To <input type="date" max="2099-12-31" id="bpTo"></label>
       <span class="grow" style="min-width:0"></span>
       <button id="bpIn" class="primary">+ Receipt from client</button><button id="bpAdd">+ Bank account</button>
     </div>
@@ -1288,7 +1289,7 @@
       <h2 style="margin-top:0">Cash Book</h2>
       <div class="note">The balance you started the cash book with. Entries before this date are not counted.</div>
       <div class="grid2" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:0 12px; max-width:640px">
-        <div><label class="f">Starting date</label><input type="date" id="cbsOn"></div>
+        <div><label class="f">Starting date</label><input type="date" max="2099-12-31" id="cbsOn"></div>
         <div><label class="f">Cash in hand ₹</label><input type="number" step="0.01" id="cbsCash"></div>
         <div><label class="f">Bank account ₹</label><input type="number" step="0.01" id="cbsBank"></div>
       </div>
@@ -1318,7 +1319,7 @@
         <select id="rpKind" title="Type of file"><option value="">All files</option><option value="work">Vendor work files</option><option value="pending">Pending reports</option><option value="client">Client reports</option></select>
         <select id="rpVendor" title="Vendor"></select>
         <select id="rpClientF" title="Client reports of one client"></select>
-        <input type="date" id="rpDate" title="Assign / received date">
+        <input type="date" max="2099-12-31" id="rpDate" title="Assign / received date">
         <span class="grow"></span>
         <button id="rpMake" class="primary">+ Make report…</button>
       </div>
@@ -1335,8 +1336,8 @@
       <p class="note" style="margin:0 0 10px">What was entered each day and when: files uploaded, entries typed in, receipts and Cash Book entries. Click a day to see only that day. <b>⚠ Possible double upload</b> marks an upload whose rows (same account and amount, same client) or file name were already uploaded before. <b>Delete this upload…</b> opens the usual delete check (list, backup, type DELETE) for the entries of that upload only. Times are saved for uploads from the start; for typed entries, receipts and vendor payments only from now on (older typed entries show their date only). INTERNAL.</p>
       <div class="toolbar arBar oneLine">
         <select id="elPer" title="Period" autocomplete="off"><option value="today">Today</option><option value="yesterday">Yesterday</option><option value="week">Last 7 days</option><option value="month">This month</option><option value="lastmonth">Last month</option><option value="all">All dates</option><option value="custom">Choose dates…</option></select>
-        <label class="note elDate">From <input type="date" id="elFrom"></label>
-        <label class="note elDate">To <input type="date" id="elTo"></label>
+        <label class="note elDate">From <input type="date" max="2099-12-31" id="elFrom"></label>
+        <label class="note elDate">To <input type="date" max="2099-12-31" id="elTo"></label>
         <select id="elClient" title="Client"></select>
         <label class="note" style="white-space:nowrap"><input type="checkbox" id="elDup"> Only possible double uploads</label>
         <span class="grow"></span>
@@ -1439,7 +1440,7 @@
   <label class="f">Client</label>
   <select id="upClient"></select>
   <label class="f">Work Received on</label>
-  <input id="upDate" type="date">
+  <input id="upDate" type="date" max="2099-12-31">
   <div class="note" id="upDateNote" style="margin-top:4px"></div>
   <div class="note" id="upDateInfo" style="margin-top:4px"></div>
   <label class="f">Order numbers</label>
@@ -1469,7 +1470,7 @@
   <h3>Change the date</h3>
   <div class="toolbar" style="margin:0 0 8px; gap:8px 16px">
     <label id="edWhichL">Which date <select id="edWhich" autocomplete="off"><option value="">Choose…</option><option value="done">Done on</option><option value="recv">Work received</option><option value="both">Both dates</option></select></label>
-    <label>New date <input type="date" id="edDate" autocomplete="off"></label>
+    <label>New date <input type="date" max="2099-12-31" id="edDate" autocomplete="off"></label>
   </div>
   <div id="edUse" class="note" style="margin:0 0 8px"><b>Done on</b> – the day it was paid. Statements, balances and ledgers go by this date.<br><b>Work received</b> – the day the work came in. Client report files (Settings → Report files) go by this date, and so do the statements of a client or vendor set to “Work received on”.</div>
   <div id="edSum"></div>
@@ -1503,7 +1504,7 @@
   <div id="mnDirWrap" style="display:none"><label class="f">Type</label>
     <select id="mnDir"><option value="to">Paid to vendor</option><option value="from">Received from vendor (collection handed over)</option></select></div>
   <div class="grid2" style="grid-template-columns:1fr 1fr; gap:0 12px">
-    <div><label class="f">Date</label><div class="dateD"><span class="dow"></span><input id="mnOn" type="date"></div></div>
+    <div><label class="f">Date</label><div class="dateD"><span class="dow"></span><input id="mnOn" type="date" max="2099-12-31"></div></div>
     <div><label class="f">Mode</label><select id="mnMode"><option>E-Transfer</option><option>Cash</option><option>USDT</option><option>Cheque</option><option>Other currency</option></select></div>
   </div>
   <!-- foreign currency from a client: convert at a ₹ rate, or keep the currency and cut a commission in it -->
@@ -1541,8 +1542,8 @@
   <div id="siText" class="note" style="font-size:14px; line-height:1.6"></div>
   <div id="siPast">
     <div class="grid2" style="grid-template-columns:1fr 1fr; gap:0 12px">
-      <div><label class="f">Statement from</label><input id="siFrom" type="date" style="width:100%"></div>
-      <div><label class="f">To</label><input id="siTo" type="date" style="width:100%"></div>
+      <div><label class="f">Statement from</label><input id="siFrom" type="date" max="2099-12-31" style="width:100%"></div>
+      <div><label class="f">To</label><input id="siTo" type="date" max="2099-12-31" style="width:100%"></div>
     </div>
     <div id="siBals"></div>
     <div class="note" style="margin-top:8px">The closing balance is worked out from today's entries. Compare it with the statement you sent, and correct it here if it was different: the difference then appears as a line in the next statement.</div>
@@ -1555,7 +1556,7 @@
   <h3 id="rtTitle">Pay back</h3>
   <div class="bkInfo" id="rtHeld"></div>
   <div class="grid2" style="grid-template-columns:1fr 1fr; gap:0 12px">
-    <div><label class="f">Date</label><div class="dateD"><span class="dow"></span><input id="rtOn" type="date"></div></div>
+    <div><label class="f">Date</label><div class="dateD"><span class="dow"></span><input id="rtOn" type="date" max="2099-12-31"></div></div>
     <div><label class="f">Paid by</label><select id="rtMode" style="width:100%"><option>E-Transfer</option><option>Bank transfer</option><option>Cash</option><option>Cheque</option><option>USDT</option></select></div>
     <div><label class="f">Amount paid back</label><input id="rtQty" type="number" step="any" min="0" style="width:100%"></div>
     <div><label class="f">Currency</label><select id="rtCur" style="width:100%"></select></div>
@@ -1576,7 +1577,7 @@
     <div style="grid-column:1 / -1"><label class="f">Email ID <span class="note">(e-transfer or the email registered with the bank)</span></label><input id="bkMail" type="email" placeholder="name@example.com" autocomplete="off" style="width:100%"></div>
     <div><label class="f">Currency</label><input id="bkCur" list="neCurList" maxlength="6" autocomplete="off" style="width:100%; text-transform:uppercase"></div>
     <div><label class="f">Opening balance</label><input id="bkOpenAmt" type="number" step="0.01" placeholder="0" style="width:100%"></div>
-    <div style="grid-column:1 / -1"><label class="f">Opening balance is at the start of <span class="note">(entries before this date are not counted; empty = count all)</span></label><input id="bkOpenOn" type="date"></div>
+    <div style="grid-column:1 / -1"><label class="f">Opening balance is at the start of <span class="note">(entries before this date are not counted; empty = count all)</span></label><input id="bkOpenOn" type="date" max="2099-12-31"></div>
   </div>
   <label style="display:block; margin-top:12px"><input type="checkbox" id="bkDef" style="width:auto"> Default for this currency – filled in by itself on receipts</label>
   <label style="display:block; margin-top:6px" id="bkOffWrap"><input type="checkbox" id="bkOff" style="width:auto"> Closed – do not offer it any more (its statement stays)</label>
@@ -1600,7 +1601,7 @@
     <div><label class="f">Client</label><select id="neClient"></select><div id="neNoComm" class="note" style="display:none; margin-top:4px; color:var(--bad)"></div></div>
     <div><label class="f">Client Order No. <span class="note" id="neOrdNote"></span></label><input id="neOrder" placeholder="blank = next from the series"></div>
     <div><label class="f">S.No <span class="note">(after the last entry)</span></label><input id="neSno"></div>
-    <div><label class="f">Work Received on</label><input id="neRecv" type="date"></div>
+    <div><label class="f">Work Received on</label><input id="neRecv" type="date" max="2099-12-31"></div>
     <div><label class="f">Name</label><input id="neName" autocomplete="off"></div>
     <div><label class="f">Pay by</label><select id="nePay"><option value="bank">Bank transfer</option><option value="upi">UPI</option><option value="cash">Cash</option></select></div>
     <div class="neBank"><label class="f">Account Number</label><input id="neAcct" class="mono" inputmode="numeric" autocomplete="off"></div>
@@ -1626,7 +1627,7 @@
   <div id="nePdWrap" class="neSect">
     <label class="neTick"><input type="checkbox" id="nePdOn"> <b>Already paid</b> – mark Done and send to <b>Accounts Payable</b></label>
     <div id="nePdBox" class="neGrid" style="display:none">
-      <div><label class="f">Paid on</label><input id="nePdDate" type="date"></div>
+      <div><label class="f">Paid on</label><input id="nePdDate" type="date" max="2099-12-31"></div>
       <div><label class="f">Paid by</label><select id="nePdVia"><option value="bank">Bank transfer</option><option value="upi">UPI</option><option value="cash">Cash</option></select></div>
       <div id="nePdCompWrap"><label class="f">Company</label><select id="nePdComp"></select></div>
       <div><label class="f">UTR / reference</label><input id="nePdRef" class="mono" autocomplete="off"></div>
@@ -1640,7 +1641,7 @@
     <label class="neTick"><input type="checkbox" id="neRcOn"> <b>Client paid</b> for this – save a receipt in <b>Accounts Receivable</b></label>
     <div id="neRcDone" class="note" style="display:none"></div>
     <div id="neRcBox" class="neGrid" style="display:none">
-      <div><label class="f">Received on</label><input id="neRcDate" type="date"></div>
+      <div><label class="f">Received on</label><input id="neRcDate" type="date" max="2099-12-31"></div>
       <div><label class="f">Mode</label><select id="neRcMode"><option>E-Transfer</option><option>Cash</option><option>Cheque</option><option>USDT</option><option>Other currency</option></select></div>
       <div class="neRcFx"><label class="f" id="neRcCurLbl">Currency</label><input id="neRcCur" list="neCurList" maxlength="6" style="text-transform:uppercase" autocomplete="off"></div>
       <div class="neRcFx"><label class="f" id="neRcQtyLbl">Amount in currency</label><input id="neRcQty" type="number" step="0.000001" min="0"></div>
@@ -1690,7 +1691,7 @@
 <dialog id="rnDlg" style="max-width:860px">
   <h3 id="rnTitle">Renumber order numbers</h3>
   <div class="toolbar" style="margin:6px 0">
-    <label class="note" id="rnMonthWrap">Month <input type="month" id="rnMonth"></label>
+    <label class="note" id="rnMonthWrap">Month <input type="month" max="2099-12" id="rnMonth"></label>
     <label class="note">First number <input id="rnStart" class="mono" style="width:120px" placeholder="e.g. Dec001"></label>
     <span class="note grow" id="rnInfo"></span>
   </div>
@@ -1756,7 +1757,7 @@
     <div id="dVendWrap" style="display:none"><label class="f" id="dVendLbl">Paid by vendor</label><div id="dVendor" style="padding:7px 0; font-weight:600"></div></div>
     <div id="dPayWrap"><label class="f">Paid by</label><select id="dPay"><option value="">As in each entry</option><option value="bank">Bank transfer</option><option value="upi">UPI</option><option value="cash">Cash</option></select></div>
     <div id="dToWrap" style="display:none"><label class="f">New vendor (optional)</label><select id="dTo"></select></div>
-    <div id="dOnWrap"><label class="f" id="dOnLbl">Done on</label><div class="dateD"><span class="dow"></span><input id="dOn" type="date"><button type="button" id="dToday" title="Use today's date">Today</button></div>
+    <div id="dOnWrap"><label class="f" id="dOnLbl">Done on</label><div class="dateD"><span class="dow"></span><input id="dOn" type="date" max="2099-12-31"><button type="button" id="dToday" title="Use today's date">Today</button></div>
       <div class="note" id="dOnNote"></div></div>
     <div id="dRateWrap" style="display:none"><label class="f" id="dRateLbl">Conversion rate ₹ per CAD</label><input id="dRate" type="number" step="0.0001" min="0" placeholder="today's rate"></div>
   </div>
@@ -1884,6 +1885,42 @@ function save() {
 }
 
 const $ = s => document.querySelector(s);
+// ---------- Date boxes: nothing reacts until the date is complete ----------
+// (max="2099-12-31" on every box keeps the year to 4 digits, so the cursor moves on by itself)
+const DT_LIST = /^(?:(nx|iv|db|ap|lg|cs|cr|pl|ar|ac|bp|el)(From|To)|cbDate|rpDate)$/; // boxes that redraw a page: they also wait for a pause while typing
+const isDt = el => el instanceof HTMLInputElement && el.type === 'date', dtHalf = el => !!el.value && +el.value.split('-')[0] < 1900; // half typed: year 0002, 0020, 0202
+let dtWas = '', dtKeys = false, dtT = 0, dtWait = null;
+function dtFlush(el) {
+  clearTimeout(dtT); if (dtWait !== el) return; dtWait = null; dtKeys = false;
+  if (dtHalf(el)) {
+    const y = +el.value.split('-')[0];
+    if (y >= 10 && y < 100) el.value = 2000 + y + el.value.slice(4); // 26 → 2026
+    else { el.value = dtWas; return toast('Type the year with 4 digits, e.g. 2026'); }
+  }
+  ['input', 'change'].forEach(t => el.dispatchEvent(new Event(t, { bubbles: true })));
+}
+// From later than To: say so, and mark both boxes until it is put right
+function dtPair(el, say) {
+  const m = (el.id || '').match(DT_LIST); if (!m || !m[1] || m[1] === 'nx') return; // (New Executive summary turns them round by itself)
+  const a = $(`#${m[1]}From`), b = $(`#${m[1]}To`), bad = !!a.value && !!b.value && a.value > b.value;
+  [a, b].forEach(x => { x.classList.toggle('dtBad', bad); x.title = bad ? 'From is after To' : ''; });
+  if (bad && say) toast('From is after To – check the dates');
+}
+document.addEventListener('focusin', e => { if (isDt(e.target)) { dtWas = e.target.value; dtKeys = false; } });
+document.addEventListener('pointerdown', e => { if (isDt(e.target)) dtKeys = false; }, true); // picked from the calendar: at once
+document.addEventListener('keydown', e => { if (!isDt(e.target)) return; if (e.key === 'Enter') dtFlush(e.target); else if (e.key !== 'Tab') dtKeys = true; }, true);
+document.addEventListener('focusout', e => { if (isDt(e.target)) dtFlush(e.target); }, true);
+['input', 'change'].forEach(t => document.addEventListener(t, e => {
+  const el = e.target;
+  if (!isDt(el)) { if (t === 'change') setTimeout(() => document.querySelectorAll('.dtBad').forEach(x => dtPair(x))); return; }
+  const half = dtHalf(el);
+  if (half || (dtKeys && DT_LIST.test(el.id))) {
+    e.stopImmediatePropagation(); clearTimeout(dtT); dtWait = el;
+    if (!half) dtT = setTimeout(() => dtFlush(el), 900);
+    return;
+  }
+  if (t === 'change') { clearTimeout(dtT); dtWait = null; dtWas = el.value; setTimeout(() => dtPair(el, true)); }
+}, true));
 const norm = s => String(s ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
 const fmtINR = n => '₹' + Number(n || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
@@ -3086,7 +3123,7 @@ function dfRender() {
   dfL = wrongDates();
   $('#dfRows').innerHTML = dfL.map((x, i) => { const r = x.r, m = x.m, k = dfKey(x), ev = x.k === 'ev' && r.history[x.i];
     return `<tr data-i="${i}"><td><input type="checkbox" class="dfSel"${dfOff.has(k) ? '' : ' checked'} aria-label="Tick"></td><td>${x.k === 'recv' ? 'Work received on' : x.k === 'money' ? (m.kind === 'in' ? 'Receipt' : 'Payment') : ev.status === 'done' || ev.status === 'part' ? 'Work completed on' : esc(STATUS[ev.status]?.label || 'Status')}</td>
-    <td class="mono">${esc(dfSaved(x.was))}</td><td><input type="date" class="dfDate" value="${esc(dfTo.get(k) ?? x.to)}" aria-label="Correct date"></td><td>${esc(r ? r.client : m.party)}</td><td>${esc(r?.orderNumber || '')}</td><td>${esc(r ? r.name : m.ref || '')}</td><td class="num">${fmtINR(m ? m.amount : ev ? ev.amount ?? r.amount : r.amount)}</td></tr>`; }).join('');
+    <td class="mono">${esc(dfSaved(x.was))}</td><td><input type="date" max="2099-12-31" class="dfDate" value="${esc(dfTo.get(k) ?? x.to)}" aria-label="Correct date"></td><td>${esc(r ? r.client : m.party)}</td><td>${esc(r?.orderNumber || '')}</td><td>${esc(r ? r.name : m.ref || '')}</td><td class="num">${fmtINR(m ? m.amount : ev ? ev.amount ?? r.amount : r.amount)}</td></tr>`; }).join('');
   $('#dfEmpty').style.display = dfL.length ? 'none' : 'block'; dfSum();
 }
 const dfDay = x => dfTo.get(dfKey(x)) ?? x.to, dfOn = () => dfL.filter(x => !dfOff.has(dfKey(x)));
@@ -3661,7 +3698,7 @@ function openDone(ids, preset) {
       <td>${esc(r.name)}</td><td>${esc(r.orderNumber)}</td>
       <td>${r.vendor ? esc(vendorLabel(r.vendor)) + (r.vendorOrder ? `<div class="note mono">${esc(r.vendorOrder)}</div>` : '') : '<span class="note">not assigned</span>'}</td>
       <td class="num">${fmtINR(r.amount)}</td>
-      <td><div class="dateD"><span class="dow"></span><input type="date" class="rOn"></div></td>
+      <td><div class="dateD"><span class="dow"></span><input type="date" max="2099-12-31" class="rOn"></div></td>
       <td class="dRowComp"><select class="rComp" style="min-width:170px">${compOpts}</select></td>
       <td class="dRowComp"><select class="rPay">${Object.entries(PAYMODES).map(([k, l]) => `<option value="${k}"${k === payModeOf(r) ? ' selected' : ''}>${l}</option>`).join('')}</select></td>
       <td class="dRowRate">${payCur(r) ? `<input class="rRate" type="number" step="0.0001" min="0" style="width:90px" value="${payRateFor(r)}" title="₹ per ${esc(payCur(r))}"><div class="note">₹/${esc(payCur(r))}</div>` : '<span class="note">INR</span>'}</td>
@@ -3742,7 +3779,7 @@ function partRow(amount = '') {
   const vOpts = '<option value="">(none / own)</option>' + settings.vendors.map(v => `<option value="${esc(v.code)}">${esc(v.code + ' – ' + v.name)}</option>`).join('');
   const cOpts = '<option value="">Company…</option>' + settings.companies.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
   const tr = document.createElement('tr');
-  tr.innerHTML = `<td><div class="dateD"><span class="dow"></span><input type="date" class="pOn" value="${last ? last.querySelector('.pOn').value : dStart(r, 'part')}"></div><button type="button" class="link pToday" title="Use today's date" style="margin-left:30px; font-size:12px">Today</button></td>
+  tr.innerHTML = `<td><div class="dateD"><span class="dow"></span><input type="date" max="2099-12-31" class="pOn" value="${last ? last.querySelector('.pOn').value : dStart(r, 'part')}"></div><button type="button" class="link pToday" title="Use today's date" style="margin-left:30px; font-size:12px">Today</button></td>
     <td class="num"><input type="number" class="pAmt" step="0.01" min="0" style="width:110px" value="${amount}"></td>
     <td class="pRateCol"${payCur(r) ? '' : ' style="display:none"'}><input type="number" class="pRate" step="0.0001" min="0" style="width:90px" value="${last ? last.querySelector('.pRate').value : payRateFor(r)}"><div class="note pCad"></div></td>
     <td><select class="pVen" style="min-width:150px">${vOpts}</select></td>
@@ -6547,7 +6584,7 @@ function cpPayments(kind, key) {
   data.forEach(r => payEvents(r).forEach(ev => { const v = ev.vendor ?? r.vendor ?? ''; if (kind === 'client' ? r.client === key : v === key) out.push({ r, ev, day: dayKey(ev.on) }); }));
   return out;
 }
-const cpRow = (p = {}) => `<tr><td><input type="date" class="cpFrom" value="${esc(p.from || '')}"></td><td><input type="date" class="cpTo" value="${esc(p.to || '')}"></td><td>${commInputs(p)}</td><td class="num note cpN"></td><td><button class="danger cpDel" title="Remove this period">✕</button></td></tr>`;
+const cpRow = (p = {}) => `<tr><td><input type="date" max="2099-12-31" class="cpFrom" value="${esc(p.from || '')}"></td><td><input type="date" max="2099-12-31" class="cpTo" value="${esc(p.to || '')}"></td><td>${commInputs(p)}</td><td class="num note cpN"></td><td><button class="danger cpDel" title="Remove this period">✕</button></td></tr>`;
 function cpCount() {
   const pays = cpPayments(cpCtx.kind, cpCtx.key);
   $('#cpRows').querySelectorAll('tr').forEach(tr => { const f = tr.querySelector('.cpFrom').value, t = tr.querySelector('.cpTo').value; tr.querySelector('.cpN').textContent = f ? pays.filter(x => x.day && x.day >= f && (!t || x.day <= t)).length : ''; });

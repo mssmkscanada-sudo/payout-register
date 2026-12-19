@@ -269,7 +269,7 @@
   .pill.pm-upi { background: #efe8ff; color: #5b3cc4; }
   .pill.pm-cash { background: #e6f4ea; color: #1e7b3c; }
   tr.cancelled td { color: #8a91a1; }
-  tr.cancelled td:nth-child(10) { text-decoration: line-through; }
+  tr.cancelled td:nth-child(11) { text-decoration: line-through; }
   .remind { display: flex; gap: 12px; align-items: center; justify-content: center; flex-wrap: wrap; background: var(--warnbg); color: var(--warn); padding: 8px 16px; border-bottom: 1px solid var(--line); font-size: 14px; }
   .remind .note { margin-left: 6px; } .remind button { padding: 5px 10px; font-size: 13px; } #utrRemind { gap: 8px; font-size: 13.5px; }
   .prio { display: inline-block; padding: 0 6px; border-radius: 4px; font-size: 11px; font-weight: 700; margin-top: 2px; background: var(--bad); color: #fff; letter-spacing: .03em; }
@@ -744,7 +744,7 @@
       </div></details>
     </div>
     <div class="note helpBox" id="payHelp" hidden>
-      <div data-m="daybook"><b>Upload:</b> drop a client folder or files anywhere on this page, or use the buttons. Excel, CSV or PDF order sheets. The folder name becomes the Client (a folder named by date, e.g. 2026-12-07, gives the Work Received date instead). Order IDs in the file are kept.<br><b>Ticked entries:</b> tick one or more and the filters change to the tools for them – status, vendor, client, rate, order numbers. “Clear” brings the filters back.<br><b>Rate:</b> CAD etc.: ₹ ÷ rate = CAD amount · INR: the rate is the commission % (0.5 = 0.5%).</div>
+      <div data-m="daybook"><b>Upload:</b> drop a client folder or files anywhere on this page, or use the buttons. Excel, CSV or PDF order sheets. The folder name becomes the Client (a folder named by date, e.g. 2026-12-07, gives the Work Received date instead). Order IDs in the file are kept.<br><b>Ticked entries:</b> tick one or more and the filters change to the tools for them – status, vendor, client, rate, order numbers. “Clear” brings the filters back.<br><b>Rate:</b> CAD etc.: ₹ ÷ rate = CAD amount · INR: the rate is the commission % (0.5 = 0.5%).<br><b>Comm earned:</b> your commission on each entry. In a file it can be a Commission % column, or the Rate with INR. “not set” means no % is set: click it to add the commission.</div>
       <div data-m="payable"><b>What is here:</b> work the vendor has confirmed paying (Done or part paid). Until then it stays in the Day Book. Click a vendor in Vendor balances to see only theirs.<br><b>Dates:</b> <b>Work completed on</b> is the day the vendor paid; <b>Work received on</b> is the day the work came in. The period goes by the one you choose. The list, its totals and the files follow it. Vendor balances and Total payable do not: they are what you owe now. A search looks in all dates.<br><b>Upload paid entries:</b> your filled-in file (Status = Done, Done on, UTR, Vendor…). Entries already in the Day Book are marked Done; new ones are added as paid.</div>
       <div data-m="ledger"><b>Entries:</b> work that is closed – done, cancelled, reassigned or given twice. Tick entries to change their status or numbers.<br><b>Dates:</b> <b>Work completed on</b> is the day the entry was done or closed; <b>Work received on</b> is the day the work came in. The period goes by the one you choose. Work still pending is in the Day Book. A search looks in all dates. Daily balance has its own dates.<br><b>Daily balance:</b> what came in and went out each day, with the opening and closing balance.</div>
     </div>
@@ -834,9 +834,9 @@
           <tr>
             <th><input type="checkbox" id="selAll"></th>
             <!-- click a header to sort: ▲ ascending → ▼ descending → back to the normal order -->
-            <th data-sk="client">Client</th><th data-sk="order">Client Order No.</th><th data-sk="sno">S.No</th><th data-sk="recv">Work Received on</th>
-            <th data-sk="name">Name</th><th data-sk="acct">Account Number</th><th data-sk="ifsc">IFSC Code</th><th data-sk="bank">Bank</th><th class="num" data-sk="amount">Amount ₹</th><th class="num" data-sk="rate">Rate ₹</th><th data-sk="cur">Currency</th><th data-sk="vendor">Vendor</th>
-            <th data-sk="status">Status</th><th data-sk="doneBy">Done by</th><th data-sk="doneOn">Done on</th><th data-sk="company">Company</th><th></th>
+            <th data-sk="client">Client</th><th data-sk="order">Client Order No.</th><th data-sk="sno">S.No</th><th data-sk="recv">Work received on</th><th data-sk="doneOn">Work completed on</th>
+            <th data-sk="name">Name</th><th data-sk="acct">Account Number</th><th data-sk="ifsc">IFSC Code</th><th data-sk="bank">Bank</th><th class="num" data-sk="amount">Amount ₹</th><th class="num" data-sk="comm">Comm earned</th><th class="num" data-sk="rate">Rate ₹</th><th data-sk="cur">Currency</th><th data-sk="vendor">Vendor</th>
+            <th data-sk="status">Status</th><th data-sk="doneBy">Done by</th><th data-sk="company">Company / UTR</th><th></th>
           </tr>
         </thead>
         <tbody id="rows"></tbody>
@@ -1431,6 +1431,9 @@
     <option value="none">Keep order numbers from the file</option>
   </select>
   <div class="note" id="upNumInfo" style="margin-top:4px"></div>
+  <label class="f" for="upComm">Commission % <span class="note" style="font-weight:400">– only if it is not in the file or should be different</span></label>
+  <input id="upComm" type="number" step="0.01" min="0" max="99" placeholder="e.g. 0.5" autocomplete="off">
+  <div class="note" id="upCommInfo" style="margin-top:4px"></div>
   <div class="note" id="upSummary" style="margin-top:10px"></div>
   <details id="upColsWrap" style="margin-top:8px" open>
     <summary class="note" style="cursor:pointer"><b>Columns in the file</b> – check Name and S.No are right</summary>
@@ -1681,6 +1684,17 @@
 </dialog>
 
 <!-- Commission by date (a client or a vendor) -->
+<dialog id="cfDlg" style="max-width:860px">
+  <h3 id="cfTitle">Entries without commission</h3>
+  <div id="cfNote" class="note" style="margin-bottom:8px"></div>
+  <div class="toolbar" style="margin:0 0 8px; gap:8px 16px">
+    <label>Commission % <input id="cfPct" type="number" step="0.01" min="0" max="99" placeholder="e.g. 0.5" style="width:100px" autocomplete="off"></label>
+    <label>Show <select id="cfShow" autocomplete="off"><option value="">Pending and paid</option><option value="open">Pending only</option><option value="paid">Paid only</option></select></label>
+  </div>
+  <div class="tablewrap" style="max-height:300px; margin:8px 0"><table><thead><tr><th><input type="checkbox" id="cfAll" aria-label="Tick all"></th><th>Work received on</th><th>Work completed on</th><th>Order</th><th>Name</th><th>Status</th><th class="num">Amount ₹</th><th class="num">Commission ₹</th></tr></thead><tbody id="cfRows"></tbody></table><div class="empty" id="cfEmpty">Every entry of this client has its commission, or is charged by a currency rate.</div></div>
+  <div id="cfSum"></div>
+  <div class="actions"><button type="button" id="cfBackup">Download a backup first</button> <button type="button" id="cfUndo" hidden>Undo</button> <button type="button" id="cfClose">Close</button> <button type="button" id="cfGo" class="primary" disabled>Add commission</button></div>
+</dialog>
 <dialog id="cpDlg" style="max-width:720px">
   <h3 id="cpTitle">Commission by date</h3>
   <div class="note">Each payment takes the rate of the period its date falls in. Leave <b>To</b> empty for a rate that is still running.
@@ -1787,6 +1801,7 @@ const ALIAS = {
   rate: ['rate','rates','rateinr','raters','fxrate','exchangerate','conversionrate','todayrate','ratepercad','rateperusd'],
   currency: ['currency','cur','ccy','currencycode'],
   company: ['company','companyname','paidfrom','paidthrough'],
+  commPct: ['commission','commissions','comm','commissionpct','commissionpercent','commissionpercentage','commissionrate','commpct','commpercent','commrate','percentage','percent','mycommission','clientcommission'],
 };
 
 // IFSC bank-code (first 4 letters) → bank name
@@ -2175,7 +2190,7 @@ async function startUpload(items) {
   $('#upDateNote').textContent = headDates.length === 1 ? `Taken from the date in the sheet heading (${ymdToDmy(headDates[0])}) – change it if needed.` : '';
   renderUpSummary();
   const allRows = items.flatMap(i => i.rows);
-  $('#upNum').value = allRows.some(r => !r.orderNumber) ? 'empty' : 'none';
+  $('#upNum').value = allRows.some(r => !r.orderNumber) ? 'empty' : 'none'; $('#upComm').value = '';
   upNumPreview();
   $('#upDlg').showModal();
   $('#upClient').focus();
@@ -2200,7 +2215,7 @@ function renderUpSummary() {
 }
 
 // ---- which column is which (shown in the upload window, can be changed) ----
-const PICK_FIELDS = [['sno', 'S.No'], ['orderNumber', 'Client Order No.'], ['name', 'Name'], ['accountNumber', 'Account Number'], ['ifsc', 'IFSC Code'], ['amount', 'Amount'], ['priority', 'Priority']];
+const PICK_FIELDS = [['sno', 'S.No'], ['orderNumber', 'Client Order No.'], ['name', 'Name'], ['accountNumber', 'Account Number'], ['ifsc', 'IFSC Code'], ['amount', 'Amount'], ['commPct', 'Commission %'], ['priority', 'Priority']];
 // ---- priority (e.g. URGENT in the last column of the sheet) ----
 const PRIO_RE = /^(most |very |super )?(urgent|immediate|asap|top|high|priority|medium|normal|low)( priority)?[!. ]*$/i;
 const normPriority = v => { const s = String(v ?? '').trim().replace(/\s+/g, ' '); return s ? s.toUpperCase() : ''; };
@@ -2249,6 +2264,9 @@ function parseWorkbook(buf) {
 const looksLikeDate = v => v instanceof Date || /^\d{1,2}[-\/.]\d{1,2}[-\/.]\d{4}$/.test(String(v).trim());
 function parseSheet(ws, sheetName) {
   const grid = XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: '' });
+  // a cell shown as 0.5% is stored as 0.005 – read it the way it is shown
+  const at = XLSX.utils.decode_range(ws['!ref'] || 'A1').s;
+  grid.forEach((row, i) => row.forEach((v, c) => { if (typeof v !== 'number') return; const x = ws[XLSX.utils.encode_cell({ r: at.r + i, c: at.c + c })]; if (x && /%\s*$/.test(String(x.w || ''))) row[c] = +(v * 100).toFixed(6) + '%'; }));
   let hIdx = -1, map = {};
   for (let i = 0; i < Math.min(grid.length, 30); i++) {
     const m = {};
@@ -2312,6 +2330,10 @@ function parseSheet(ws, sheetName) {
 function buildRows(s) {
   const { grid, hIdx, map } = s, out = [];
   let auto = 0;
+  const numOf = v => parseFloat(String(v ?? '').replace(/[₹,\s]|rs\.?/gi, '')) || 0;
+  // a "Commission" column holds a % when its numbers are small; ₹ amounts are not used (s.commRs says so in the upload window)
+  const ratePct = 'rate' in map && /%/.test(String(grid[hIdx][map.rate] ?? ''));
+  s.commRs = 'commPct' in map && grid.slice(hIdx + 1).some(row => numOf(row[map.commPct]) > 10 && !/%/.test(String(row[map.commPct])) && (String(row[map.name] ?? '').trim() || String(row[map.accountNumber] ?? '').trim()));
   for (let i = hIdx + 1; i < grid.length; i++) {
     const row = grid[i];
     const get = f => (f in map && map[f] !== '__auto' ? row[map[f]] ?? '' : '');
@@ -2320,6 +2342,11 @@ function buildRows(s) {
     if (!acct && !String(get('name')).trim()) continue; // blank / total row
     const doneOnRaw = get('doneOn');
     auto++;
+    // commission %: its own column, or a Rate that is a % (written as 0.5%, or with INR, or below 1 with no currency)
+    let rateRaw = numOf(get('rate')), pctRaw = s.commRs ? 0 : numOf(get('commPct'));
+    const curRaw = cNorm(get('currency'));
+    if (rateRaw > 0 && (ratePct || /%/.test(String(get('rate'))) || curRaw === 'INR' || (!curRaw && rateRaw < 1))) { if (rateRaw < 100 && !pctRaw) pctRaw = rateRaw; rateRaw = 0; }
+    if (!(pctRaw > 0 && pctRaw < 100)) pctRaw = 0;
     out.push({
       client: String(get('client')).trim(),
       workReceivedOn: fmtDate(get('workReceivedOn')),
@@ -2336,8 +2363,7 @@ function buildRows(s) {
       remarks: String(get('remarks')).trim(),
       vendorRaw: String(get('vendor')).trim(),
       status: statusFromText(get('status')) || '',
-      rateRaw: parseFloat(String(get('rate')).replace(/[₹,\s]|rs\.?/gi, '')) || 0,
-      curRaw: cNorm(get('currency')),
+      rateRaw, curRaw, pctRaw,
       companyRaw: String(get('company')).trim(),
     });
   }
@@ -2370,8 +2396,39 @@ function uploadClientFor(sel, it, r) {
   if (sel === '__folder') return it.client || '';
   return sel && sel !== '__new' ? sel : it.client || '';
 }
+// a row charged by a currency rate: its currency (no currency written → your default currency), else ''
+const upFx = r => r.rateRaw > 0 ? (r.curRaw && r.curRaw !== 'INR' ? r.curRaw : !r.curRaw && defCur() !== 'INR' ? defCur() : '') : '';
+// a client whose commission is taken from what they pay you (Settings → Clients: Deals only in …)
+const rcPct = c => { const h = coOf(c) && settings.rcHow?.[c]?.[coOf(c)]; return h?.how === 'comm' && +h.rate ? h : null; };
+const upPct = () => { const v = parseFloat($('#upComm').value) || 0; return v > 0 && v < 100 ? v : 0; };
+// the commission each client's rows will get, before they are saved
+function upCommPreview() {
+  if (!pending) return;
+  const sel = $('#upClient').value, typed = upPct(), by = {};
+  pending.forEach(it => it.rows.forEach(r => {
+    const up = uploadClientFor(sel, it, r), c = settings.prefer === 'file' ? (r.client || up) : (up || r.client);
+    const x = by[c] ||= { n: 0, amt: 0, comm: 0, how: new Set(), fx: 0, none: 0 };
+    x.n++; x.amt += r.amount;
+    if (upFx(r)) { x.fx++; return; }
+    const pct = typed || r.pctRaw, rec = { client: c }, cm = pct ? { rate: pct, type: 'pct' } : entCommOn(rec, dayKey(r.doneOn) || todayISO()), v = commCalc(cm, r.amount);
+    if (!v) { x.none++; return; }
+    x.comm += v; x.how.add(commText(cm) + (typed ? '' : r.pctRaw ? ' from the file' : ' from Settings'));
+  }));
+  const rs = pending.some(it => it.sheets.some(s => s.commRs)) && !typed, names = Object.keys(by);
+  $('#upCommInfo').innerHTML = names.map(c => { const x = by[c], l = `<b>${esc(c || 'No client')}</b>: `, out = [];
+    if (x.comm) out.push(`${esc([...x.how].join(', '))} = <b style="color:var(--ok)">${fmtINR(r2(x.comm))}</b> on ${fmtINR(r2(x.amt))}`);
+    if (x.fx) out.push(`${x.fx} row${x.fx > 1 ? 's' : ''} by currency rate – no commission %`);
+    if (x.none) { const h = rcPct(c); out.push(h ? `${x.none} row${x.none > 1 ? 's' : ''} without commission – you take ${esc(commText(h))} when ${esc(c)} pays you`
+      : commByRate(c) ? `${x.none} row${x.none > 1 ? 's' : ''} without commission – ${esc(c)} is charged by currency rate in Settings`
+      : commOrRate(c) ? `${x.none} row${x.none > 1 ? 's' : ''} without commission – type the % above, or give the ${esc(defCur())} rate later`
+      : `<span style="color:var(--bad); font-weight:600">${x.none} row${x.none > 1 ? 's' : ''} will have no commission – type the % above</span>`); }
+    if (typed && rcPct(c)) out.push(`<span style="color:var(--bad); font-weight:600">you also take ${esc(commText(rcPct(c)))} when ${esc(c)} pays you – this would charge both</span>`);
+    return l + out.join(' · '); }).join('<br>') + (rs ? '<br><span style="color:var(--warn)">The Commission column holds ₹ amounts, not a % – it is not used.</span>' : '');
+}
+$('#upComm').addEventListener('input', upCommPreview);
 function upNumPreview() {
   if (!pending) return;
+  upCommPreview();
   const mode = $('#upNum').value, sel = $('#upClient').value, day = $('#upDate').value;
   if (mode === 'none') { $('#upNumInfo').textContent = 'Order numbers stay as they are in the file (Client Order No.).'; return; }
   const parts = [];
@@ -2396,6 +2453,8 @@ $('#upOk').addEventListener('click', () => {
   const typedClient = sel === '__folder' || sel === '__order' || sel === '__file' ? '' : sel;
   const recv = isoToDMY($('#upDate').value);
   if (!recv) { toast('Choose the Work Received date'); return; }
+  const typedPct = upPct(), noComm = new Set();
+  if (parseFloat($('#upComm').value) && !typedPct) { $('#upComm').focus(); return toast('The commission is a %, e.g. 0.5'); }
   // learn the client's order prefix (e.g. MSS_2867 uploaded under RRR → MSS means RRR next time)
   pending.forEach(it => it.rows.forEach(r => { const p = orderPrefixOf(r.orderNumber), c = uploadClientFor(sel, it, r);
     if (p && c && p !== c.toUpperCase() && !settings.clients.some(x => x.toUpperCase() === p)) (settings.orderPrefix ||= {})[p] = c; }));
@@ -2410,13 +2469,14 @@ $('#upOk').addEventListener('click', () => {
       const wro = settings.prefer === 'file' || sel === '__file' ? (r.workReceivedOn || recv) : recv;
       if (!client) missingClient = true;
       const rec = { ...r, id: crypto.randomUUID(), client, workReceivedOn: wro, batchId: batch.id, source: it.path, importedAt: batch.uploadedAt };
-      delete rec.vendorRaw; delete rec.rateRaw; delete rec.curRaw; delete rec.companyRaw;
+      delete rec.vendorRaw; delete rec.rateRaw; delete rec.curRaw; delete rec.companyRaw; delete rec.pctRaw;
       if (!rec.status) delete rec.status;
       // Rate / Currency columns: ₹ amount stays, the currency amount is worked out (no currency written → your default currency)
-      const fxCur = r.rateRaw > 0 ? (r.curRaw && r.curRaw !== 'INR' ? r.curRaw : !r.curRaw && defCur() !== 'INR' ? defCur() : '') : '';
+      const fxCur = upFx(r);
       if (fxCur && rec.amount) { rec.cur = fxCur; rec.fxRate = r.rateRaw; rec.fxAmt = r2(rec.amount / r.rateRaw); }
       // Currency INR + Rate: the rate is the commission % (0.5 = 0.5%) – amount × % = commission in ₹
-      const inrPct = r.curRaw === 'INR' && r.rateRaw > 0 && r.rateRaw < 100 ? r.rateRaw : 0;
+      // (or a Commission % column, or the % typed in the upload window)
+      const inrPct = fxCur ? 0 : typedPct || r.pctRaw || 0;
       if (inrPct) { rec.entCharge = 'comm'; rec.entComm = { rate: inrPct, type: 'pct' }; }
       migrate(rec);
       // paid rows (Accounts Payable format): company, the day's rate and commission on the payment
@@ -2463,6 +2523,7 @@ $('#upOk').addEventListener('click', () => {
       }
       if (vendorCode && !isOpen(rec)) { rec.vendor = vendorCode; rec.assignedOn = dateToISO(dayKey(wro) || todayISO()); rec.vendorOrder = rec.orderNumber || ''; rec.sentOn = ''; } // already paid: no work file for the vendor
       else if (vendorCode) assignVendor([rec], vendorCode, dayKey(wro) || todayISO());
+      if (commOf(rec).none && !rcPct(client) && !commByRate(client) && !commOrRate(client)) noComm.add(client);
       data.push(rec); added++; batch.count++; batch.total += rec.amount; batch.client = client;
     }
     if (batch.count) batches.unshift(batch);
@@ -2471,7 +2532,7 @@ $('#upOk').addEventListener('click', () => {
   buildBanks();
   save(); pending = null; $('#upDlg').close();
   if (paidRows && paidRows === allRowsN) goRegister({}, 'payable'); else goRegister({ client: '', recv: recv });
-  toast(`${added} added` + (markedPaid ? `, ${markedPaid} Day Book entr${markedPaid === 1 ? 'y' : 'ies'} marked paid` : '') + (updated ? `, ${updated} existing row(s) updated (name / S.No / client filled in)` : '') + (skipped ? `, ${skipped} already in register (skipped)` : '') + (missingClient ? ' — some rows have no client' : ''));
+  toast(`${added} added` + (markedPaid ? `, ${markedPaid} Day Book entr${markedPaid === 1 ? 'y' : 'ies'} marked paid` : '') + (updated ? `, ${updated} existing row(s) updated (name / S.No / client filled in)` : '') + (skipped ? `, ${skipped} already in register (skipped)` : '') + (missingClient ? ' — some rows have no client' : '') + (noComm.size ? ` — no commission set for ${[...noComm].filter(Boolean).join(', ') || 'some rows'}` : ''));
 });
 
 function addClientName(c) {
@@ -2822,6 +2883,89 @@ $('#payRows').addEventListener('click', e => {
   const btn = document.createElement('button'); btn.className = 'hist'; fake.appendChild(btn); $('#rows').appendChild(fake); btn.click(); fake.remove();
 });
 
+// ---------- Commission earned on an entry (Day Book / Ledger) ----------
+// (charged by rate in Settings, or a rate is still to be typed when it is paid: no warning)
+const commByRate = c => entCharge({ client: c }) === 'rate', commOrRate = c => !!payCur({ client: c });
+// what is earned: on the payments made, plus what the rest will bring. fx: charged by a currency rate; none: nothing set; base: the ₹ with no commission
+function commOf(r) {
+  const L = payEvents(r), left = remaining(r), cm = entCommOn(r, todayISO());
+  let v = 0, base = 0, fx = isFxEntry(r) || L.some(ev => evFx(ev, r));
+  L.forEach(ev => { if (evFx(ev, r)) return; const c = evComm(ev, r); v += c; if (!c) base += ev.amount ?? r.amount; });
+  if (left > 0 && !isFxEntry(r)) { const c = commCalc(cm, left); v += c; if (!c) base += left; }
+  return { v: r2(v), base: r2(base), fx, none: base > 0.005, cm };
+}
+function commCell(r) {
+  const x = commOf(r), st = statusOf(r);
+  if (x.v) { const p = isOpen(r) && x.cm && +x.cm.rate ? commText(x.cm) : r.entCharge === 'comm' && r.entComm ? commText(r.entComm) : ''; return `${fmtINR(x.v)}${p ? `<div class="note">${esc(p)}</div>` : ''}${x.none ? `<button class="link noComm" title="Add the commission">${fmtINR(x.base)} without</button>` : ''}`; }
+  if (st === 'cancelled' && !x.none) return '';
+  if (x.fx && !x.none) return '<span class="note">by rate</span>';
+  if (!x.none) return '';
+  const h = rcPct(r.client); if (h) return `<span class="note" title="Taken when ${esc(r.client)} pays you (Settings → Clients)">on receipts</span>`;
+  if (entCharge(r) === 'rate') return '<span class="note" title="This client is charged by currency rate (Settings → Clients)">by rate</span>';
+  return `<button class="link noComm"${commOrRate(r.client) ? '' : ' style="color:var(--bad)"'} title="No commission % is set – click to add it">not set</button>`;
+}
+// ----- add the commission to a client's entries that have none -----
+let cfCtx = null;
+const cfPctV = () => { const v = parseFloat($('#cfPct').value) || 0; return v > 0 && v < 100 ? v : 0; };
+// ₹ per payment, as it will be saved
+function cfComm(r, pct) {
+  const cm = { rate: pct, type: 'pct' }; let v = 0;
+  payEvents(r).forEach(ev => { if (!evFx(ev, r) && !evComm(ev, r)) v += commCalc(cm, ev.amount ?? r.amount); });
+  if (remaining(r) > 0 && !isFxEntry(r) && !commCalc(entCommOn(r, todayISO()), remaining(r))) v += commCalc(cm, remaining(r));
+  return r2(v);
+}
+function openCf(c) {
+  const u = settings.clientComm?.[c], h = rcPct(c);
+  cfCtx = { c, off: new Set(), undo: null };
+  $('#cfTitle').textContent = `Entries without commission – ${c}`;
+  $('#cfPct').value = u?.type !== 'fixed' && +u?.rate ? +u.rate : ''; $('#cfShow').value = ''; $('#cfUndo').hidden = true;
+  $('#cfNote').innerHTML = (h ? `<div style="color:var(--bad); font-weight:600">You already take ${esc(commText(h))} when ${esc(c)} pays you (Settings → Clients). Adding a % here charges both.</div>` : entCharge({ client: c }) === 'rate' ? `<div style="color:var(--warn)">${esc(c)} is charged by currency rate in Settings. The entries you tick will be charged by commission instead.</div>` : '') +
+    'Tick the entries, check the total, then click Add commission. Entries charged by a currency rate, and entries that already have commission, are not listed.';
+  cfRender(); $('#cfDlg').showModal();
+}
+const cfList = () => data.filter(r => r.client === cfCtx.c && commOf(r).none && (w => !w || (w === 'open') === isOpen(r))($('#cfShow').value))
+  .sort((a, b) => receivedDay(a).localeCompare(receivedDay(b)) || ordCmp(a.orderNumber, b.orderNumber));
+const cfOn = () => cfList().filter(r => !cfCtx.off.has(r.id));
+function cfRender() {
+  const L = cfList(), pct = cfPctV();
+  $('#cfRows').innerHTML = L.map(r => `<tr><td><input type="checkbox" class="cfSel" value="${esc(r.id)}"${cfCtx.off.has(r.id) ? '' : ' checked'} aria-label="Tick ${esc(r.name)}"></td><td>${esc(ymdToDmy(receivedDay(r)))}</td><td>${r.doneOn ? esc(ymdToDmy(dayKey(r.doneOn))) : ''}</td><td>${esc(r.orderNumber || '')}</td><td>${esc(r.name)}</td><td>${esc(STATUS[statusOf(r)].label)}</td><td class="num">${fmtINR(commOf(r).base)}</td><td class="num">${pct ? fmtINR(cfComm(r, pct)) : ''}</td></tr>`).join('');
+  $('#cfEmpty').style.display = L.length ? 'none' : 'block'; cfSum();
+}
+function cfSum() {
+  const L = cfList(), T = cfOn(), pct = cfPctV(), tot = r2(T.reduce((s, r) => s + cfComm(r, pct), 0)), paid = T.filter(r => payEvents(r).length);
+  const now = r2(paid.reduce((s, r) => s + payEvents(r).reduce((t, ev) => t + (evOk(ev, r) && !evFx(ev, r) && !evComm(ev, r) ? commCalc({ rate: pct, type: 'pct' }, ev.amount ?? r.amount) : 0), 0), 0));
+  $('#cfAll').checked = !!L.length && T.length === L.length; $('#cfGo').disabled = !T.length || !pct;
+  $('#cfSum').innerHTML = !L.length ? '' : `<p style="margin:0"><b>${T.length}</b> of ${L.length} ticked · ${fmtINR(r2(T.reduce((s, r) => s + commOf(r).base, 0)))}${pct ? ` at ${fmtNum(pct)}% = <b>${fmtINR(tot)}</b>` : ' · type the commission %'}</p>` +
+    (pct && now ? `<p class="note" style="margin:4px 0 0; color:var(--warn)">${paid.length} ${paid.length === 1 ? 'is' : 'are'} already paid: what ${esc(cfCtx.c)} owes you goes up by ${fmtINR(now)} now. If a statement was already sent for those dates, the next one shows the difference as “Added or corrected”.</p>` : '');
+}
+$('#cfPct').addEventListener('input', cfRender); $('#cfShow').addEventListener('change', cfRender);
+$('#cfRows').addEventListener('change', e => { if (!e.target.classList.contains('cfSel')) return; cfCtx.off[e.target.checked ? 'delete' : 'add'](e.target.value); cfSum(); });
+$('#cfAll').addEventListener('change', e => { cfList().forEach(r => cfCtx.off[e.target.checked ? 'delete' : 'add'](r.id)); cfRender(); });
+$('#cfClose').addEventListener('click', () => $('#cfDlg').close());
+$('#cfBackup').addEventListener('click', () => $('#exportBtn').click());
+$('#cfGo').addEventListener('click', () => {
+  const pct = cfPctV(), T = cfOn(), cm = { rate: pct, type: 'pct' }; if (!pct || !T.length) return;
+  let tot = 0; const U = [];
+  T.forEach(r => {
+    const was = JSON.stringify(r); tot += cfComm(r, pct);
+    const set = payEvents(r).filter(ev => !evFx(ev, r)).map(ev => [ev, evComm(ev, r) || commCalc(cm, ev.amount ?? r.amount)]); // commission already there stays
+    set.forEach(([ev, v]) => { ev.cComm = v; });
+    const open = remaining(r) > 0 && !commCalc(entCommOn(r, todayISO()), remaining(r));
+    if (!isFxEntry(r) && (open || !isOpen(r))) setEntryComm(r, pct, 'Entries without commission');
+    else (r.edits ||= []).push({ on: new Date().toISOString(), by: settings.me || '', changes: [{ f: 'charge', from: 'no commission', to: `commission ${pct}%` }], from: 'Entries without commission' });
+    U.push({ id: r.id, was, now: JSON.stringify(r) });
+  });
+  cfCtx.undo = U; cfCtx.off.clear(); acMemo = null; save(); renderAll(); cfRender(); $('#cfUndo').hidden = false;
+  toast(`${cfCtx.c}: commission ${pct}% added to ${T.length} entr${T.length === 1 ? 'y' : 'ies'} = ${fmtINR(r2(tot))}`);
+});
+$('#cfUndo').addEventListener('click', () => {
+  let n = 0, left = 0;
+  (cfCtx.undo || []).forEach(u => { const i = data.findIndex(r => r.id === u.id); if (i < 0 || JSON.stringify(data[i]) !== u.now) { left++; return; } data[i] = JSON.parse(u.was); n++; }); // changed since then: left alone
+  cfCtx.undo = null; acMemo = null; save(); renderAll(); cfRender(); $('#cfUndo').hidden = true;
+  toast(`Undone on ${n} entr${n === 1 ? 'y' : 'ies'}${left ? ` – ${left} changed since then, left as they are` : ''}`);
+});
+document.addEventListener('click', e => { const b = e.target.closest('.cfBtn'); if (b) openCf(b.dataset.client); });
+
 // ---------- Register ----------
 function filtered(allDates) {
   const [pf, pt] = mode === 'ledger' && !allDates ? apDates() : ['', ''];
@@ -2863,7 +3007,7 @@ const SORT_VAL = {
   client: r => r.client || '', order: r => r.orderNumber || '', sno: r => parseFloat(r.sno), recv: r => dayKey(r.workReceivedOn) || '',
   name: r => r.name || '', acct: r => payModeOf(r) === 'bank' ? r.accountNumber || '' : payText(r), ifsc: r => r.ifsc || '', bank: r => rowBank(r) || '',
   amount: r => isOpen(r) && paidSoFar(r) ? remaining(r) : +r.amount || 0, rate: r => isFxEntry(r) ? +r.fxRate || 0 : r.entCharge === 'comm' ? +r.entComm?.rate || 0 : NaN,
-  cur: r => entCur(r), vendor: r => r.vendor ? vendorLabel(r.vendor) : '', status: r => STATUS[statusOf(r)].label, doneBy: r => r.doneBy || '',
+  cur: r => entCur(r), comm: r => commOf(r).v || NaN, vendor: r => r.vendor ? vendorLabel(r.vendor) : '', status: r => STATUS[statusOf(r)].label, doneBy: r => r.doneBy || '',
   doneOn: r => r.doneOn ? String(r.doneOn) : '', company: r => r.company || '' };
 function regSortCmp(a, b) {
   const f = SORT_VAL[regSort.k]; if (!f) return 0;
@@ -2974,6 +3118,7 @@ function renderRegister() {
       <td><input type="checkbox" class="sel" value="${r.id}"></td>
       <td>${esc(r.client)}</td><td class="ordCell" title="Click to change the order number" style="cursor:text">${esc(r.orderNumber) || '<span class="note">+ order no.</span>'}</td><td>${esc(r.sno)}</td>
       <td>${dowTag(r.workReceivedOn)}${esc(r.workReceivedOn)}${isOpen(r) ? `<div class="note"${ageDays(r) > 7 ? ' style="color:var(--bad)"' : ''}>${ageDays(r) ? ageDays(r) + ' day' + (ageDays(r) > 1 ? 's' : '') + ' old' : 'today'}</div>` : ''}</td>
+      <td>${r.doneOn ? dowTag(r.doneOn) + esc(fmtDate(new Date(r.doneOn))) : isOpen(r) && paidSoFar(r) ? `<span class="note">part paid ${esc(fmtDate(new Date(payEvents(r).pop().on)))}</span>` : '<span class="note">—</span>'}</td>
       <td>${esc(r.name)}${prioPill(r)}</td>
       ${payModeOf(r) === 'bank' ? `<td class="mono"><span class="copy" data-copy="${esc(r.accountNumber)}">${esc(r.accountNumber)}</span></td>
       <td class="mono"><span class="copy" data-copy="${esc(r.ifsc)}">${esc(r.ifsc)}</span></td>
@@ -2983,14 +3128,13 @@ function renderRegister() {
       <td class="num">${isOpen(r) && paidSoFar(r)
         ? `<span class="copy" data-copy="${remaining(r)}" title="Still to pay">${fmtINR(remaining(r))}</span><div class="note">balance of ${fmtINR(r.amount)}</div>${(u => { const okAmt = r2(paidSoFar(r) - u); return (okAmt ? `<div class="note">${fmtINR(okAmt)} paid – in <a href="#payable">Accounts Payable</a></div>` : '') + (u ? `<div class="note" style="color:var(--bad)">${fmtINR(u)} paid – needs UTR / remarks</div>` : ''); })(unconfirmed(r).reduce((s, ev) => s + (ev.amount ?? r.amount), 0))}`
         : `<span class="copy" data-copy="${r.amount}">${fmtINR(r.amount)}</span>`}${isFxEntry(r) && vRateOf(r) !== +r.fxRate ? `<div class="note">vendor rate ${fmtNum(vRateOf(r))} · vendor ${fmtINR(toVendor(r, r.amount))} · rate margin ${fmtINR(r2(r.amount - toVendor(r, r.amount)))}</div>` : ''}</td>
-      ${rowRateCells(r)}
+      <td class="num">${commCell(r)}</td>${rowRateCells(r)}
       <td>${r.vendor ? esc(vendorLabel(r.vendor)) + (r.vendorOrder ? `<div class="mono" style="font-size:12px"><span class="copy" data-copy="${esc(r.vendorOrder)}">${esc(r.vendorOrder)}</span></div>` : '') + (r.sentOn ? `<div class="note">Sent ${esc(fmtDateTime(r.sentOn))}</div>` : '') : '<span class="note">—</span>'}${r.xferIn ? `<div class="note">Reassigned in ${esc(fmtDate(new Date(r.xferIn)))}${r.xferFromVendor ? ' from ' + esc(r.xferFromVendor) + (r.xferFromOrder ? ' (' + esc(r.xferFromOrder) + ')' : '') : ''}</div>` : ''}${r.backFrom && !r.vendor ? `<div class="note" style="color:var(--bad)">Not completed by ${esc(r.backFrom)} · ${esc(fmtDate(new Date(r.backOn)))}</div>` : ''}</td>
       <td><span class="pill ${STATUS[st].cls}">${STATUS[st].label}</span>${p.map(x => `<span class="flag">${x}</span>`).join('')}
         ${needsUtr(r) ? `<div><span class="flag" style="margin:0">Awaiting UTR / remarks</span> <button class="ok addUtr" style="padding:2px 8px; font-size:12px">Add</button></div>` : ''}
         ${le && st !== 'done' ? `<div class="note">${esc(fmtDateTime(le.on))}${le.by ? ' · ' + esc(le.by) : ''}${(le.amount ?? r.amount) !== r.amount ? ' · ' + fmtINR(le.amount) : ''}${le.note ? ' · ' + esc(le.note) : ''}</div>` : ''}</td>
       <td>${esc(r.doneBy)}</td>
-      <td>${r.doneOn ? dowTag(r.doneOn) + esc(fmtDate(new Date(r.doneOn))) : ''}${r.doneOn && r.paidVia ? `<div class="note">via ${PAYMODES[r.paidVia]}</div>` : ''}${r.utr ? `<div class="note">UTR ${esc(r.utr)}</div>` : needsUtr(r) ? '<div><span class="flag" style="margin:0">No UTR</span></div>' : ''}</td>
-      <td>${esc(r.company || '')}</td>
+      <td>${esc(r.company || '')}${r.doneOn && r.paidVia ? `<div class="note">via ${PAYMODES[r.paidVia]}</div>` : ''}${r.utr ? `<div class="note">UTR ${esc(r.utr)}</div>` : needsUtr(r) ? '<div><span class="flag" style="margin:0">No UTR</span></div>' : ''}</td>
       <td>${STATUS[st].next.length ? `<button class="${isOpen(r) ? 'ok ' : ''}chg">Status…</button> ` : ''}${le ? `<button class="undo" title="Undo last status change">Undo</button> ` : ''}<button class="edit" title="Correct name, account, IFSC, bank name…">Edit</button> <button class="link hist" title="History">${(r.history || []).length + (r.xferIn ? 1 : 0) + (r.edits || []).length + (r.vendorBack || []).length ? ((r.history || []).length + (r.xferIn ? 1 : 0) + (r.edits || []).length + (r.vendorBack || []).length + 1) + ' steps' : ''}</button>${(r.edits || []).length ? '<div class="note">edited</div>' : ''}</td>
     </tr>`;
   }).join('');
@@ -2999,11 +3143,12 @@ function renderRegister() {
   const fxT = fxTotals(rows), inrOnly = rows.filter(r => !isFxEntry(r));
   const fxLine = fxT.map(t => `${t.cur} ${fmtNum(r2(t.qty))}`).join(' · ');
   const some = (k, v, s = '', t = '') => `<span${t ? ` title="${t}"` : ''}><i>${k}</i> <b>${v}</b>${s ? ` <i>${s}</i>` : ''}</span>`, rs0 = v => fmtINR(v).replace(/\.00$/, ''), urg = mode === 'daybook' ? rows.filter(r => prioRank(r) < 9).length : 0;
-  $('#payStats').innerHTML = some('Entries', rows.length) + some('Total', rs0(sum(rows))) +
+  const commT = r2(rows.reduce((s, r) => s + commOf(r).v, 0));
+  $('#payStats').innerHTML = some('Entries', rows.length) + some('Total', rs0(sum(rows))) + some('Comm earned', rs0(commT), '', 'Your commission on these entries – pending ones count what they will bring') +
     (mode === 'daybook' ? fxT.map(t => some(esc(t.cur), fmtNum(r2(t.qty)), `= ${rs0(t.inr)}${t.rate ? ` · avg ₹${fmtNum(+t.rate.toFixed(2))}` : ''}`, `${t.n} entr${t.n > 1 ? 'ies' : 'y'}`)).join('') + (fxT.length && inrOnly.length ? some('INR only', rs0(sum(inrOnly)), '', `${inrOnly.length} entr${inrOnly.length > 1 ? 'ies' : 'y'}`) : '') : '') +
     (urg ? `<span style="color:var(--bad)">${urg} urgent / priority</span>` : '');
   if (mode === 'ledger') $('#lgTabs [data-t="ent"]').textContent = `Entries (${rows.length})`;
-  $('#rowsFoot').innerHTML = rows.length ? `<tr><td></td><td colspan="8">${rows.length} rows shown${rows.some(r => prioRank(r) < 9) ? ` · <span style="color:var(--bad)">${rows.filter(r => prioRank(r) < 9).length} urgent / priority</span>` : ''}</td><td class="num">${fmtINR(sum(rows))}</td><td colspan="2" class="mono" style="font-weight:600">${esc(fxLine)}</td><td colspan="6"></td></tr>` : '';
+  $('#rowsFoot').innerHTML = rows.length ? `<tr><td></td><td colspan="9">${rows.length} rows shown${rows.some(r => prioRank(r) < 9) ? ` · <span style="color:var(--bad)">${rows.filter(r => prioRank(r) < 9).length} urgent / priority</span>` : ''}</td><td class="num">${fmtINR(sum(rows))}</td><td class="num">${fmtINR(commT)}</td><td colspan="2" class="mono" style="font-weight:600">${esc(fxLine)}</td><td colspan="5"></td></tr>` : '';
   $('#selAll').checked = false;
   updateSelBtn();
 }
@@ -3055,6 +3200,7 @@ $('#rows').addEventListener('keydown', e => {
 // leaving the box without Enter / Esc: put the number back as it was
 $('#rows').addEventListener('focusout', e => { if (e.target.classList.contains('ordIn') && !e.target.dataset.done) setTimeout(() => { if (document.activeElement !== e.target) renderRegister(); }, 150); });
 $('#rows').addEventListener('click', e => {
+  if (e.target.classList.contains('noComm')) { const r = data.find(x => x.id === e.target.closest('tr').dataset.id); if (r) r.client ? openCf(r.client) : toast('Choose the client of this entry first'); return; }
   const tr = e.target.closest('tr'); if (!tr) return;
   const id = tr.dataset.id, r = data.find(x => x.id === id);
   const oc = e.target.closest('.ordCell');
@@ -3886,7 +4032,7 @@ function renderSettings() {
           <option value=""${!chargeBy(c) ? ' selected' : ''}>Charge by: not set (both)</option>
           <option value="comm"${chargeBy(c) === 'comm' ? ' selected' : ''}>Charge by: Commission</option>
           <option value="rate"${chargeBy(c) === 'rate' ? ' selected' : ''}>Charge by: CAD rate</option></select>
-        ${chargeBy(c) === 'rate' ? '<div class="note">No commission – the earning is in the rate</div>' : `<div>${commInputs(settings.clientComm?.[c])}${cpButton('client', c)}</div>${chargeBy(c) === 'comm' ? '<div class="note">Rupees only – no CAD rate asked</div>' : ''}`}
+        ${chargeBy(c) === 'rate' ? '<div class="note">No commission – the earning is in the rate</div>' : `<div>${commInputs(settings.clientComm?.[c])}${cpButton('client', c)}</div>${chargeBy(c) === 'comm' ? '<div class="note">Rupees only – no CAD rate asked</div>' : ''}`}${(n => n ? `<div style="margin-top:4px"><button class="cfBtn" data-client="${esc(c)}" title="See them and add the commission">${n} without commission…</button></div>` : '')(rcPct(c) || chargeBy(c) === 'rate' ? 0 : mine.filter(r => commOf(r).none).length)}
         <div style="margin-top:4px"><label class="note">Usual currency <input class="cUcur mono" value="${esc(usualCur(c))}" maxlength="5" style="width:64px" title="Shown on the Dashboard for work without a rate, at the last rate used for this currency"></label></div>
         <div style="margin-top:4px"><label class="note"><input type="checkbox" class="cOnly" style="width:auto"${coOf(c) ? ' checked' : ''}> Deals only in ${esc(coOf(c) || usualCur(c))}</label>${coOf(c) ? `<br><label class="note">My commission on receipts <input class="cOnlyRate" type="number" step="any" min="0" value="${(h => h?.type === 'pct' && h.rate || '')(settings.rcHow?.[c]?.[coOf(c)])}" placeholder="1.5" style="width:64px"> %</label>` : ''}</div></td>
       <td class="num">${mine.length}</td><td class="num">${fmtINR(sum(p))}</td>
@@ -5845,7 +5991,7 @@ const FORMATS = {
     head: ['Client', 'Order Number', 'S.No', 'Work Received on', 'Name', 'Account Number', 'IFSC Code', 'Amount', 'Rate', 'Currency', 'Vendor', 'Priority', 'Remarks'],
     help: [['Client', 'Client name (or choose the client when uploading)', 'HMM'], ['Order Number', "Client's order number – leave empty to get one from the order series", 'HMM DEC 046'],
       ['S.No', 'Serial number in the client file', '1'], ['Work Received on', 'Date the work came in, DD-MM-YYYY', '06-12-2026'], ['Name', 'Beneficiary name', 'Ravi Kumar'], ['Account Number', 'Bank account number (the column is Text, so all digits stay)', '123456789012'],
-      ['IFSC Code', '11 characters', 'HDFC0001234'], ['Amount', 'Amount in ₹', '50000'], ['Rate', "Today's rate – ₹ per 1 unit of the currency (optional)", '68.50'],
+      ['IFSC Code', '11 characters', 'HDFC0001234'], ['Amount', 'Amount in ₹', '50000'], ['Rate', "Today's rate – ₹ per 1 unit of the currency, or your commission written as 0.5% (optional)", '68.50'],
       ['Currency', 'CAD, USD … (empty = your default currency when a rate is given; INR or empty with no rate = rupees only)', 'CAD'], ['Vendor', 'Vendor code or name – the work is assigned to them (optional)', 'V1'],
       ['Priority', 'URGENT etc. (optional)', 'URGENT'], ['Remarks', 'Anything else (optional)', '']],
     how: 'Upload it in the Day Book with "Upload file(s)…". The entries stay in the Day Book until they are paid.' },
@@ -7366,11 +7512,11 @@ function payRateLines(r) {
 function rowRateCells(r) {
   const cur = isFxEntry(r) ? r.cur : '', ph = defCur() !== 'INR' ? defCur() : 'CAD';
   if (isOpen(r)) {
-    const c = cur || ph, left = remaining(r), ecm = !cur && entCharge(r) === 'comm' ? entCommOn(r, todayISO()) : null;
-    const commNote = ecm && +ecm.rate ? `<div class="note mono" style="font-weight:600;color:#17803d">Comm ${esc(commText(ecm))} = ${fmtINR(commCalc(ecm, left))}</div>` : '';
+    const c = cur || ph, left = remaining(r);
+    
     const inrPct = !cur && r.entCharge === 'comm' && r.entComm?.type === 'pct' ? +r.entComm.rate : ''; // INR line: the rate box holds the commission %
     return `<td class="num"><input class="rowRate" type="number" step="0.0001" min="0" value="${cur ? +r.fxRate : inrPct}" placeholder="${settings.fxRates?.[c] ? 'e.g. ' + settings.fxRates[c] : 'today'}" title="CAD etc.: ₹ ÷ rate = CAD amount · INR: rate is the commission % (0.5 = 0.5%)" style="width:86px; text-align:right">
-        ${cur ? `<div class="note mono" style="font-weight:600;color:#1f5fa8">${esc(cur)} ${fmtNum(toCur(left, +r.fxRate))}${paidSoFar(r) ? ' left' : ''}</div>` : ''}${commNote}${rateCell(r)}</td>
+        ${cur ? `<div class="note mono" style="font-weight:600;color:#1f5fa8">${esc(cur)} ${fmtNum(toCur(left, +r.fxRate))}${paidSoFar(r) ? ' left' : ''}</div>` : ''}${rateCell(r)}</td>
       <td><input class="rowCur" list="neCurList" maxlength="6" value="${esc(cur || (inrPct !== '' ? 'INR' : ''))}" placeholder="${esc(ph)}" style="width:78px; text-transform:uppercase" autocomplete="off"></td>`;
   }
   // closed: the rate(s) the payment was made at

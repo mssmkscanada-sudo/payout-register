@@ -315,7 +315,7 @@
   .elGrid { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7.5fr); gap: 12px; align-items: start; } .elWrap { max-height: var(--arH, 68vh); } #elDays tr { cursor: pointer; } #elDays tr.on td { background: #eaf2ff; } #elRows td { vertical-align: top; } #elRows .dup { color: var(--bad); font-weight: 600; font-size: 12.5px; } #elRows td:nth-child(2) { white-space: normal; min-width: 240px; } #elRows td:last-child .pill { display: inline-block; margin: 0 0 3px; }
   @media (max-width: 1000px) { .elGrid { grid-template-columns: minmax(0, 1fr); } }
   #rpTop { flex-wrap: nowrap; } #rpTabs { min-width: 0; overflow-x: auto; flex-wrap: nowrap; } #rpTabs button { white-space: nowrap; }
-  @media (max-width: 700px) { #rpTop h2 { display: none; } }
+  @media (max-width: 700px) { #rpTop h2, .rpMk { display: none; } }
   #rpWrap, #crWrap { max-height: var(--arH, 68vh); } #rpWrap td { padding-top: 5px; padding-bottom: 5px; } #rpRows td:last-child { white-space: nowrap; } #rpRows td:last-child button { padding: 4px 9px; font-size: 12.5px; }
   #dzKinds { max-width: 100%; overflow-x: auto; scrollbar-width: thin; } #dzKinds button { flex: none; white-space: nowrap; }
   #dzDlg, #edDlg { width: min(760px, calc(100vw - 24px)); } #dzDlg .tablewrap, #edDlg .tablewrap { max-width: 100%; }
@@ -851,38 +851,15 @@
   <section data-page="reports">
     <div class="toolbar arBar" id="rpTop" style="margin-top:4px">
       <h2 style="margin:0 8px 0 0">Reports</h2>
-      <div class="seg pgTabs" id="rpTabs"><button data-t="files">Files</button><button data-t="cs">Statements</button><button data-t="cr">Currency report</button><button data-t="pl">Profit &amp; Loss</button></div>
+      <div class="seg pgTabs" id="rpTabs"><button data-t="cs">Statements</button><button data-t="cr">Currency report</button><button data-t="pl">Profit &amp; Loss</button></div>
       <span class="grow"></span>
+      <button id="rpMake2" class="primary" style="white-space:nowrap" title="The report is listed in Settings → Report files" aria-label="Make report">+ <span class="rpMk">Make </span>report…</button>
       <button id="rpHelpBtn" title="What this tab shows" aria-label="Help" aria-expanded="false" aria-controls="rpHelp">?</button>
     </div>
     <div class="note helpBox" id="rpHelp" hidden>
-      <div data-h="files">A <b>work file</b> is made every time work is assigned to a vendor; a <b>pending report</b> when entries come back (returned by the bank or not completed by the vendor); a <b>client report</b> for every batch of work a client sends. Use <b>+ Make report…</b> for a pending report of everything open now, or a client report between dates (by the day the work was received or completed). Client reports never show vendors, vendor rates, commission or margin.</div>
       <div data-h="cs" id="csHint"></div>
       <div data-h="cr">Every client in ₹ and in each currency they deal in, for the dates chosen here. Each payment is at its own rate. INTERNAL – not for clients or vendors.</div>
       <div data-h="pl">You act as an agent: money paid out for clients is not income. Income is the commission earned (on payouts and collections) and the rate difference; the cost is the commission to vendors. Click a client or vendor in the summary to see them on their own. INTERNAL.</div>
-    </div>
-
-    <div data-rpt="files">
-      <div class="srchBar" id="rpSrch">
-        <div class="srchBox"><input id="rpSearch" placeholder="Search vendor, client, date, amount…" aria-label="Search report files" autocomplete="off" spellcheck="false" title="Words in any order, e.g. ravi 05-12 or nikhil dec. Press / to come here, Esc to clear."><button type="button" class="srchX" title="Clear the search (Esc)" aria-label="Clear the search" hidden>✕</button></div>
-        <button type="button" class="srchF" id="rpClear" hidden>Clear filters</button>
-      </div>
-      <div class="toolbar arBar oneLine">
-        <select id="rpKind" title="Type of file"><option value="">All files</option><option value="work">Vendor work files</option><option value="pending">Pending reports</option><option value="client">Client reports</option></select>
-        <select id="rpVendor" title="Vendor"></select>
-        <select id="rpClientF" title="Client reports of one client"></select>
-        <input type="date" id="rpDate" title="Assign / received date">
-        <span class="grow"></span>
-        <button id="rpMake" class="primary">+ Make report…</button>
-      </div>
-      <div class="lineStats" id="rpStats"></div>
-      <div class="tablewrap" id="rpWrap">
-        <table>
-          <thead><tr><th>Made on</th><th>Vendor / client</th><th>Assign date</th><th class="num">Entries</th><th class="num">Amount ₹</th><th>Now</th><th>File</th><th></th></tr></thead>
-          <tbody id="rpRows"></tbody>
-        </table>
-        <div class="empty" id="rpEmpty"></div>
-      </div>
     </div>
 
     <div data-rpt="cs">
@@ -1120,6 +1097,7 @@
       <a href="#settings/currencies" data-stab="currencies">Currencies</a>
       <a href="#settings/cashbook" data-stab="cashbook">Cash Book</a>
       <a href="#settings/formats" data-stab="formats" id="fmtTab" style="display:none">Blank formats</a>
+      <a href="#settings/files" data-stab="files">Report files</a>
       <a href="#settings/log" data-stab="log">Data entry log</a>
       <a href="#settings/danger" data-stab="danger" class="dz">Edit / Delete</a>
     </div>
@@ -1313,6 +1291,29 @@
         <div class="note">New entries need no password. It guards against changes by mistake or by others using this computer – keep it safe, it cannot be shown again.</div>
       </div>
     </div>
+    <div class="stab" data-stab="files" id="rpFiles">
+      <p class="note" style="margin:0 0 10px">A <b>work file</b> is made every time work is assigned to a vendor; a <b>pending report</b> when entries come back (returned by the bank or not completed by the vendor); a <b>client report</b> for every batch of work a client sends. Use <b>+ Make report…</b> for a pending report of everything open now, or a client report between dates (by the day the work was received or completed). Client reports never show vendors, vendor rates, commission or margin.</p>
+      <div class="srchBar" id="rpSrch">
+        <div class="srchBox"><input id="rpSearch" placeholder="Search vendor, client, date, amount…" aria-label="Search report files" autocomplete="off" spellcheck="false" title="Words in any order, e.g. ravi 05-12 or nikhil dec. Press / to come here, Esc to clear."><button type="button" class="srchX" title="Clear the search (Esc)" aria-label="Clear the search" hidden>✕</button></div>
+        <button type="button" class="srchF" id="rpClear" hidden>Clear filters</button>
+      </div>
+      <div class="toolbar arBar oneLine">
+        <select id="rpKind" title="Type of file"><option value="">All files</option><option value="work">Vendor work files</option><option value="pending">Pending reports</option><option value="client">Client reports</option></select>
+        <select id="rpVendor" title="Vendor"></select>
+        <select id="rpClientF" title="Client reports of one client"></select>
+        <input type="date" id="rpDate" title="Assign / received date">
+        <span class="grow"></span>
+        <button id="rpMake" class="primary">+ Make report…</button>
+      </div>
+      <div class="lineStats" id="rpStats"></div>
+      <div class="tablewrap" id="rpWrap">
+        <table>
+          <thead><tr><th>Made on</th><th>Vendor / client</th><th>Assign date</th><th class="num">Entries</th><th class="num">Amount ₹</th><th>Now</th><th>File</th><th></th></tr></thead>
+          <tbody id="rpRows"></tbody>
+        </table>
+        <div class="empty" id="rpEmpty"></div>
+      </div>
+    </div>
     <div class="stab" data-stab="log" id="elView">
       <p class="note" style="margin:0 0 10px">What was entered each day and when: files uploaded, entries typed in, receipts and Cash Book entries. Click a day to see only that day. <b>⚠ Possible double upload</b> marks an upload whose rows (same account and amount, same client) or file name were already uploaded before. <b>Delete this upload…</b> opens the usual delete check (list, backup, type DELETE) for the entries of that upload only. Times are saved for uploads from the start; for typed entries, receipts and vendor payments only from now on (older typed entries show their date only). INTERNAL.</p>
       <div class="toolbar arBar oneLine">
@@ -1449,7 +1450,7 @@
     <label id="edWhichL">Which date <select id="edWhich" autocomplete="off"><option value="">Choose…</option><option value="done">Done on</option><option value="recv">Work received</option><option value="both">Both dates</option></select></label>
     <label>New date <input type="date" id="edDate" autocomplete="off"></label>
   </div>
-  <div id="edUse" class="note" style="margin:0 0 8px"><b>Done on</b> – the day it was paid. Statements, balances and ledgers go by this date.<br><b>Work received</b> – the day the work came in. Client report files (Reports → Files) go by this date, and so do the statements of a client or vendor set to “Work received on”.</div>
+  <div id="edUse" class="note" style="margin:0 0 8px"><b>Done on</b> – the day it was paid. Statements, balances and ledgers go by this date.<br><b>Work received</b> – the day the work came in. Client report files (Settings → Report files) go by this date, and so do the statements of a client or vendor set to “Work received on”.</div>
   <div id="edSum"></div>
   <div class="tablewrap" style="max-height:300px; margin:8px 0"><table><thead><tr><th>Old date</th><th>New date</th><th id="edWho">Client</th><th>Details</th><th class="num">Amount ₹</th></tr></thead><tbody id="edRows"></tbody></table></div>
   <div id="edWarn"></div>
@@ -1949,14 +1950,14 @@ let settingsTab = 'general', fmtOn = false; // fmtOn: the Blank formats tab was 
 function route() {
   let [page, sub] = (location.hash || '#summary').slice(1).split('?')[0].split('/');
   if (page === 'register') page = 'daybook';
-  if (page === 'reports' && sub === 'danger') { location.replace('#settings/danger'); return; } // old link
+  if (page === 'reports' && (sub === 'danger' || sub === 'files')) { location.replace('#settings/' + sub); return; } // old links
   if (page === 'summary' || !page) {
     const nx = sub === 'client';
     $('section[data-page="summary"]').classList.toggle('nxOn', nx);
     document.querySelectorAll('#exTabs a').forEach(a => a.classList.toggle('active', a.dataset.xt === (nx ? 'client' : 'main')));
   }
   if (page === 'settings') {
-    const tabs = ['general', 'companies', 'clients', 'vendors', 'banks', 'mybanks', 'currencies', 'cashbook', 'log', 'danger', ...(fmtOn ? ['formats'] : [])];
+    const tabs = ['general', 'companies', 'clients', 'vendors', 'banks', 'mybanks', 'currencies', 'cashbook', 'files', 'log', 'danger', ...(fmtOn ? ['formats'] : [])];
     $('#fmtTab').style.display = fmtOn ? '' : 'none';
     // Danger opens only when asked for by its own tab – never as the remembered tab
     const t = tabs.includes(sub) ? sub : (tabs.includes(settingsTab) && settingsTab !== 'danger' ? settingsTab : 'general');
@@ -2681,10 +2682,10 @@ function srShow(box, input, F, empty, base) {
   $(empty).innerHTML = !q ? esc(base) : `Nothing found for “${esc(q)}”` + (n ? ` with the filter${n > 1 ? 's' : ''} that ${n > 1 ? 'are' : 'is'} on.<br><button type="button" class="srchAll" data-box="${box}" style="margin-top:8px">Search all entries</button>` : '. Check the spelling, or type fewer words.');
 }
 const RP_F = ['#rpKind', '#rpVendor', '#rpClientF', '#rpDate'];
-function srClear(box) { (box === '#ar' ? AR_F : box === '#rp' ? RP_F : REG_F).forEach(s => { $(s).value = ''; delete $(s).dataset.want; }); if (box === '#ar') renderReceivable(); else if (box === '#rp') renderReports(); else renderRegister(); }
+function srClear(box) { (box === '#ar' ? AR_F : box === '#rp' ? RP_F : REG_F).forEach(s => { $(s).value = ''; delete $(s).dataset.want; }); if (box === '#ar') renderReceivable(); else if (box === '#rp') renderFiles(); else renderRegister(); }
 document.addEventListener('click', e => { const b = e.target.closest('.srchAll'); if (b) srClear(b.dataset.box); });
 $('#regClear').addEventListener('click', () => srClear('#reg')); $('#arClear').addEventListener('click', () => srClear('#ar')); $('#rpClear').addEventListener('click', () => srClear('#rp'));
-[['#search', () => renderRegister()], ['#arSearch', () => renderReceivable()], ['#rpSearch', () => renderReports()]].forEach(([s, draw]) => {
+[['#search', () => renderRegister()], ['#arSearch', () => renderReceivable()], ['#rpSearch', () => renderFiles()]].forEach(([s, draw]) => {
   const i = $(s), empty = () => { i.value = ''; clearTimeout(i._t); draw(); i.focus(); };
   i.addEventListener('input', () => { clearTimeout(i._t); i._t = setTimeout(draw, 120); });
   i.addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); if (i.value) empty(); else i.blur(); } });
@@ -3215,7 +3216,7 @@ $('#assignBtn').addEventListener('click', () => {
   assignVendor(rs, code === '-' ? '' : code, day);
   save(); renderRegister();
   const nos = rs.map(r => r.vendorOrder).filter(Boolean).sort();
-  toast(code === '-' ? `Vendor removed from ${ids.length} row(s)` : `${ids.length} row(s) assigned to ${vendorLabel(code)} · file “${rpBase(reports[0])}” made in Reports. They move to Accounts Payable when the vendor confirms (Done).`);
+  toast(code === '-' ? `Vendor removed from ${ids.length} row(s)` : `${ids.length} row(s) assigned to ${vendorLabel(code)} · file “${rpBase(reports[0])}” made in Settings → Report files. They move to Accounts Payable when the vendor confirms (Done).`);
 });
 $('#payBal').addEventListener('click', e => {
   const c = e.target.closest('tr[data-code]'); if (!c) return;
@@ -3254,8 +3255,8 @@ function goAfterStatus(status, rs) {
 
 const STATUS_HELP = {
   done: 'Transferred. Reduces the balance to transfer.',
-  vback: 'The vendor could not complete this work. It goes back to the Day Book without a vendor, marked URGENT until you assign it again, and a pending report is made in Reports. Nothing changes in the balances.',
-  returned: 'The transfer came back from the bank. The entry comes back to the Day Book (the amount goes back into the balance to transfer from this date) and a pending report is made in Reports.',
+  vback: 'The vendor could not complete this work. It goes back to the Day Book without a vendor, marked URGENT until you assign it again, and a pending report is made in Settings → Report files. Nothing changes in the balances.',
+  returned: 'The transfer came back from the bank. The entry comes back to the Day Book (the amount goes back into the balance to transfer from this date) and a pending report is made in Settings → Report files.',
   part: 'Paid in parts – each line has its own date, amount, vendor and UTR. Each part reduces the balance on its own date and earns commission for the vendor who paid it.',
   cancelled: 'Will not be paid. Reduces the balance from this date — the day it was received keeps its total.',
   twice: 'Paid a second time by mistake. The amount is added to “To recover”.',
@@ -3498,7 +3499,7 @@ $('#dSave').addEventListener('click', () => {
     });
     pendingReport(rs, r => `Not completed by ${r.backFrom}${note ? ' – ' + note : ''}`, r => r.backFrom);
     save(); $('#doneDlg').close(); renderAll(); goAfterStatus('vback', rs);
-    toast(`${rs.length} row(s) back in the Day Book (URGENT – assign a vendor) · pending report made in Reports` + dbLeft);
+    toast(`${rs.length} row(s) back in the Day Book (URGENT – assign a vendor) · pending report made in Settings → Report files` + dbLeft);
     return;
   }
   if (status === 'xfer') {
@@ -3534,7 +3535,7 @@ $('#dSave').addEventListener('click', () => {
   });
   if (status === 'returned') pendingReport(data.filter(r => editing.includes(r.id)), r => `Returned from bank${lastEvent(r)?.note ? ' – ' + lastEvent(r).note : ''}`, r => r.vendor);
   save(); $('#doneDlg').close(); renderAll(); goAfterStatus(status, data.filter(r => editing.includes(r.id)));
-  toast(`${editing.length} row(s) set to ${STATUS[status].label}` + (status === 'done' ? ' – now in Accounts Payable' : status === 'returned' ? ' – back in the Day Book · pending report made in Reports' : '') + dbLeft);
+  toast(`${editing.length} row(s) set to ${STATUS[status].label}` + (status === 'done' ? ' – now in Accounts Payable' : status === 'returned' ? ' – back in the Day Book · pending report made in Settings → Report files' : '') + dbLeft);
 });
 
 // ---------- Dashboard ----------
@@ -4385,7 +4386,7 @@ function assignVendor(rows, code, ymd) {
     r.vendorOrder = !code ? '' : voFmt() === 'same' && r.orderNumber ? r.orderNumber : vendorOrderNo(code, ymd || dayKey(now)); // no client order no. yet → own number until it gets one
     if (code) given.push(r);
   });
-  if (given.length) makeReport(given, code, ymd || dayKey(now)); // the vendor's file goes to Reports automatically
+  if (given.length) makeReport(given, code, ymd || dayKey(now)); // the vendor's file goes to Settings → Report files automatically
 }
 
 // ---------- Reports: a file for every assignment ----------
@@ -4470,11 +4471,11 @@ function exportReport(p, kind) {
       w.document.close();
     }
   }
-  p.downloadedAt = new Date().toISOString(); save(); renderReports();
+  p.downloadedAt = new Date().toISOString(); save(); renderFiles();
 }
-function renderReports() {
-  renderStatement();
-  renderPL();
+function renderReports() { renderStatement(); renderPL(); renderFiles(); rpShow(); } // the files too: their list of clients is also used by + Make report…
+// Settings → Report files
+function renderFiles() {
   const fv = $('#rpVendor').value, fd = $('#rpDate').value;
   $('#rpVendor').innerHTML = '<option value="">All vendors</option>' + [...new Set(reports.map(p => p.vendor).filter(Boolean))].sort().map(c => `<option value="${esc(c)}">${esc(vendorLabel(c))}</option>`).join('');
   $('#rpVendor').value = reports.some(p => p.vendor === fv) ? fv : '';
@@ -4492,8 +4493,7 @@ function renderReports() {
   srShow('#rp', '#rpSearch', RP_F, '#rpEmpty', 'No reports yet. Assign work to a vendor in the Day Book and its file appears here.');
   { const one = (k, v, t = '') => `<span${t ? ` title="${t}"` : ''}><i>${k}</i> <b>${v}</b></span>`, ent = [...list, ...cl].reduce((s, p) => s + p.rows.length, 0), amt = list.reduce((s, p) => s + rpTotal(p), 0) + cl.reduce((s, p) => s + sum(p.rows), 0);
     const notDl = list.filter(p => !p.downloadedAt).length + cl.filter(p => !settings.clRpDl?.[p.id]).length;
-    $('#rpStats').innerHTML = one('Files', list.length + cl.length) + one('Entries', ent) + one('Amount', fmtINR(amt).replace(/\.00$/, '')) + (notDl ? `<span style="color:var(--warn)">${notDl} not downloaded yet</span>` : '');
-    $('#rpTabs [data-t="files"]').textContent = `Files (${list.length + cl.length})`; }
+    $('#rpStats').innerHTML = one('Files', list.length + cl.length) + one('Entries', ent) + one('Amount', fmtINR(amt).replace(/\.00$/, '')) + (notDl ? `<span style="color:var(--warn)">${notDl} not downloaded yet</span>` : ''); }
   $('#rpRows').innerHTML = [...cl.map(p => ({ p, at: p.at, cl: true })), ...list.map(p => ({ p, at: p.at }))].sort((a, b) => String(b.at).localeCompare(String(a.at))).map(({ p, cl }) => cl ? clientReportRow(p) : (p => {
     const now = p.rows.map(x => data.find(r => r.id === x.id)).filter(Boolean);
     const pend = p.kind === 'pending';
@@ -4505,9 +4505,9 @@ function renderReports() {
       <td class="note mono">${esc(rpBase(p))}${p.downloadedAt ? `<div>downloaded ${esc(fmtDateTime(p.downloadedAt))}</div>` : '<div style="color:var(--warn)">not downloaded yet</div>'}</td>
       <td><button class="primary rpDl" data-kind="xlsx">Excel</button> <button class="rpDl" data-kind="csv">CSV</button> <button class="rpDl" data-kind="pdf">PDF</button> <button class="ok rpWa" ${pend ? (p.rows.some(x => x.vendor || p.vendor) ? '' : 'disabled') : open && p.vendor ? '' : 'disabled'}>WhatsApp</button>${pend && p.waSent ? `<div class="note">WhatsApp sent: ${Object.entries(p.waSent).map(([c, t]) => esc(c) + ' ' + esc(fmtDateTime(t))).join(', ')}</div>` : ''} <button class="rpView">Open in Day Book</button> <button class="danger rpDel" title="Delete this report (entries stay)">✕</button></td></tr>`;
   })(p)).join('');
-  rpShow();
+  pageFit();
 }
-['#rpVendor', '#rpDate', '#rpKind', '#rpClientF'].forEach(s => $(s).addEventListener('change', renderReports));
+['#rpVendor', '#rpDate', '#rpKind', '#rpClientF'].forEach(s => $(s).addEventListener('change', renderFiles));
 
 // ---------- client reports ----------
 // made from the entries as they are now (status / UTR up to date); no vendor, vendor rate, commission or margin
@@ -4598,7 +4598,7 @@ function exportClientReport(p, kind) {
       w.document.close();
     }
   } else return;
-  (settings.clRpDl ||= {})[p.id] = new Date().toISOString(); save(); renderReports();
+  (settings.clRpDl ||= {})[p.id] = new Date().toISOString(); save(); renderFiles();
 }
 $('#rpRows').addEventListener('click', e => {
   const tr = e.target.closest('tr[data-cl]'); if (!tr) return;
@@ -4606,7 +4606,7 @@ $('#rpRows').addEventListener('click', e => {
   if (e.target.classList.contains('clDl')) exportClientReport(p, e.target.dataset.kind);
   else if (e.target.classList.contains('clView')) goRegister({ client: p.client, recv: p.made ? '' : ymdToDmy(p.assignDate) }, p.dt === 'done' ? 'ledger' : 'daybook');
   else if (e.target.classList.contains('clDel') && confirm(`Delete the client report for ${p.client || 'all clients'} (${clRpSpan(p)})?\nThe entries themselves are not deleted.`)) {
-    settings.clReports = (settings.clReports || []).filter(x => x.id !== p.id); save(); renderReports();
+    settings.clReports = (settings.clReports || []).filter(x => x.id !== p.id); save(); renderFiles();
   }
 });
 $('#rpClNow').addEventListener('click', () => {
@@ -4616,12 +4616,17 @@ $('#rpClNow').addEventListener('click', () => {
   const n = clRpPick({ client: c, from: f, to: t, dt }).filter(r => r.client);
   if (!n.length) return toast(`No work from ${c || 'any client'} ${dt ? 'completed' : 'received'} ${f || t ? 'between those dates' : 'yet'}`);
   (settings.clReports ||= []).unshift({ id: 'clr' + Date.now().toString(36), client: c, from: f, to: t, ...(dt ? { dt } : {}), at: new Date().toISOString() });
-  $('#rpKind').value = 'client'; $('#rpClientF').value = ''; $('#rpSearch').value = ''; $('#rpMakeDlg').close(); save(); renderReports();
+  rpMade('client');
   const ds = n.map(r => clRpDay(r, dt)).filter(Boolean).sort();
   toast(`Client report made – ${c || 'all clients'}, ${dt ? 'completed ' : 'received '}${clRpSpan({ from: f || ds[0], to: t || ds[ds.length - 1] })}, ${n.length} entries, ${fmtINR(sum(n))}`);
 });
-// Reports tabs: files, statements, currency report, profit & loss – the page opens on the files
-let rpTab = 'files', rpGo = '';
+// a report was made, here or on the Reports page: show it in Settings → Report files
+function rpMade(kind) {
+  RP_F.forEach(s => { $(s).value = ''; }); $('#rpKind').value = kind; $('#rpSearch').value = ''; $('#rpMakeDlg').close(); save();
+  if (location.hash === '#settings/files') renderFiles(); else location.hash = '#settings/files';
+}
+// Reports tabs: statements, currency report, profit & loss – the page opens on the statements
+let rpTab = 'cs', rpGo = '';
 function rpShow(t) {
   if (t) rpTab = t;
   document.querySelectorAll('#rpTabs button').forEach(b => b.classList.toggle('on', b.dataset.t === rpTab));
@@ -4630,8 +4635,8 @@ function rpShow(t) {
   pageFit();
 }
 $('#rpTabs').addEventListener('click', e => { if (e.target.dataset.t) rpShow(e.target.dataset.t); });
-addEventListener('hashchange', () => { if (location.hash === '#reports') { rpShow(rpGo || 'files'); rpGo = ''; } });
-$('#rpMake').addEventListener('click', () => $('#rpMakeDlg').showModal());
+addEventListener('hashchange', () => { if (location.hash === '#reports') { rpShow(rpGo || 'cs'); rpGo = ''; } });
+['#rpMake', '#rpMake2'].forEach(s => $(s).addEventListener('click', () => $('#rpMakeDlg').showModal()));
 $('#rpMakeClose').addEventListener('click', () => $('#rpMakeDlg').close());
 // everything still open in the Day Book, as one pending report (status, vendor and age as the reason)
 $('#rpPendNow').addEventListener('click', () => {
@@ -4639,7 +4644,7 @@ $('#rpPendNow').addEventListener('click', () => {
   if (!rs.length) return toast('Nothing pending – the Day Book is clear');
   reports.unshift({ id: 'rp' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), at: new Date().toISOString(), kind: 'pending', vendor: '', assignDate: todayISO(), downloadedAt: '',
     rows: rs.map(r => ({ ...snapRow(r), reason: [STATUS[statusOf(r)].label, r.vendor ? 'with ' + r.vendor : r.backFrom ? 'not completed by ' + r.backFrom : 'no vendor', ageDays(r) + ' days old'].join(' · ') })) });
-  $('#rpMakeDlg').close(); save(); renderReports(); toast(`Pending report made – ${rs.length} entries, ${fmtINR(sum(rs))}`);
+  rpMade('pending'); toast(`Pending report made – ${rs.length} entries, ${fmtINR(sum(rs))}`);
 });
 $('#rpRows').addEventListener('click', e => {
   const p = reports.find(x => x.id === e.target.closest('tr')?.dataset.id); if (!p) return;
@@ -4653,7 +4658,7 @@ $('#rpRows').addEventListener('click', e => {
     openPendingWa(p, codes[0]);
   }
   else if (e.target.classList.contains('rpView')) goRegister({ vendor: p.vendor }, 'daybook');
-  else if (e.target.classList.contains('rpDel') && confirm(`Delete the report for ${p.vendor} (${p.rows.length} entries, ${ymdToDmy(p.assignDate)})?\nThe entries themselves are not deleted.`)) { reports = reports.filter(x => x !== p); save(); renderReports(); }
+  else if (e.target.classList.contains('rpDel') && confirm(`Delete the report for ${p.vendor} (${p.rows.length} entries, ${ymdToDmy(p.assignDate)})?\nThe entries themselves are not deleted.`)) { reports = reports.filter(x => x !== p); save(); renderFiles(); }
 });
 $('#setVoFmt').addEventListener('change', e => {
   settings.vendorOrderFmt = e.target.value;
@@ -9235,7 +9240,7 @@ function renderAll() {
   if (page === 'bankbook') renderMyBanks();
   if (page === 'receivable') renderReceivable();
   if (page === 'reports') renderReports();
-  if (page === 'settings') { renderSettings(); if (settingsTab === 'log') renderLog(); }
+  if (page === 'settings') { renderSettings(); if (settingsTab === 'log') renderLog(); if (settingsTab === 'files') renderFiles(); }
   if (page === 'cashbook') renderCash();
   if (page === 'inventory') renderInventory();
 }

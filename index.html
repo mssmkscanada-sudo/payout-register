@@ -1334,6 +1334,7 @@
       </div>
     </div>
     <div class="stab" data-stab="files" id="rpFiles">
+      <div class="card note" id="exDirBox" style="margin:0 0 10px"></div>
       <p class="note" style="margin:0 0 10px">A <b>work file</b> is made every time work is assigned to a vendor; a <b>pending report</b> when entries come back (returned by the bank or not completed by the vendor); a <b>client report</b> for every batch of work a client sends. Use <b>+ Make report…</b> for a pending report of everything open now, or a client report between dates (by the day the work was received or completed). Client reports never show vendors, vendor rates, commission or margin.</p>
       <div class="srchBar" id="rpSrch">
         <div class="srchBox"><input id="rpSearch" placeholder="Search vendor, client, date, amount…" aria-label="Search report files" autocomplete="off" spellcheck="false" title="Words in any order, e.g. ravi 05-12 or nikhil dec. Press / to come here, Esc to clear."><button type="button" class="srchX" title="Clear the search (Esc)" aria-label="Clear the search" hidden>✕</button></div>
@@ -3397,6 +3398,7 @@ const HELP_Q = [
   ['Why is a paid entry not counted?', ['It has no UTR or remarks yet. Click <b>Update UTR now</b> in the bar at the top, or <b>Add UTR…</b> in Accounts Payable.', 'Cash payments do not need a UTR.']],
   ['How do I change a date?', ['Go to <a href="#settings/danger">Settings → Edit / Delete</a>, tick the entries and click <b>Change date of ticked…</b>.', 'Choose which date to change, choose the new date and type <b>EDIT</b>.']],
   ['Why does a date show a strange year, like 46272?', ['Excel keeps dates as numbers, and an older upload saved that number as the year. Click <b>Correct dates</b> in the bar at the top, check the dates and click <b>Correct</b>.', 'New uploads read these dates correctly. The upload window shows the dates it found, so you can check them first.']],
+  ['Where are my exported files, and how are they named?', ['Every file is named <b>Report name - Client or vendor - Start date to End date</b>. Your own copies end with <b>(INTERNAL)</b>.', 'In Settings → Report files, click <b>Choose folder…</b> once. The app then sorts every export into Clients, Vendors and Internal (do not send). Without a folder, files go to Downloads.']],
   ['How do I change an order number?', ['Click the order number in the Day Book or Ledger, type the new one and press Enter.', 'For several entries, tick them and click <b>Renumber…</b>.']],
   ['An entry was uploaded twice. How do I delete it?', ['Go to <a href="#settings/danger">Settings → Edit / Delete</a> and search for it.', 'Tick only the extra one, check it in the review and type <b>DELETE</b>.', 'Take a backup first: a deleted entry cannot be brought back without one.']],
   ['What is the difference between Work received on and Work completed on?', ['<b>Work received on</b> is the day the work came to you. <b>Work completed on</b> is the day it was paid.', 'Balances always go by the completed date. In statements and reports you can choose which date to use.']],
@@ -3813,7 +3815,7 @@ $('#assignBtn').addEventListener('click', () => {
   assignVendor(rs, code === '-' ? '' : code, day);
   save(); renderRegister();
   const nos = rs.map(r => r.vendorOrder).filter(Boolean).sort();
-  toast(code === '-' ? `Vendor removed from ${ids.length} row(s)` : `${ids.length} row(s) assigned to ${vendorLabel(code)} · file “${rpBase(reports[0])}” made in Settings → Report files. They move to Accounts Payable when the vendor confirms (Done).`);
+  toast(code === '-' ? `Vendor removed from ${ids.length} row(s)` : `${ids.length} row(s) assigned to ${vendorLabel(code)} · file “${rpFile(reports[0])}” made in Settings → Report files. They move to Accounts Payable when the vendor confirms (Done).`);
 });
 $('#payBal').addEventListener('click', e => {
   const c = e.target.closest('tr[data-code]'); if (!c) return;
@@ -5028,7 +5030,10 @@ function rpBase(p) {
   // e.g. "18 NOV RAM WORK", "18 NOV RAM PENDING WORK", "18 NOV PENDING WORK" (all pending)
   return `${d} ${MONTHS[+m - 1].toUpperCase()}${p.vendor ? ' ' + p.vendor.toUpperCase() : ''}${kind === 'pending' ? ' PENDING' : ''} WORK${n > 1 ? ` (${n})` : ''}`;
 }
-const rpFileName = p => rpBase(p) + '.xlsx';
+// the name it is saved with: "Work - RAM - 18-11-2026", the 2nd one that day "(2)"
+const rpFile = p => `${p.kind === 'pending' ? 'Pending Work' : 'Work'} - ${p.vendor ? exClean(vendorLabel(p.vendor)) : 'No vendor'} - ${ymdToDmy(p.assignDate)}${(rpBase(p).match(/ \(\d+\)$/) || [''])[0]}`;
+const clRpFile = p => exportName(p.client, p.made ? clRpF(p) : p.assignDate, p.made ? clRpT(p) : p.assignDate, p.made && p.dt === 'done' ? 'Client Report completed' : 'Client Report');
+
 // the vendor's sheet: title, then ORD | ORD. DATE | NAME | ACCOUNT | IFSC | AMOUNT, and a summary at the end (no S.NO)
 const RP_HEAD_WORK = ['ORD', 'ORD. DATE', 'NAME', 'ACCOUNT', 'IFSC', 'AMOUNT', 'UTR'];
 const rpLine = x => [x.vendorOrder || x.orderNumber || '',(x.workReceivedOn || '').slice(0, 5), x.name + (x.priority ? ` (${x.priority})` : ''),
@@ -5048,13 +5053,13 @@ function exportReport(p, kind) {
     const ws = XLSX.utils.aoa_to_sheet([[title], RP_HEAD, ...body, [], ['SUMMARY'], ...sumRows]);
     ws['!cols'] = [16, 10, 30, 24, 14, 14, 18, 22].map(w => ({ wch: w }));
     const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Sheet1');
-    saveXlsx(wb, rpBase(p) + '.xlsx');
+    saveXlsx(wb, rpFile(p) + '.xlsx');
   } else if (kind === 'csv') {
     const q = c => { const s = String(c ?? ''); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
     // account numbers as ="…" so Excel keeps all the digits
     const lines = [[title], RP_HEAD, ...body.map(b => b.map((c, j) => j === ACC && /^\d{9,}$/.test(c) ? `="${c}"` : c)), [], ['SUMMARY'], ...sumRows];
     const blob = new Blob(['﻿' + lines.map(l => l.map((c, j) => String(c).startsWith('="') ? c : q(c)).join(',')).join('\r\n')], { type: 'text/csv;charset=utf-8' });
-    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = rpBase(p) + '.csv'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    saveFile(rpFile(p) + '.csv', blob);
   } else if (kind === 'pdf') {
     const rs = rsS;
     if (window.jspdf?.jsPDF && window.jspdf.jsPDF.API?.autoTable) {
@@ -5065,10 +5070,10 @@ function exportReport(p, kind) {
         theme: 'grid', styles: st, headStyles: { fillColor: [40, 40, 40], textColor: 255 }, columnStyles: { [AMT]: { halign: 'right' } } });
       doc.autoTable({ startY: doc.lastAutoTable.finalY + 16, head: [['SUMMARY', '']], body: sumRows.map(([k, v]) => [k, String(v)]), tableWidth: 260,
         theme: 'grid', styles: st, headStyles: { fillColor: [235, 235, 235], textColor: 20 }, columnStyles: { 0: { fontStyle: 'bold' }, 1: { halign: 'right' } } });
-      pdfPages(doc); doc.save(rpBase(p) + '.pdf');
+      pdfPages(doc); saveFile(rpFile(p) + '.pdf', doc.output('blob'));
     } else { // PDF tool not loaded: open a print page – choose "Save as PDF"
       const w = window.open('', '_blank'); if (!w) return toast('Allow pop-ups to make the PDF');
-      w.document.write(`<!DOCTYPE html><title>${esc(rpBase(p))}</title><style>body{font:12px Arial;margin:24px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #999;padding:4px 6px}th{background:#eee}td.n{text-align:right}</style>
+      w.document.write(`<!DOCTYPE html><title>${esc(rpFile(p))}</title><style>body{font:12px Arial;margin:24px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #999;padding:4px 6px}th{background:#eee}td.n{text-align:right}</style>
         <h2>${esc(title)}</h2><table><tr>${RP_HEAD.map(h => `<th>${h}</th>`).join('')}</tr>
         ${body.map(b => `<tr>${b.map((c, j) => `<td${j === AMT ? ' class="n"' : ''}>${esc(j === AMT ? rs(c) : c)}</td>`).join('')}</tr>`).join('')}</table>
         <table style="width:auto;margin-top:16px"><tr><th colspan="2">SUMMARY</th></tr>${sumRows.map(([k, v]) => `<tr><td><b>${esc(k)}</b></td><td class="n">${esc(String(v))}</td></tr>`).join('')}</table><script>print()<\/script>`);
@@ -5084,7 +5089,7 @@ function renderFiles() {
   $('#rpVendor').innerHTML = '<option value="">All vendors</option>' + [...new Set(reports.map(p => p.vendor).filter(Boolean))].sort().map(c => `<option value="${esc(c)}">${esc(vendorLabel(c))}</option>`).join('');
   $('#rpVendor').value = reports.some(p => p.vendor === fv) ? fv : '';
   const fk = $('#rpKind').value, S = srch($('#rpSearch').value);
-  const rpHit = p => !S || S.hit({ t: [p.vendor, p.vendor && vendorLabel(p.vendor), p.kind === 'pending' ? 'pending report' : 'work file', ...new Set(p.rows.map(x => x.client)), rpBase(p)], a: [rpTotal(p), p.rows.length], d: [p.assignDate, dayKey(p.at)] });
+  const rpHit = p => !S || S.hit({ t: [p.vendor, p.vendor && vendorLabel(p.vendor), p.kind === 'pending' ? 'pending report' : 'work file', ...new Set(p.rows.map(x => x.client)), rpBase(p), rpFile(p)], a: [rpTotal(p), p.rows.length], d: [p.assignDate, dayKey(p.at)] });
   const list = fk === 'client' ? [] : reports.filter(p => (!$('#rpVendor').value || p.vendor === $('#rpVendor').value) && (!fd || p.assignDate === fd) && (!fk || (p.kind || 'work') === fk) && rpHit(p));
   // client reports: one per client batch (client + received date) and the ones made between dates
   const fc = $('#rpClientF').value, cls = [...new Set(data.map(r => r.client).filter(Boolean))].sort();
@@ -5106,7 +5111,7 @@ function renderFiles() {
       <td>${p.vendor ? `<b>${esc(p.vendor)}</b> <span class="note">${esc(vendorBy(p.vendor)?.name || '')}</span>` : '<span class="note">All</span>'}</td>
       <td>${esc(ymdToDmy(p.assignDate))}</td><td class="num">${p.rows.length}</td><td class="num">${fmtINR(rpTotal(p))}</td>
       <td>${open ? `<span class="pill pending">${open} pending</span> ` : ''}${paid ? `<span class="pill done">${paid} done</span> ` : ''}${moved ? `<span class="pill cancel">${moved} moved / cancelled</span>` : ''}${p.rows.length - now.length ? ` <span class="note">${p.rows.length - now.length} deleted</span>` : ''}</td>
-      <td class="note mono">${esc(rpBase(p))}${p.downloadedAt ? `<div>downloaded ${esc(fmtDateTime(p.downloadedAt))}</div>` : '<div style="color:var(--warn)">not downloaded yet</div>'}</td>
+      <td class="note mono">${esc(rpFile(p))}${p.downloadedAt ? `<div>downloaded ${esc(fmtDateTime(p.downloadedAt))}</div>` : '<div style="color:var(--warn)">not downloaded yet</div>'}</td>
       <td><button class="primary rpDl" data-kind="xlsx">Excel</button> <button class="rpDl" data-kind="csv">CSV</button> <button class="rpDl" data-kind="pdf">PDF</button> <button class="ok rpWa" ${pend ? (p.rows.some(x => x.vendor || p.vendor) ? '' : 'disabled') : open && p.vendor ? '' : 'disabled'}>WhatsApp</button>${pend && p.waSent ? `<div class="note">WhatsApp sent: ${Object.entries(p.waSent).map(([c, t]) => esc(c) + ' ' + esc(fmtDateTime(t))).join(', ')}</div>` : ''} <button class="rpView">Open in Day Book</button> <button class="danger rpDel" title="Delete this report (entries stay)">✕</button></td></tr>`;
   })(p)).join('');
   pageFit();
@@ -5149,13 +5154,13 @@ function clientReportRow(p) {
     <td>${p.client ? `<b>${esc(p.client)}</b> <span class="note">client</span>` : '<b>All clients</b>'}<div class="note mono" style="font-weight:600;color:#1f5fa8">${clRpByCur(p.rows).map(x => x.cur === 'INR' ? `INR ${fmtINR(x.amt)}` : fmtQ(x.cur, x.q)).join(' · ')}</div></td>
     <td>${p.made ? esc(clRpSpan(p)) : esc(ymdToDmy(p.assignDate))}<div class="note">${p.dt === 'done' ? 'completed' : 'received'}</div></td><td class="num">${p.rows.length}</td><td class="num">${fmtINR(sum(p.rows))}</td>
     <td>${paid ? `<span class="pill done">${paid} done</span> ` : ''}${open ? `<span class="pill pending">${open} pending</span> ` : ''}${other ? `<span class="pill cancel">${other} cancelled / other</span>` : ''}</td>
-    <td class="note mono">${esc(clRpBase(p))}${dl ? `<div>downloaded ${esc(fmtDateTime(dl))}</div>` : '<div style="color:var(--warn)">not downloaded yet</div>'}</td>
+    <td class="note mono">${esc(clRpFile(p))}${dl ? `<div>downloaded ${esc(fmtDateTime(dl))}</div>` : '<div style="color:var(--warn)">not downloaded yet</div>'}</td>
     <td><button class="primary clDl" data-kind="xlsx">Excel</button> <button class="clDl" data-kind="csv">CSV</button> <button class="clDl" data-kind="pdf">PDF</button> <button class="clView">Open in ${p.dt === 'done' ? 'Ledger' : 'Day Book'}</button>${p.made ? ' <button class="danger clDel" title="Delete this report (entries stay)">✕</button>' : ''}</td></tr>`;
 }
 function exportClientReport(p, kind) {
   const rows = forExport(p.rows, r => p.dt === 'done' ? dayKey(r.doneOn) : dayKey(r.workReceivedOn)); // by the date the report goes by, then order number
   if (!rows.length) return toast('No entries in this report');
-  const withFx = rows.some(isFxEntry), base = clRpBase(p), title = base, allC = !p.client; // all clients: a CLIENT column first
+  const withFx = rows.some(isFxEntry), base = clRpFile(p), title = clRpBase(p), allC = !p.client; // all clients: a CLIENT column first
   const HEAD = [...(allC ? ['CLIENT'] : []), 'ORDER', 'NAME', 'ACCOUNT', 'IFSC', 'AMOUNT', ...(withFx ? ['CURRENCY'] : []), 'STATUS', 'DONE ON']; // no UTR in what a client gets
   const AMT = 4 + allC, ACC = 2 + allC; // the received date is not printed, also when the report goes by it
   const body = rows.map(r => [...(allC ? [r.client || ''] : []), r.orderNumber || '', r.name || '', payModeOf(r) === 'upi' ? 'UPI ' + (r.upi || '') : payModeOf(r) === 'cash' ? 'CASH' : String(r.accountNumber || ''),
@@ -5180,7 +5185,7 @@ function exportClientReport(p, kind) {
     const q = c => { const s = String(c ?? ''); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
     const lines = [[title], ...topRows, HEAD, ...body.map(b => b.map((c, j) => j === ACC && /^\d{9,}$/.test(c) ? `="${c}"` : c)), [], ['SUMMARY'], ...sumRows];
     const blob = new Blob(['﻿' + lines.map(l => l.map(c => String(c).startsWith('="') ? c : q(c)).join(',')).join('\r\n')], { type: 'text/csv;charset=utf-8' });
-    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = base + '.csv'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    saveFile(base + '.csv', blob);
   } else if (kind === 'pdf') {
     if (window.jspdf?.jsPDF && window.jspdf.jsPDF.API?.autoTable) {
       const doc = new window.jspdf.jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' });
@@ -5192,7 +5197,7 @@ function exportClientReport(p, kind) {
       doc.autoTable({ startY: doc.lastAutoTable.finalY + 14, head: [HEAD], body: body.map(b => b.map((c, j) => j === AMT ? rsS(c) : c)), theme: 'grid', styles: st, headStyles: { fillColor: [40, 40, 40], textColor: 255 }, columnStyles: { [AMT]: { halign: 'right' } } });
       doc.autoTable({ startY: doc.lastAutoTable.finalY + 16, head: [['SUMMARY', '']], body: sumRows.map(([k, v]) => [k, String(v)]), tableWidth: 300,
         theme: 'grid', styles: st, headStyles: { fillColor: [235, 235, 235], textColor: 20 }, columnStyles: { 0: { fontStyle: 'bold' }, 1: { halign: 'right' } } });
-      pdfPages(doc); doc.save(base + '.pdf');
+      pdfPages(doc); saveFile(base + '.pdf', doc.output('blob'));
     } else {
       const w = window.open('', '_blank'); if (!w) return toast('Allow pop-ups to make the PDF');
       w.document.write(`<!DOCTYPE html><title>${esc(base)}</title><style>body{font:12px Arial;margin:24px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #999;padding:4px 6px}th{background:#eee}td.n{text-align:right}</style>
@@ -5412,7 +5417,7 @@ $('#waExcel').addEventListener('click', () => {
   const v = vendorBy(waCode);
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, sheetFor(data.filter(r => r.vendor === waCode && isOpen(r)).sort(rpCmp), true), 'Pending');
-  saveXlsx(wb, `Payout-${(v ? v.code + '-' + v.name : waCode).replace(/[^\w-]+/g, '_')}-${todayISO()}.xlsx`);
+  saveXlsx(wb, `Pending Work - ${exClean(vendorLabel(waCode))} - ${ymdToDmy(todayISO())}.xlsx`);
 });
 
 // ---------- Client statement (simple, customer-statement style) ----------
@@ -5882,7 +5887,7 @@ function renderCurReport() {
   $('#crFoot').innerHTML = rows.length ? crTotals(rows).map((t, i) => `<tr class="total"><td>${i ? '' : 'Total'}</td><td>${esc(t.cur === 'INR' ? '₹ (all)' : t.cur)}</td>${line(t)}</tr>`).join('') : '';
 }
 $('#crCur').addEventListener('change', e => { settings.crCur = e.target.value; save(); renderCurReport(); });
-const crName = () => { const [from, to] = crDates(); return exportName('All clients', from, to, `Currency report${$('#crCur').value ? ' ' + $('#crCur').value : ''}`) + ' (INTERNAL)'; };
+const crName = () => { const [from, to] = crDates(); return exportName('All clients', from, to, `Currency Report${$('#crCur').value ? ' ' + $('#crCur').value : ''}`) + ' (INTERNAL)'; };
 const crRowArr = (x, label) => [label ?? x.c, x.cur === 'INR' ? 'INR (all)' : x.cur, r2(Math.abs(x.open)), Math.abs(x.open) < 0.005 ? '' : x.open > 0 ? 'Due' : 'Advance', r2(x.pay), r2(x.comm), r2(x.recd), r2(Math.abs(x.close)), Math.abs(x.close) < 0.005 ? 'Settled' : x.close > 0 ? 'Due' : 'Advance', x.cur === 'INR' ? '' : r2(x.inr), x.rate ? r2(x.rate) : ''];
 const CR_HEAD = ['Client', 'Currency', 'Opening', '', 'Paid out', 'Commission', 'Received', 'Closing', '', 'Paid out Rs.', 'Avg rate'];
 $('#crXlsx').addEventListener('click', () => crExport('xlsx'));
@@ -6007,7 +6012,7 @@ function elAoa() {
     ['Day', 'Time', 'What', 'Client', 'File', 'Entries', 'Amount Rs.', 'Possible double upload'], ...elLast.rows.map(x => [ymdToDmy(x.day), x.at ? elHM(x.at) + (x.last && elHM(x.last) !== elHM(x.at) ? ' - ' + elHM(x.last) : '') : '', x.what, x.client, x.file || '', x.n, r2(x.amt), x.dup ? 'Yes – ' + fmtDateTime(x.dup.uploadedAt) : '']), [],
     ...listDetails({ title: 'Data entry log', client: elLast.c || 'All clients', from, to: to || todayISO() }).map(t => [t])];
 }
-const elName = () => exportName(elLast.c || 'All clients', elLast.from, elLast.to, 'Data entry log') + ' (INTERNAL)';
+const elName = () => exportName(elLast.c || 'All clients', elLast.from, elLast.to, 'Data Entry Log') + ' (INTERNAL)';
 $('#elCsv').addEventListener('click', () => { if (!elLast.days.length) return toast('Nothing to export'); saveCsv(elAoa(), elName() + '.csv'); });
 $('#elXlsx').addEventListener('click', () => {
   if (typeof XLSX === 'undefined') return toast('The Excel tool could not load – check the internet connection and reload');
@@ -6245,7 +6250,7 @@ function statementPdf(st) {
   put(`${st.nBack ? `Returned by bank (added back): ${rs(st.back)}   ·   ` : ''}${SL.recd}: ${rs(st.recd)}${st.coll ? `   ·   Collected by you: ${rs(st.coll)}` : ''}   ·   Closing balance: ${rs(st.close)} ${dueTxt(st.close)}`);
   doc.setTextColor(31, 95, 168);
   C.forEach(x => { const K = x.cur; put(`In ${K} (each payment at its own rate): opening ${fmtQ(K, x.openQ)} ${dueTxt(x.openQ)}  ·  paid out + commission ${fmtQ(K, x.chgQ)}  ·  received ${fmtQ(K, x.recdQ)}  ·  closing ${fmtQ(K, x.closeQ)} ${dueTxt(x.closeQ)}`); });
-  pdfPages(doc, stPageLbl(st)); doc.save(csName(st) + '.pdf');
+  pdfPages(doc, stPageLbl(st)); saveFile(csName(st) + '.pdf', doc.output('blob'));
 }
 function statementXlsx(st, kind = 'xlsx') {
   if (st.side === 'c' && coOf(st.c)) return exportAs(kind, coSpec(st));
@@ -6478,7 +6483,7 @@ $('#exportBtn').addEventListener('click', () => {
     'Account': e.type === 'xfer' ? `${cbAcctName(e.acct, e.bankId)} -> ${cbAcctName(e.to, e.toBank)}` : cbAcctName(e.acct, e.bankId), 'Amount': e.qty, 'Currency': e.cur, 'Rate': e.rate, 'Value ₹': e.inr,
     'Mode': e.mode || '', 'Ref': e.ref || '', 'Handled by': e.handled || '', 'Status': cbStatusTxt(e), 'Linked': cbLinkLabel(e), 'Notes': e.note || '' }))), 'Cash Book');
   const d = new Date();
-  saveXlsx(wb, `Payout-Register-${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}.xlsx`);
+  saveXlsx(wb, `Full Register - All clients - ${ymdToDmy(todayISO())} (INTERNAL).xlsx`);
 });
 // ---------- Blank formats (Excel) to fill in and upload: Day Book, Accounts Payable, Accounts Receivable ----------
 const FORMATS = {
@@ -6536,7 +6541,62 @@ function spanOf(dates) { const d = dates.map(toYmd).filter(Boolean).sort(); retu
 // the client chosen in the filter, else the only client in the list, else "All clients"
 function clientOf(list, picked) { if (picked) return picked; const u = [...new Set(list.filter(Boolean))]; return u.length === 1 ? u[0] : 'All clients'; }
 const periodTxt = (from, to) => `${from ? ymdToDmy(from) : 'start'} to ${ymdToDmy(to || todayISO())}`;
-const exportName = (client, from, to, what) => `${client || 'All clients'} ${periodTxt(from, to)}${what ? ' - ' + what : ''}`.replace(/[\\/:*?"<>|]+/g, '-').replace(/\s+/g, ' ').trim();
+// every exported file: "Report name - Client or vendor - Start date to End date" (one day = one date)
+function exClean(s) { return String(s || '').replace(/^(.+?)\s+[–—]\s+\1$/i, '$1').replace(/\s+[–—]\s+/g, ' ').replace(/•/g, '').replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '-').replace(/\s+/g, ' ').trim().replace(/[. ]+$/, ''); }
+function exportName(client, from, to, what) { const t = to || todayISO(), d = !from ? `up to ${ymdToDmy(t)}` : from === t ? ymdToDmy(t) : `${ymdToDmy(from)} to ${ymdToDmy(t)}`; return [exClean(what), exClean(client) || 'All clients', d].filter(Boolean).join(' - '); }
+// ---------- the folder for exported files: sorted into Clients / Vendors / Internal (Chrome and Edge on a computer) ----------
+const EX_INT = 'Internal (do not send)', xlBlob = b => new Blob([b], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+let exDir = null, exQ = Promise.resolve(), exNo = 0;
+// only a file made FOR a client or vendor goes to their folder; everything else is for your own use
+function exPath(name) {
+  const own = /\(INTERNAL\)/.test(name), v = !own && (/^(Vendor Statement|Work|Pending Work)\b/.test(name) || /\(vendor copy\)/.test(name)), c = !own && !v && (/^(Statement|Client Report|Payouts)\b/.test(name) || /\(client copy\)/.test(name));
+  const L = v ? settings.vendors.map(x => vendorLabel(x.code)).concat(data.map(r => r.vendor).filter(x => x && !vendorBy(x))) : c ? settings.clients : [];
+  const who = [...new Set(L.map(exClean))].filter(x => x && name.includes(` - ${x} - `)).sort((a, b) => b.length - a.length)[0];
+  return who ? [v ? 'Vendors' : 'Clients', /^(con|prn|aux|nul|com\d|lpt\d)$/i.test(who) ? who + '_' : who] : [EX_INT];
+}
+function exDown(name, blob) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 10000); }
+function saveFile(name, blob) {
+  if (!exDir || /-Format\.xlsx$/.test(name)) return exDown(name, blob); // blank formats are not reports
+  const path = exPath(name); // one file after the other, so two with the same name never meet
+  return exQ = exQ.then(() => exWrite(exDir, path, name, blob)).then(n => { toast(`Saved in ${path.join(' › ')} › ${n}`); exDirDraw(); })
+    .catch(e => { console.warn('Folder not used', e); exDown(name, blob); exDirDraw();
+      toast(e.name === 'NotFoundError' ? 'The reports folder was not found – sent to Downloads. Choose it again in Settings → Report files' : e.name === 'QuotaExceededError' ? 'The disk is full – free some space, then export again' : 'The reports folder could not be used – sent to Downloads'); });
+}
+async function exAllowed(dir) {
+  const o = { mode: 'readwrite' }; if (await dir.queryPermission(o) === 'granted') return true;
+  if (Date.now() - exNo < 60000) return false; // just refused: do not ask for every file
+  if (await dir.requestPermission(o) === 'granted') return true;
+  exNo = Date.now(); return false;
+}
+async function exWrite(dir, path, name, blob) {
+  if (!await exAllowed(dir)) throw Object.assign(new Error('not allowed'), { name: 'NotAllowedError' });
+  for (const p of path) dir = await dir.getDirectoryHandle(p, { create: true });
+  const i = name.lastIndexOf('.'), base = name.slice(0, i), ext = name.slice(i);
+  const taken = n => dir.getFileHandle(n).then(() => true, e => { if (e.name === 'NotFoundError') return false; if (e.name === 'TypeMismatchError') return true; throw e; });
+  let n = name; for (let k = 2; await taken(n); k++) n = `${base} (${k})${ext}`; // never over another file
+  const h = await dir.getFileHandle(n, { create: true });
+  try { const w = await h.createWritable(); await w.write(blob); await w.close(); } catch (e) { await dir.removeEntry(n).catch(() => {}); throw e; }
+  return n;
+}
+// the chosen folder is remembered by this browser only
+function exStore(mode, f) { return new Promise((ok, no) => { const q = indexedDB.open('payoutRegister.folder', 1); q.onupgradeneeded = () => q.result.createObjectStore('h'); q.onerror = () => no(q.error);
+  q.onsuccess = () => { const t = q.result.transaction('h', mode), r = f(t.objectStore('h')); t.oncomplete = () => { q.result.close(); ok(r.result); }; t.onerror = t.onabort = () => { q.result.close(); no(t.error); }; }; }); }
+async function exDirDraw() {
+  const b = $('#exDirBox'), can = 'showDirectoryPicker' in window, st = exDir ? await exDir.queryPermission({ mode: 'readwrite' }).catch(() => '') : '';
+  b.innerHTML = !can ? '<b>Exported files go to Downloads.</b> To sort them into folders, use Chrome or Edge on a computer.'
+    : exDir ? `<b>Exported files go to the folder “${esc(exDir.name)}”</b>, sorted into Clients, Vendors and ${EX_INT}.${st === 'granted' ? '' : ' The browser asks you to allow it at the next export.'} <button type="button" data-a="pick">Change folder…</button> <button type="button" data-a="off">Use Downloads instead</button>`
+    : `<b>Exported files go to Downloads.</b> Choose a folder once (for example a new one, “Payout Reports”) and every export is sorted there into Clients, Vendors and ${EX_INT}. <button type="button" data-a="pick" class="primary">Choose folder…</button>`;
+}
+async function exPick() {
+  let d; try { d = await showDirectoryPicker({ id: 'payoutReports', mode: 'readwrite', startIn: 'documents' }); } catch (e) { if (e.name !== 'AbortError') toast('The folder could not be opened – choose another one'); return; }
+  const has = (f, n) => d[f](n).then(() => true, () => false);
+  if (await has('getDirectoryHandle', '.git') || (await has('getFileHandle', 'index.html') && await has('getFileHandle', 'firestore.rules'))) return toast('That is the Register folder connected to GitHub – choose or make another one');
+  exDir = d; exNo = 0; let kept = true; await exStore('readwrite', s => s.put(d, 'dir')).catch(() => { kept = false; });
+  exDirDraw(); toast(kept ? `Exported files now go to “${d.name}”` : 'The folder works now, but this browser could not remember it');
+}
+$('#exDirBox').addEventListener('click', async e => { const a = e.target.dataset.a; if (a === 'pick') exPick();
+  else if (a === 'off') { exDir = null; await exStore('readwrite', s => s.delete('dir')).catch(() => {}); exDirDraw(); toast('Exported files go to Downloads again'); } });
+if ('showDirectoryPicker' in window) exStore('readonly', s => s.get('dir')).then(d => { exDir = d || null; exDirDraw(); }).catch(() => exDirDraw()); else exDirDraw();
 // the details printed at the END of a PDF / Excel sheet: report, client, work dates, filters, printed time, your business
 function listDetails({ title, client, from, to, sub, notes = [], whoLbl = 'Client' }) {
   return [title, `${whoLbl}: ${client || 'All clients'}`, `Work: ${from ? ymdToDmy(from) : '-'} to ${to ? ymdToDmy(to) : '-'}`, sub, ...notes,
@@ -6567,17 +6627,16 @@ function gridSheet(ws) {
 function saveXlsx(wb, name) {
   const XS = window.XLSX_STYLE;
   if (XS?.writeFile) {
-    try { wb.SheetNames.forEach(n => gridSheet(wb.Sheets[n])); return XS.writeFile(wb, name, { cellStyles: true }); }
+    try { wb.SheetNames.forEach(n => gridSheet(wb.Sheets[n])); return saveFile(name, xlBlob(XS.write(wb, { type: 'array', bookType: 'xlsx', cellStyles: true }))); }
     catch (e) { console.warn('Excel grid lines skipped', e); }
   }
-  XLSX.writeFile(wb, name); // grid writer not loaded: plain sheet
+  saveFile(name, xlBlob(XLSX.write(wb, { type: 'array', bookType: 'xlsx' }))); // grid writer not loaded: plain sheet
 }
 // ---------- CSV: opens in Excel, Google Sheets, Tally imports etc. (UTF-8; long numbers such as account numbers kept whole) ----------
 function saveCsv(aoa, name) {
   const q = c => { const s = c == null ? '' : String(c); if (/^\d{9,}$/.test(s)) return `="${s}"`; return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
   const blob = new Blob(['﻿' + aoa.map(r => (r || []).map(q).join(',')).join('\r\n')], { type: 'text/csv;charset=utf-8' });
-  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  saveFile(name, blob);
 }
 // a list as rows: table first, then the details (name, work dates…) at the end; amounts as numbers
 function listAoa(s) {
@@ -6616,7 +6675,7 @@ function printList(s) {
     if (y + 13 * wrapped.flat().length + 4 > H - 36) { doc.addPage(); y = 40; }
     doc.setDrawColor(150); doc.line(40, y - 12, W - 40, y - 12);
     wrapped.forEach((ls, i) => { doc.setTextColor(30); doc.setFont(undefined, i ? 'normal' : 'bold'); doc.setFontSize(i ? 9 : 12); ls.forEach(t => { doc.text(t, 40, y + (i ? 4 : 0)); y += 13; }); });
-    pdfPages(doc, s.pageLbl); doc.save(file + '.pdf');
+    pdfPages(doc, s.pageLbl); saveFile(file + '.pdf', doc.output('blob'));
   } else { // PDF tool not loaded: print page – choose "Save as PDF"
     const w = window.open('', '_blank'); if (!w) return toast('Allow pop-ups to print');
     const td = (c, i, tag = 'td') => `<${tag}${right.includes(i) ? ' class="n"' : ''}>${esc(c)}</${tag}>`;
@@ -8612,7 +8671,7 @@ function exSpec() {
   // average rates side by side (₹ per unit of the client's currency): on the work, and on the money received
   const rateLines = (x.rates || []).flatMap(r => r.rates.map(s => `• ${r.c} – ${s.cur}: work Rs. ${s.wRate ? fmtRate(s.wRate) : '-'} · received Rs. ${s.rRate ? fmtRate(s.rRate) : '-'} per ${s.cur}`));
   return ({ title: 'Executive summary', client: 'All clients', from: x.from, to: x.to, sub: `amounts in Rs. and in each client's currency · previous period ${ymdToDmy(x.pf)} to ${ymdToDmy(x.pt)}`,
-    file: exportName('All clients', x.from, x.to, 'Executive summary'), right: [1, 2, 3],
+    file: exportName('All clients', x.from, x.to, 'Executive Summary'), right: [1, 2, 3],
     head: ['Measure', 'This period (Rs.)', 'This period (CAD etc.)', 'Previous period (Rs.)'],
     body: [row('Commission earned', x.cur.revenue, x.prev.revenue, q.ce), row('Comm payable (commission to vendors)', x.cur.vendorCost, x.prev.vendorCost, q.cp), row('Exchange / rate difference', x.cur.fx, x.prev.fx),
       row('Profit / (Loss) before tax', x.cur.profit, x.prev.profit, q.pr), row('Payouts done (agent)', x.cur.payouts, x.prev.payouts, q.pay), row('Payments', String(x.cur.n), String(x.prev.n)),
@@ -8799,7 +8858,7 @@ function nxExport(kind) {
   if (coOf(x.c) && $('#nxCopy').value !== 'internal') { toast(`${x.c} deals only in ${coOf(x.c)} – the client copy is the ${coOf(x.c)} statement`); return statementPdfOr(kind, clientStatement(x.c, x.from, x.to)); }
   const copy = $('#nxCopy').value, R = nxSections(x, copy), int = copy === 'internal';
   const firstDay = [...acctEntries().filter(e => e.client === x.c).map(e => e.day), ...data.filter(r => r.client === x.c).map(r => toYmd(r.workReceivedOn))].filter(Boolean).sort()[0] || '';
-  const title = `${x.c} Client Account Report`, perT = x.per ? `Dates: ${nxPerTxt(x)}` : '', file = exportName(x.c, x.from || firstDay, x.to || x.today, 'Executive summary') + (int ? ' (INTERNAL)' : ' (client copy)');
+  const title = `${x.c} Client Account Report`, perT = x.per ? `Dates: ${nxPerTxt(x)}` : '', file = exportName(x.c, x.from || firstDay, x.to || x.today, 'Executive Summary') + (int ? ' (INTERNAL)' : ' (client copy)');
   const info = listDetails({ title: title + (int ? ' – INTERNAL (not for clients or vendors)' : ''), client: x.c, from: x.from || firstDay, to: x.to || x.today, sub: 'Amounts in Rs. · ' + (x.per ? 'figures for these dates; pending work and observations as of today' : 'figures to date') });
   const obsLines = [R.lead, ...R.obs.map((o, i) => `${i + 1}. ${o.t} ${o.s}`), ...(R.next ? ['Next step: ' + R.next] : [])];
   if (kind === 'pdf') {
@@ -8826,7 +8885,7 @@ function nxExport(kind) {
     // details at the end
     room(14 * info.length + 30); y += 18; doc.setDrawColor(150); doc.line(40, y, W - 40, y); y += 4;
     info.forEach((t, i) => { doc.setFont(undefined, i ? 'normal' : 'bold'); doc.setFontSize(i ? 9 : 11); doc.setTextColor(30); doc.splitTextToSize(asc(t), W - 80).forEach(l => { room(13); doc.text(l, 40, y += 13); }); });
-    pdfPages(doc); doc.save(file + '.pdf'); return;
+    pdfPages(doc); saveFile(file + '.pdf', doc.output('blob')); return;
   }
   // Excel / CSV: one sheet – title, each section as a table, observations, details at the end
   const numOf = v => { const t = String(v).trim(), m = t.match(/^\(([\d,]+(\.\d+)?)\)$/); return m ? -m[1].replace(/,/g, '') : /^-?[\d,]+(\.\d+)?$/.test(t) ? +t.replace(/,/g, '') : v; };
@@ -9100,7 +9159,7 @@ function cbMonthCalc(ym) {
 // ----- exports: the day, and the month (internal – no commission or margin in them) -----
 function cbDaySpec() {
   const X = cbDayCalc(cbDay()), d = X.d, n = v => pdfNum(v);
-  return { title: 'Daily cash book', client: 'All parties', from: d, to: d, file: exportName('Cash book', d, d, 'Daily cash book'), right: [6, 7, 8],
+  return { title: 'Daily cash book', client: 'All parties', from: d, to: d, file: exportName('All parties', d, d, 'Cash Book') + ' (INTERNAL)', right: [6, 7, 8],
     sub: `Opening Rs. ${n(X.op.cash + X.op.bank)} · Closing Rs. ${n(X.cl.cash + X.cl.bank)} (cash in hand Rs. ${n(X.cl.cash)}, bank account Rs. ${n(X.cl.bank)})${cbClosed(d) ? ' · day closed' : ''}`,
     head: ['Time', 'Type', 'Party / details', 'Account', 'Mode / ref', 'Status', 'In (Rs.)', 'Out (Rs.)', 'Balance (Rs.)'],
     body: [['', 'Opening balance', '', '', '', '', '', '', n(X.op.cash + X.op.bank)], ...X.all.map(e => { const off = e.status !== 'done' || !cbCounts(e);
@@ -9113,7 +9172,7 @@ function cbDaySpec() {
 function cbMonthSpec() {
   const ym = $('#cbMonth').value; if (!ym) return null; const M = cbMonthCalc(ym), n = v => pdfNum(v), [y, mo] = ym.split('-');
   const from = `${ym}-01`, last = ymdOf(new Date(+y, +mo, 0)), to = last > todayISO() ? todayISO() : last;
-  return { title: `Cash book – month report ${MONTHS[+mo - 1]} ${y}`, client: 'All parties', from, to, file: exportName('Cash book', from, to, 'Month report'), right: [1, 2, 3, 4],
+  return { title: `Cash book – month report ${MONTHS[+mo - 1]} ${y}`, client: 'All parties', from, to, file: exportName('All parties', from, to, 'Cash Book Month Report') + ' (INTERNAL)', right: [1, 2, 3, 4],
     sub: `Received Rs. ${n(M.rec)} · Given Rs. ${n(M.giv)} · Expenses Rs. ${n(M.exp)} · Net Rs. ${n(M.rec - M.giv - M.exp)}`,
     head: ['Party', 'Received (Rs.)', 'Given (Rs.)', 'Net (Rs.)', 'Pending (Rs.)'],
     body: M.parties.length ? M.parties.map(x => [x.p, n(x.rec), n(x.giv), n(x.rec - x.giv), Math.abs(x.pend) > 0.005 ? n(x.pend) : '']) : [['No client or vendor entries this month', '', '', '', '']],
@@ -9303,7 +9362,7 @@ $('#bpRows').addEventListener('click', e => {
 });
 function bpSpec() {
   const x = bpLast; if (!x) return null; const { b, X } = x, n = pdfNum, from = x.from || b.openOn || X.rows[0]?.on || '', to = x.to || todayISO(), C = b.cur === 'INR' ? 'Rs.' : b.cur;
-  return { title: `${bkName(b.id)} statement`, whoLbl: 'Account', client: [b.bank, bkDetail(b), b.cur].filter(Boolean).join(' · '), from, to, sub: 'Your own use only', file: exportName(bkName(b.id).replace(/•/g, ''), from, to, 'Bank statement') + ' (INTERNAL)', right: [4, 5, 6],
+  return { title: `${bkName(b.id)} statement`, whoLbl: 'Account', client: [b.bank, bkDetail(b), b.cur].filter(Boolean).join(' · '), from, to, sub: 'Your own use only', file: exportName(bkName(b.id).replace(/•/g, ''), from, to, 'Bank Statement') + ' (INTERNAL)', right: [4, 5, 6],
     head: ['Date', 'Type', 'Party', 'Reference / notes', `Money in ${C}`, `Money out ${C}`, `Balance ${C}`, 'Status'],
     body: [[ymdToDmy(from), 'Opening balance', '', '', '', '', n(X.open), ''], ...X.rows.map(l => [ymdToDmy(l.on), l.type, l.party, [l.ref, l.cur !== b.cur ? `${n(l.qty)} ${l.cur}` : ''].filter(Boolean).join(' · '), l.v > 0 ? n(l.v) : '', l.v < 0 ? n(-l.v) : '', l.bal == null ? 'not counted' : n(l.bal), l.state])],
     foot: ['Closing balance', '', '', '', n(X.inn), n(X.out), n(X.close), ''], notes: X.rows.some(l => l.state) ? ['Entries marked To verify, Pending or Before opening date are listed but not counted.'] : [] };
@@ -9847,7 +9906,7 @@ function ivSections() {
 }
 function ivExport(kind) {
   const x = ivLast; if (!x || (!x.rows.length && !x.hold.length)) return toast('Nothing to export');
-  const from = x.from || x.rows[0]?.on || todayISO(), to = x.to || todayISO(), S = ivSections(), title = `${x.K || 'Currency'} inventory`, file = exportName(title, from, to, '') + ' (INTERNAL)';
+  const from = x.from || x.rows[0]?.on || todayISO(), to = x.to || todayISO(), S = ivSections(), title = `${x.K || 'Currency'} inventory`, file = exportName(x.K || 'All currencies', from, to, 'Inventory') + ' (INTERNAL)';
   const info = listDetails({ title: title + ' – INTERNAL (not for clients or vendors)', whoLbl: 'For', client: 'Your own use only', from, to, sub: x.filt ? `Only: ${x.filt}` : '', notes: ['Weighted average cost. Profit = value of the sale − average cost − fees. Margin % = profit ÷ cost.', 'A swap makes no profit by itself: its cost and fees move into the currency received.', x.pend ? `${x.pend} pending deal(s) are listed but not counted.` : ''].filter(Boolean) });
   const isNum = v => typeof v === 'number';
   if (kind === 'pdf') {
@@ -9863,7 +9922,7 @@ function ivExport(kind) {
       y = doc.lastAutoTable.finalY; });
     const lines = info.flatMap((t, i) => { doc.setFontSize(i ? 9 : 11); return doc.splitTextToSize(asc(t), W - 80).map(l => [l, i]); }); room(13 * lines.length + 24); y += 18; doc.setDrawColor(150); doc.line(40, y, W - 40, y); y += 4;
     lines.forEach(([l, i]) => { doc.setFont(undefined, i ? 'normal' : 'bold'); doc.setFontSize(i ? 9 : 11); doc.setTextColor(30); doc.text(l, 40, y += 13); });
-    pdfPages(doc); return doc.save(file + '.pdf');
+    pdfPages(doc); return saveFile(file + '.pdf', doc.output('blob'));
   }
   if (typeof XLSX === 'undefined') return toast('The Excel tool could not load – check the internet connection and reload');
   const wb = XLSX.utils.book_new();

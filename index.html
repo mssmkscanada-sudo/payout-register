@@ -345,10 +345,10 @@
     .fMenu > div { position: fixed; left: 16px; right: 16px; top: auto; bottom: 84px; width: auto; max-width: none; z-index: 1400; }
   }
   /* client lists light blue, vendor lists light orange; a little stronger once one is chosen. vTint: a list that is showing vendors just now */
-  :is(#fClient, #assignClient, #arClient, #csClient, #plParty, #clClient, #dbClient, #nxClient, #rpClientF, #rpClNowC, #bdClient, #upClient, #neClient, #mnParty) { background-color: #edf4ff; border-color: #c3d6f8; }
-  :is(#fClient, #assignClient, #arClient, #csClient, #plParty, #clClient, #dbClient, #nxClient, #rpClientF, #rpClNowC, #bdClient, #upClient, #neClient, #mnParty):has(option:checked:not([value=""])) { background-color: #d5e4ff; border-color: #9dbcf2; }
-  :is(#fVendor, #assignVendor, #rpVendor, #bdVendor, #neVendor, #arBy, #mnBy, #dTo, #doneDlg .pVen, select.vTint:is(#csClient, #plParty, #mnParty)) { background-color: #fff4e8; border-color: #f3d2ab; }
-  :is(#fVendor, #assignVendor, #rpVendor, #bdVendor, #neVendor, #arBy, #mnBy, #dTo, #doneDlg .pVen, select.vTint:is(#csClient, #plParty, #mnParty)):has(option:checked:not([value=""])) { background-color: #ffe2c2; border-color: #ecb477; }
+  :is(#fClient, #assignClient, #arClient, #csClient, #plParty, #clClient, #dbClient, #nxClient, #rpClientF, #rpClNowC, #bdClient, #upClient, #neClient, #mnParty, #mnBy) { background-color: #edf4ff; border-color: #c3d6f8; }
+  :is(#fClient, #assignClient, #arClient, #csClient, #plParty, #clClient, #dbClient, #nxClient, #rpClientF, #rpClNowC, #bdClient, #upClient, #neClient, #mnParty, #mnBy):has(option:checked:not([value=""])) { background-color: #d5e4ff; border-color: #9dbcf2; }
+  :is(#fVendor, #assignVendor, #rpVendor, #bdVendor, #neVendor, #arBy, #dTo, #doneDlg .pVen, select.vTint:is(#csClient, #plParty, #mnParty, #mnBy)) { background-color: #fff4e8; border-color: #f3d2ab; }
+  :is(#fVendor, #assignVendor, #rpVendor, #bdVendor, #neVendor, #arBy, #dTo, #doneDlg .pVen, select.vTint:is(#csClient, #plParty, #mnParty, #mnBy)):has(option:checked:not([value=""])) { background-color: #ffe2c2; border-color: #ecb477; }
   .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
   .note { font-size: 12px; color: var(--muted); }
   .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: #1d2433; color: #fff; padding: 10px 18px; border-radius: 8px; opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 2000; }
@@ -1532,6 +1532,13 @@
     <div><label class="f">Date</label><div class="dateD"><span class="dow"></span><input id="mnOn" type="date" max="2099-12-31"></div></div>
     <div><label class="f">Mode</label><select id="mnMode"><option>E-Transfer</option><option>Cash</option><option>USDT</option><option>Cheque</option><option>Other currency</option></select></div>
   </div>
+  <!-- who has the money now: your bank (or you, for cash), another client, or a vendor -->
+  <div id="mnWhoWrap"><label class="f">Received by</label>
+    <div id="mnWho" role="group" aria-label="Received by" style="display:flex; gap:8px"><button type="button" data-w="bank" style="flex:1">Bank</button><button type="button" data-w="client" style="flex:1">Client</button><button type="button" data-w="vendor" style="flex:1">Vendor</button></div>
+    <div id="mnByWrap" style="display:none"><label class="f" id="mnByLbl" for="mnBy"></label><select id="mnBy" style="width:100%"></select></div>
+    <div id="mnToWrap" style="display:none"><label class="f" id="mnToLbl"></label><input id="mnToRate" type="number" step="0.0001" min="0" style="width:100%"></div>
+    <div id="mnVWrap" style="display:none"><label class="f">Commission to vendor for collecting</label><div class="cm" id="mnVcm"></div></div>
+  </div>
   <!-- foreign currency from a client: convert at a ₹ rate, or keep the currency and cut a commission in it -->
   <div id="mnHowWrap" style="display:none"><label class="f">How is it charged?</label>
     <div id="mnHow" role="group" aria-label="How is it charged?" style="display:flex; gap:8px"><button type="button" data-h="rate" style="flex:1"></button><button type="button" data-h="comm" style="flex:1"></button></div></div>
@@ -1550,11 +1557,8 @@
   <div id="mnBankWrap"><label class="f" id="mnBankLbl">Received in bank</label><select id="mnBank" class="bkSel" style="width:100%"></select><div class="bkInfo" id="mnBankInfo"></div></div>
   <label class="f" id="mnRefLbl">Reference (optional)</label><input id="mnRef">
   <div id="mnInOnly">
-    <label class="f">Collected by</label><select id="mnBy"></select>
-    <div id="mnToWrap" style="display:none"><label class="f" id="mnToLbl"></label><input id="mnToRate" type="number" step="0.0001" min="0" style="width:100%"></div>
     <div id="mnCcmWrap"><label class="f">Commission earned from client on this collection</label>
     <div class="cm" id="mnCcm"></div></div>
-    <div id="mnVWrap" style="display:none"><label class="f">Commission to vendor for collecting</label><div class="cm" id="mnVcm"></div></div>
     <div class="note" id="mnSum" style="margin-top:8px; padding:8px; background:#f6f7f9; border-radius:6px"></div>
   </div>
   <label class="f">Note (optional)</label><input id="mnNote">
@@ -3412,7 +3416,7 @@ const HELP = [
   ['assign', 'Give the work to a vendor', '#daybook', ['Tick the entries. The tools appear in place of the filters.', 'Choose the vendor and click <b>Assign</b>. Each entry gets a vendor order number.', 'Send the list to the vendor on WhatsApp.']],
   ['done', 'Mark the work Done', '#daybook', ['When the vendor confirms, click <b>Status…</b> in the row, or tick several and click <b>Update status</b>.', 'Choose <b>Done</b>, check the date and type the <b>UTR</b>.', 'If only a part was paid, choose <b>Part paid</b> and type that amount. The rest stays in the Day Book.']],
   ['payable', 'See it in Accounts Payable and the Ledger', '#payable', ['Paid work is now in <b>Accounts Payable</b>, with your commission, the vendor’s commission and your margin.', 'A payment without a UTR or remarks shows <b>No UTR</b> and is not counted until you add one.', 'The <b>Ledger</b> holds every closed entry.']],
-  ['receipt', 'Enter the money received from the client', '#receivable', ['Click <b>+ Receipt from client</b>, fill in the amount and save.', 'Check it in your bank, then click <b>Verify</b>. It counts only after that.', 'It then settles the client’s oldest payments first.']],
+  ['receipt', 'Enter the money received from the client', '#receivable', ['Click <b>+ Receipt from client</b>. Under <b>Received by</b>, choose <b>Bank</b>, <b>Client</b> or <b>Vendor</b>, fill in the amount and save.', 'Check it in your bank, then click <b>Verify</b>. It counts only after that.', 'It then settles the client’s oldest payments first.']],
   ['vpay', 'Enter the payment to the vendor', '#accounts', ['In Accounts, click <b>+ Payment to / from vendor</b> and choose the vendor.', 'Fill in the amount, the date and the reference, then save.', 'What you owe the vendor goes down at once.']],
   ['statement', 'Make the client or vendor statement', '#reports', ['In Reports, choose <b>Client</b> or <b>Vendor</b>, then the name.', 'Choose the dates. <b>Since last statement</b> starts where the last one ended and brings its balance down.', 'Click <b>PDF</b> or <b>WhatsApp</b>. The app then asks whether to record it as sent.']],
   ['report', 'Make a report and find it again', '#settings/files', ['Click <b>+ Make report…</b> and choose a pending report or a client report.', 'It is saved in <b>Settings → Report files</b>, where you can download it, open it or send it.', 'Client reports never show vendors, commission or margin.']],
@@ -3424,7 +3428,7 @@ const HELP_Q = [
   ['How do I change a date?', ['Go to <a href="#settings/danger">Settings → Edit / Delete</a>, tick the entries and click <b>Change date of ticked…</b>.', 'Choose which date to change, choose the new date and type <b>EDIT</b>.']],
   ['Why does a date show a strange year, like 46272?', ['Excel keeps dates as numbers, and an older upload saved that number as the year. Click <b>Correct dates</b> in the bar at the top, check the dates and click <b>Correct</b>.', 'New uploads read these dates correctly. The upload window shows the dates it found, so you can check them first.']],
   ['Where are my exported files, and how are they named?', ['Every file is named <b>Report name - Client or vendor - Start date to End date</b>. Your own copies end with <b>(INTERNAL)</b>.', 'In Settings → Report files, click <b>Choose folder…</b> once. The app then sorts every export into Clients, Vendors and Internal (do not send). Without a folder, files go to Downloads.']],
-  ['A client’s e-transfer went to another client. How do I enter it?', ['In <b>+ Receipt from client</b>, choose the client who paid, then the other client under <b>Collected by</b>. Your bank is not touched.', 'After <b>Verify</b>, the first client owes you less and the other client owes you more. Deleting or editing the receipt changes both.', 'When the other client pays you, enter a normal receipt from them.']],
+  ['A client’s e-transfer went to another client. How do I enter it?', ['In <b>+ Receipt from client</b>, choose the client who paid. Under <b>Received by</b>, click <b>Client</b> and choose the other client, or add a new one there. Your bank is not touched.', 'After <b>Verify</b>, the first client owes you less and the other client owes you more. Deleting or editing the receipt changes both.', 'When the other client pays you, enter a normal receipt from them.']],
   ['How do I change an order number?', ['Click the order number in the Day Book or Ledger, type the new one and press Enter.', 'For several entries, tick them and click <b>Renumber…</b>.']],
   ['An entry was uploaded twice. How do I delete it?', ['Go to <a href="#settings/danger">Settings → Edit / Delete</a> and search for it.', 'Tick only the extra one, check it in the review and type <b>DELETE</b>.', 'Take a backup first: a deleted entry cannot be brought back without one.']],
   ['What is the difference between Work received on and Work completed on?', ['<b>Work received on</b> is the day the work came to you. <b>Work completed on</b> is the day it was paid.', 'Balances always go by the completed date. In statements and reports you can choose which date to use.']],
@@ -7382,8 +7386,9 @@ function openMoney(kind, edit) {
   bkSet('#mnBank', edit?.bank, !edit); ccFill(edit?.cc);
   $('#mnDirWrap').style.display = kind === 'out' ? '' : 'none';
   $('#mnInOnly').style.display = kind === 'in' ? '' : 'none';
-  $('#mnBy').innerHTML = '<option value="">You (into your account / hand)</option>' + settings.vendors.map(v => `<option value="${esc(v.code)}">Vendor ${esc(v.code + ' – ' + v.name)}</option>`).join('') +
-    (kind === 'in' ? [...new Set([...parties.map(p => p[0]), edit?.toClient].filter(Boolean))].map(c => `<option value="${esc(COL + c)}">Client ${esc(c)}</option>`).join('') : '') + QA_NEW('vendor');
+  $('#mnWhoWrap').style.display = kind === 'in' ? '' : 'none';
+  (kind === 'in' ? $('#mnWhoWrap') : $('#mnAmtNote')).after($('#mnBankWrap')); // a receipt: right under Received by; a vendor payment: where it was
+  mnByFill('bank', '');
   $('#mnToRate').value = edit?.toRate || '';
   if (kind === 'in') $('#mnParty').insertAdjacentHTML('beforeend', QA_NEW('client'));
   // new receipts start in the currency chosen in Settings → Currencies (CAD) with its last rate, whatever the last one was in; vendor payments in ₹
@@ -7396,7 +7401,7 @@ function openMoney(kind, edit) {
     $('#mnParty').value = edit.party; $('#mnOn').value = edit.on; $('#mnMode').value = edit.mode || 'E-Transfer';
     $('#mnRef').value = edit.ref || ''; $('#mnNote').value = edit.note || ''; $('#mnAmt').value = edit.amount;
     const f = fxOf(edit); $('#mnQty').value = f ? f.qty : ''; $('#mnRate').value = f ? f.rate : ''; $('#mnCur').value = f ? f.cur : 'INR';
-    if (kind === 'out') $('#mnDir').value = edit.dir || 'to'; else $('#mnBy').value = edit.toClient ? COL + edit.toClient : edit.collector || '';
+    if (kind === 'out') $('#mnDir').value = edit.dir || 'to'; else mnByFill(edit.toClient ? 'client' : edit.collector ? 'vendor' : 'bank', edit.toClient ? COL + edit.toClient : edit.collector || '');
     $('#mnCcm').innerHTML = commInputs(edit.cRate ?? null); $('#mnVcm').innerHTML = commInputs(edit.vRate ?? null);
     mnSync(false);
     if (kind === 'in' && !f && edit.cRate?.type !== 'fixed' && +edit.cRate?.rate) $('#mnRate').value = +edit.cRate.rate; // INR receipt: rate box = commission %
@@ -7411,6 +7416,7 @@ $('#mnMode').addEventListener('change', () => {
   const mode = $('#mnMode').value;
   if (mode === 'USDT') { $('#mnCur').value = 'USDT'; $('#mnRate').value = settings.lastUsdtRate || ''; }
   else if (cNorm($('#mnCur').value) === 'USDT') { $('#mnCur').value = mnKind === 'in' && rcCur() !== 'USDT' ? rcCur() : 'INR'; $('#mnRate').value = settings.fxRates?.[mnCurOf()] || ''; }
+  if (mode === 'Cash' && mnKind === 'in') bkSet('#mnBank', '', true); // cash in your hand: no bank
   ccLast();
   mnSync(false);
 });
@@ -7469,10 +7475,22 @@ function colTxt(party, toC, cur, q, amt, ccQ, ccR) {
     return side(p, K, K ? (K === cur ? q : 0) : cur === 'INR' ? amt : r2(q * rt), v); };
   return `Client <b>${esc(toC)}</b> holds the ${esc(bkAmt(cur === 'INR' ? amt : q, cur))} and owes it to you. It does not touch your bank.<div style="margin-top:4px">${[party && pays(party), holds(toC)].filter(Boolean).join('<br>')}</div><div class="note">${was ? 'After you save' : 'Once verified'}</div>`;
 }
-function mnSync(prefill) {
+// ----- Received by: 'bank' (your bank, or you for cash) · 'client' (another client has it) · 'vendor' -----
+let mnWho = 'bank';
+function mnByFill(who, val = $('#mnBy').value) {
+  mnWho = who; const el = $('#mnBy'), payer = $('#mnParty').value;
+  const L = who === 'client' ? [...new Set([...csClients(), mnEdit?.toClient].filter(c => c && c !== payer))].sort((a, b) => a.localeCompare(b)).map(c => [COL + c, c])
+    : who === 'vendor' ? [...new Set([...settings.vendors.map(v => v.code), mnEdit?.collector].filter(Boolean))].map(c => [c, vendorLabel(c)]) : [];
+  el.innerHTML = '<option value="">Choose…</option>' + L.map(([v, t]) => `<option value="${esc(v)}">${esc(t)}</option>`).join('') + (who === 'bank' ? '' : QA_NEW(who));
+  el.value = L.some(([v]) => v === val) ? val : ''; qaPrev.mnBy = el.value; el.dataset.k = who + '|' + payer; el.classList.toggle('vTint', who === 'vendor');
+  $('#mnByWrap').style.display = who === 'bank' ? 'none' : ''; $('#mnByLbl').textContent = who === 'vendor' ? 'Vendor who received it' : 'Client who received it';
+  document.querySelectorAll('#mnWho button').forEach(b => { const me = b.dataset.w === who; b.classList.toggle('primary', me); b.setAttribute('aria-pressed', me); });
+}
+$('#mnWho').addEventListener('click', e => { const w = e.target.dataset.w; if (!w || w === mnWho) return; mnByFill(w, ''); mnSync(false); if (w !== 'bank') $('#mnBy').focus(); });
+function mnSync(prefill) { // prefill: true = the last commissions used, 'v' = the vendor's only
   const mode = $('#mnMode').value, inK = mnKind === 'in', party = $('#mnParty').value;
-  [...$('#mnBy').options].forEach(o => { o.hidden = o.disabled = o.hasAttribute('data-qa-sep') || (!!party && o.value === COL + party); if (o.hasAttribute('data-qa-sep')) o.hidden = false; });
-  if (inK && party && $('#mnBy').value === COL + party) $('#mnBy').value = ''; // a client cannot collect from themself
+  if (inK && $('#mnBy').dataset.k !== mnWho + '|' + party) mnByFill(mnWho); // the client who pays is not in the list
+  $('#mnWho [data-w="bank"]').textContent = mode === 'Cash' ? 'Me (cash)' : mode === 'USDT' ? 'My wallet' : 'Bank';
   const any = $('#mnBy').value, toC = inK && any.startsWith(COL) ? any.slice(COL.length) : '', by = toC ? '' : any;
   const cur = mnCurOf(), fx = cur !== 'INR';
   { const on = !!toC && fx && !coOf(toC), k = toC + '|' + cur, d = $('#mnToRate').dataset; $('#mnToWrap').style.display = on ? '' : 'none';
@@ -7505,30 +7523,30 @@ function mnSync(prefill) {
     $('#mnAmtNote').innerHTML = a ? `Amount ₹ <b>${fmtINR(a)}</b> (kept)` + (p > 0 && p < 100 ? ` · commission ${fmtNum(p)}% = <b>${fmtINR(commCalc({ rate: p, type: 'pct' }, a))}</b>` : '') : 'Enter the amount received – the rate is the commission % (0.5 = 0.5%)';
   } else $('#mnAmtNote').textContent = '';
   $('#mnRefLbl').textContent = { 'E-Transfer': 'UTR / transaction ref (optional)', Cash: 'Receipt no. (optional)', USDT: 'Wallet / TxID (optional)', Cheque: 'Cheque no. and bank (optional)', 'Other currency': 'Transfer ref / exchange (optional)' }[mode];
-  { const d = $('#mnBank').dataset, out = !inK && $('#mnDir').value !== 'from', amt = parseFloat($('#mnAmt').value) || 0; $('#mnBankLbl').textContent = out ? 'Paid from bank' : 'Received in bank';
-    bkSync('#mnBank', { show: !(inK && (by || toC)) && (mode !== 'Cash' || (!d.auto && !!d.val)), cur, qty: fx ? parseFloat($('#mnQty').value) || 0 : amt, inr: amt, sign: out ? -1 : 1, skip: mnEdit?.id, later: inK && !(mnEdit && verified(mnEdit)) ? 'once verified' : '' }); }
+  { const d = $('#mnBank').dataset, out = !inK && $('#mnDir').value !== 'from', amt = parseFloat($('#mnAmt').value) || 0; $('#mnBankLbl').textContent = out ? 'Paid from bank' : inK && mode === 'USDT' ? 'Received in wallet' : 'Received in bank';
+    bkSync('#mnBank', { show: !(inK && mnWho !== 'bank') && (mode !== 'Cash' || (!d.auto && !!d.val)), cur, qty: fx ? parseFloat($('#mnQty').value) || 0 : amt, inr: amt, sign: out ? -1 : 1, skip: mnEdit?.id, later: inK && !(mnEdit && verified(mnEdit)) ? 'once verified' : '' }); }
   if (!inK) return;
   $('#mnVWrap').style.display = by ? '' : 'none';
   if (prefill) {
-    $('#mnCcm').innerHTML = commInputs(collRate('collRates', party, mode));
+    if (prefill !== 'v') $('#mnCcm').innerHTML = commInputs(collRate('collRates', party, mode));
     $('#mnVcm').innerHTML = commInputs(by ? collRate('vendorCollRates', by, mode) : null);
-    if (inrPct) { const c0 = readComm($('#mnCcm')); $('#mnRate').value = c0.type === 'pct' && c0.rate ? c0.rate : ''; }
+    if (inrPct && prefill !== 'v') { const c0 = readComm($('#mnCcm')); $('#mnRate').value = c0.type === 'pct' && c0.rate ? c0.rate : ''; }
   }
   const amt = parseFloat($('#mnAmt').value) || 0, cc = readComm($('#mnCcm')), vc = by ? readComm($('#mnVcm')) : null;
   const cAmt = commCalc(cc, amt), vAmt = by ? commCalc(vc, amt) : 0;
   if (ccOn()) {
     const q = parseFloat($('#mnQty').value) || 0, x = ccCalc(q, $('#mnCcRate').value, $('#mnCcType').value), r = parseFloat($('#mnRate').value) || 0;
     const row = (k, v, c) => `<div style="display:flex; justify-content:space-between; gap:12px"><span>${k}</span><b${c ? ` style="color:${c}"` : ''}>${fmtNum(v)} ${esc(cur)}</b></div>`;
-    $('#mnSum').innerHTML = q ? row('Received', q) + row('Your commission (earning)', x.qty, 'var(--ok)') + row(`Balance of ${party ? esc(party) : 'the client'}${by || toC ? '' : ', in your bank'}`.replace('in your bank', mode === 'Cash' ? 'in your hand' : 'in your bank'), x.left, x.left < 0 ? 'var(--bad)' : '') +
-      (by ? `<div>Vendor <b>${esc(by)}</b> holds the money for you${vAmt ? ` and earns <b>${fmtINR(vAmt)}</b> commission` : ''}.</div>` : '') + (toC ? `<div style="margin-top:4px">${colTxt(party, toC, cur, q, r2(q * r), x.qty, r2(x.qty * r))}</div>` : '') + (r && x.qty ? `<div style="margin-top:4px">In your reports the commission is ${fmtINR(r2(x.qty * r))}, at your last rate of ₹${fmtNum(r)}.</div>` : '') : `Enter the ${esc(cur)} amount and your commission to see the balance.`;
+    $('#mnSum').innerHTML = q ? row('Received', q) + row('Your commission (earning)', x.qty, 'var(--ok)') + row(`Balance of ${party ? esc(party) : 'the client'}${mnWho !== 'bank' ? '' : ', in your bank'}`.replace('in your bank', mode === 'Cash' ? 'in your hand' : 'in your bank'), x.left, x.left < 0 ? 'var(--bad)' : '') +
+      (by ? `<div>Vendor <b>${esc(by)}</b> holds the money for you${vAmt ? ` and earns <b>${fmtINR(vAmt)}</b> commission` : ''}.</div>` : '') + (mnWho !== 'bank' && !by && !toC ? `<div>Choose the ${mnWho} who received it.</div>` : '') + (toC ? `<div style="margin-top:4px">${colTxt(party, toC, cur, q, r2(q * r), x.qty, r2(x.qty * r))}</div>` : '') + (r && x.qty ? `<div style="margin-top:4px">In your reports the commission is ${fmtINR(r2(x.qty * r))}, at your last rate of ₹${fmtNum(r)}.</div>` : '') : `Enter the ${esc(cur)} amount and your commission to see the balance.`;
     return;
   }
   $('#mnSum').innerHTML = amt ? [
     `${party ? esc(party) : 'Client'} is credited <b>${fmtINR(amt)}</b>${cAmt ? ` and charged <b>${fmtINR(cAmt)}</b> commission (you earn)` : ''}.`,
-    by ? `Vendor <b>${esc(by)}</b> holds the ${fmtINR(amt)} for you${vAmt ? ` and earns <b>${fmtINR(vAmt)}</b> commission` : ''} – shown in Accounts payable.` : toC ? colTxt(party, toC, cur, parseFloat($('#mnQty').value) || amt, amt, 0, cAmt) : 'The money is with you.',
+    by ? `Vendor <b>${esc(by)}</b> holds the ${fmtINR(amt)} for you${vAmt ? ` and earns <b>${fmtINR(vAmt)}</b> commission` : ''} – shown in Accounts payable.` : toC ? colTxt(party, toC, cur, parseFloat($('#mnQty').value) || amt, amt, 0, cAmt) : mnWho !== 'bank' ? `Choose the ${mnWho} who received it.` : 'The money is with you.',
     cAmt || vAmt ? `Net commission to you: <b>${fmtINR(cAmt - vAmt)}</b>.` : ''].filter(Boolean).join('<br>') : 'Enter the amount to see the commission.';
 }
-['#mnMode', '#mnBy'].forEach(s => $(s).addEventListener('change', () => mnSync(true))); $('#mnDir').addEventListener('change', () => mnSync(false));
+$('#mnMode').addEventListener('change', () => mnSync(true)); $('#mnBy').addEventListener('change', () => mnSync('v')); $('#mnDir').addEventListener('change', () => mnSync(false));
 // INR receipt: the rate typed is the commission % → put it in the commission box
 $('#mnRate').addEventListener('input', () => {
   if (mnKind !== 'in' || mnCurOf() !== 'INR') return;
@@ -7557,23 +7575,23 @@ $('#mnParty').addEventListener('change', e => {
 });
 // ---------- "+ New client…" / "+ New vendor…" in the receipt: add one and come straight back to it ----------
 const QA_NEW = k => `<option value="" disabled data-qa-sep>──────────</option><option value="__new">+ New ${k}…</option>`;
-let qaFor = null, qaPrev = {};
+let qaFor = null, qaPrev = {}, qaSel = null; // qaSel: the list it was opened from
 $('#mnDlg').addEventListener('focusin', e => { if (e.target.matches('#mnParty, #mnBy')) qaPrev[e.target.id] = e.target.value; });
 $('#mnDlg').addEventListener('change', e => { // capture: runs before the list's own handlers
   if (!e.target.matches('#mnParty, #mnBy')) return;
   if (e.target.value !== '__new') { qaPrev[e.target.id] = e.target.value; return; }
   e.stopPropagation();
   e.target.value = qaPrev[e.target.id] ?? '';
-  openQuickAdd(e.target.id === 'mnParty' ? 'client' : 'vendor');
+  openQuickAdd(e.target.id === 'mnParty' ? 'client' : mnWho, e.target);
 }, true);
-function openQuickAdd(kind) {
-  qaFor = kind; const v = kind === 'vendor';
+function openQuickAdd(kind, sel) {
+  qaFor = kind; qaSel = sel; const v = kind === 'vendor';
   $('#qaTitle').textContent = v ? 'New vendor' : 'New client';
   $('#qaCodeWrap').style.display = v ? '' : 'none';
   $('#qaNameLbl').textContent = v ? 'Vendor name' : 'Client name';
   $('#qaSave').textContent = v ? 'Add vendor' : 'Add client';
   $('#qaCode').value = $('#qaName').value = $('#qaPhone').value = '';
-  $('#qaNote').textContent = v ? 'Added to Settings → Vendors and chosen as "Collected by". Set their commission there later.' : 'Added to Settings → Clients and chosen for this receipt. Commission and usual currency can be set there later.';
+  $('#qaNote').textContent = v ? 'Added to Settings → Vendors and chosen under "Received by". Set their commission there later.' : 'Added to Settings → Clients and chosen for this receipt. Commission and usual currency can be set there later.';
   $('#qaDlg').showModal(); (v ? $('#qaCode') : $('#qaName')).focus();
 }
 // put a value into a list (before the "+ New" line) and choose it, as if picked by hand
@@ -7586,9 +7604,11 @@ $('#qaSave').addEventListener('click', () => {
   const name = $('#qaName').value.trim(), phone = $('#qaPhone').value.trim();
   if (qaFor === 'client') {
     if (!name) { $('#qaName').focus(); return toast('Type the client name'); }
-    const have = settings.clients.find(x => x.toLowerCase() === name.toLowerCase());
+    const have = settings.clients.find(x => x.toLowerCase() === name.toLowerCase()), to = qaSel?.id === 'mnBy';
+    if (to && (have || name).toLowerCase() === $('#mnParty').value.toLowerCase()) { $('#qaName').focus(); return toast(`${have || name} is the client who paid – type the client who received it`); }
     if (!have) { addClientName(name); if (phone) (settings.clientPhone ||= {})[name] = phone; save(); }
-    $('#qaDlg').close(); qaPick($('#mnParty'), have || name, have || name);
+    $('#qaDlg').close(); if (to && !have) $('#mnParty').querySelector('[data-qa-sep]').insertAdjacentHTML('beforebegin', `<option value="${esc(name)}">${esc(name)}</option>`);
+    qaPick(to ? $('#mnBy') : $('#mnParty'), (to ? COL : '') + (have || name), have || name);
     toast(have ? `${have} is already a client – chosen` : `Client ${name} added`);
   } else {
     const code = $('#qaCode').value.trim();
@@ -7599,7 +7619,7 @@ $('#qaSave').addEventListener('click', () => {
       settings.vendors.push({ code, name, phone }); settings.vendors.sort((a, b) => a.code.localeCompare(b.code, undefined, { numeric: true })); save();
     }
     const v = have || settings.vendors.find(x => x.code === code);
-    $('#qaDlg').close(); qaPick($('#mnBy'), v.code, `Vendor ${v.code} – ${v.name}`);
+    $('#qaDlg').close(); qaPick($('#mnBy'), v.code, vendorLabel(v.code));
     toast(have ? `Vendor ${v.code} already exists – chosen` : `Vendor ${v.code} – ${v.name} added`);
   }
 });
@@ -7643,7 +7663,8 @@ $('#mnSave').addEventListener('click', () => {
     if (!(amount > 0)) { $('#mnRate').focus(); return toast(`Enter the value of 1 ${cur} in ₹ – asked only once`); }
   }
   if (!(amount > 0)) { (fxCur ? $('#mnQty') : $('#mnAmt')).focus(); return toast(fxCur ? `Enter the ${cur} amount and rate` : 'Enter the amount'); }
-  const byV = mnKind === 'in' ? $('#mnBy').value : '', toC = byV.startsWith(COL) ? byV.slice(COL.length) : '', toRate = parseFloat($('#mnToRate').value) || 0;
+  if (mnKind === 'in' && mnWho !== 'bank' && !$('#mnBy').value) { $('#mnBy').focus(); return toast(`Choose the ${mnWho} who received the money`); }
+  const byV = mnKind === 'in' && mnWho !== 'bank' ? $('#mnBy').value : '', toC = byV.startsWith(COL) ? byV.slice(COL.length) : '', toRate = parseFloat($('#mnToRate').value) || 0;
   if (toC) {
     if (coOf(toC) && coOf(toC) !== cur) return toast(`${toC} deals only in ${coOf(toC)} (Settings → Clients) – this receipt is in ${cur}`);
     if (fxCur && !coOf(toC) && !(toRate > 0)) { $('#mnToRate').focus(); return toast(`Enter ${toC}'s own rate for ${cur}`); }

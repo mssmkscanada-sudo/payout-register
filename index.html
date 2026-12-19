@@ -358,6 +358,8 @@
   .setrow:last-child { border-bottom: 0; }
   .setrow .lbl { width: 220px; font-weight: 600; }
   .setrow .lbl .note { font-weight: 400; display: block; }
+  #csMonths { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 8px; } #csMonths:empty { display: none; }
+  #csMonths button { padding: 4px 10px; font-size: 13px; font-weight: 600; } #csMonths button.next { border-color: var(--accent); color: var(--accent); } #csMonths button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
   .chips { display: flex; flex-wrap: wrap; gap: 6px; }
   .chip { background: #eef1f6; border-radius: 999px; padding: 3px 6px 3px 12px; display: inline-flex; align-items: center; gap: 6px; }
   .chip button { border: 0; background: none; padding: 0 4px; color: var(--muted); }
@@ -886,6 +888,7 @@
           <button id="csAll" title="One PDF for every client (or vendor) with entries in this period">PDF for all</button>
         </div></details>
       </div>
+      <div id="csMonths" class="note" role="group" aria-label="Months not recorded yet"></div>
       <div id="csLog"></div>
       <input type="range" id="csBar" min="0" max="0" value="0" hidden title="Slide to see the rest of the statement" aria-label="Scroll the statement sideways">
       <div id="csView"></div>
@@ -5482,7 +5485,7 @@ function renderStatement() {
   $('#csView').innerHTML = st ? statementHtml(st) : '';
   renderCurReport();
   if (st?.view) [$('#csFrom').value, $('#csTo').value] = [st.from, st.to];
-  siLog(c, st);
+  csMonthsDraw(c, st); siLog(c, st);
   pageFit();
 }
 // the sideways bar above the statement – only when the statement is wider than the screen
@@ -5494,10 +5497,37 @@ $('#csBar').addEventListener('input', e => { const w = $('#csView .cs'); if (w) 
 $('#csView').addEventListener('scroll', e => { if (e.target.classList?.contains('cs')) $('#csBar').value = e.target.scrollLeft; }, true);
 $('#csLog').addEventListener('toggle', () => pageFit(), true); // the list of issued statements opened or closed
 // the box above the statement: how many were issued to this client, the dates of the next one, and the list
+// the months with work, receipts or payments that are in no recorded statement, oldest first; L.late = new entries dated inside what was already sent (they go in the next statement)
+function siMonths(c, vs) {
+  const last = siLast(c, vs)?.to || '', was = siSent(c, vs), t = todayISO(), M = new Map(), L = [];
+  L.late = 0;
+  siItems(c, t, stBy(c, vs), false, vs).forEach(i => { if (!i.day || was(i.x)) return; if (i.day <= last) L.late++; else M.set(i.day.slice(0, 7), (M.get(i.day.slice(0, 7)) || 0) + 1); });
+  [...M.keys()].sort().forEach(k => {
+    const [y, m] = k.split('-'), end = ymdOf(new Date(+y, +m, 0)), first = k + '-01', next = last ? nextDay(last) : '';
+    L.push({ k, n: M.get(k), lbl: `${MONTHS[+m - 1].toUpperCase()}-${y.slice(2)}`, now: end > t, from: next > first ? next : first, to: end > t ? t : end });
+  });
+  return L;
+}
+// the statement before this one also counts when the days between the two are empty (e.g. nothing in October: November follows September)
+function siGapBase(c, from, vs) {
+  const L = siLast(c, vs), was = siSent(c, vs); if (!L || !from || from <= nextDay(L.to)) return null;
+  return siItems(c, prevDay(from), stBy(c, vs), false, vs).some(i => i.day > L.to && !was(i.x)) ? null : L;
+}
+function csMonthsDraw(c, st) {
+  const M = c && st ? siMonths(c, csSideNow() === 'v') : [], late = M.late ? `${M.late} new entr${M.late === 1 ? 'y' : 'ies'} with an earlier date will go in the next statement` : '';
+  $('#csMonths').innerHTML = !st ? '' : M.length ? `<span>Not recorded:</span>${M.map((m, i) => { const on = !st.view && st.from === m.from && st.to === m.to;
+    return `<button type="button" data-from="${m.from}" data-to="${m.to}" class="${on ? 'on' : i ? '' : 'next'}" aria-pressed="${on}" title="${ymdToDmy(m.from)} to ${ymdToDmy(m.to)} · ${m.n} entr${m.n === 1 ? 'y' : 'ies'}${i ? '' : ' · record this one first'}">${m.lbl}${m.now ? ' (so far)' : ''}</button>`; }).join('')}`
+    : siLast(c, csSideNow() === 'v') ? `<span>✓ All months recorded${late ? ` · ${late}` : ''}</span>` : '<span>No entries to record yet</span>';
+}
+$('#csMonths').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
+  siOpen = null; settings.csPeriod = 'custom'; $('#csFrom').value = b.dataset.from; $('#csTo').value = b.dataset.to; dtPair($('#csFrom')); save(); renderStatement(); });
 const siSpan = x => `${dLong(x.from)} to ${dLong(x.to)}`;
 const siBal = x => [balTxt(x.close, fmtINR), ...siQB(x.q).filter(b => Math.abs(b.q) > 0.005).map(b => `${fmtQ(b.cur, b.q)} ${b.q > 0 ? 'Due' : 'Adv.'}`)];
 function siWarn(st) {
-  const L = siLast(st.c, st.side === 'v'); if (!L || st.view || st.base) return '';
+  const vs = st.side === 'v', L = siLast(st.c, vs); if (st.view || st.base) return '';
+  const skip = st.from && !(L && st.from <= L.to) ? siMonths(st.c, vs).filter(m => m.to < st.from).map(m => m.lbl) : [];
+  if (skip.length) return `${skip.join(', ')} ${skip.length > 1 ? 'are' : 'is'} not recorded yet. If you record these dates first, ${skip.length > 1 ? 'those months' : 'that month'} will only be in the opening balance, not in a statement of ${skip.length > 1 ? 'their' : 'its'} own.`;
+  if (!L) return '';
   if (st.to && st.to <= L.to) return `These dates are already inside the statements you issued (up to ${dLong(L.to)}).`;
   if (!st.from || st.from <= L.to) return `These dates overlap Statement ${L.no} (${siSpan(L)}): entries already sent would be repeated.`;
   return `${dLong(nextDay(L.to))}${prevDay(st.from) > nextDay(L.to) ? ' to ' + dLong(prevDay(st.from)) : ''} would be in no statement. Statement ${L.no} ended on ${dLong(L.to)}.`;
@@ -5551,7 +5581,7 @@ function siAsk(sts, how) {
   const one = ok.length === 1 && ok[0];
   $('#siTitle').textContent = one ? `Are you sending this to ${one.who}?` : `Are you sending these to ${ok.length} ${vs ? 'vendors' : 'clients'}?`;
   $('#siText').innerHTML = (one ? `Statement ${(siLast(one.c, vs)?.no || 0) + 1}, ${esc(csPeriodTxt(one).replace(' · ', ' '))}.<br>` : '') + 'If yes, it is recorded, and the next statement starts with this closing balance. If you were only checking, nothing is recorded.';
-  $('#siWarn').textContent = one ? siWarn(one) : (n => n ? `${n} of them overlap, or leave a gap after, the last statement issued.` : '')(ok.filter(siWarn).length);
+  $('#siWarn').textContent = one ? siWarn(one) : (n => n ? `${n} of them overlap the last statement issued, or skip months not recorded yet.` : '')(ok.filter(siWarn).length);
   $('#siDlg').showModal();
 }
 // a statement sent before this record existed
@@ -6062,7 +6092,7 @@ function statementMessage(st, full) {
   return out.join('\n');
 }
 let csLastSt = null;
-const csFor = (c, from, to, vs) => settings.csPeriod === 'since' ? siMake(c, ...siDates(c, vs), { base: siLast(c, vs), by: stBy(c, vs) }, vs) : siMake(c, from, to, { by: stBy(c, vs) }, vs);
+const csFor = (c, from, to, vs) => settings.csPeriod === 'since' ? siMake(c, ...siDates(c, vs), { base: siLast(c, vs), by: stBy(c, vs) }, vs) : siMake(c, from, to, { base: siGapBase(c, from, vs), by: stBy(c, vs) }, vs);
 const csCurrent = () => { const [from, to] = csDates(), vs = csSideNow() === 'v', c = $('#csClient').value, v = siOpen?.c === c && siList(c, vs).find(x => x.id === siOpen.id); return !c ? null : v ? siView(c, v, vs) : csFor(c, from, to, vs); };
 $('#csSide').addEventListener('click', e => { if (e.target.dataset.s) { siOpen = null; settings.csSide = e.target.dataset.s; save(); renderStatement(); } });
 $('#csBy').addEventListener('change', e => { const c = $('#csClient').value, K = csSideNow() === 'v' ? 'vStBy' : 'stBy'; siOpen = null; if (e.target.value) (settings[K] ||= {})[c] = 'recv'; else delete settings[K]?.[c]; save(); renderStatement(); });

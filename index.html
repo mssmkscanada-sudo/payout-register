@@ -362,6 +362,8 @@
   .setrow .lbl { width: 220px; font-weight: 600; }
   .setrow .lbl .note { font-weight: 400; display: block; }
   #csMonths { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 8px; } #csMonths:empty { display: none; }
+  .mBar:not([hidden]) { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; } .mBar button { padding: 4px 10px; font-size: 13px; font-weight: 600; white-space: nowrap; flex: none; } .mBar button i { font-style: normal; font-weight: 400; opacity: .75; } .mBar button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+  @media (max-width: 599.98px) { .mBar:not([hidden]) { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; } }
   #csMonths button { padding: 4px 10px; font-size: 13px; font-weight: 600; } #csMonths button.next { border-color: var(--accent); color: var(--accent); } #csMonths button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
   #emBox { position: fixed; z-index: 60; max-width: calc(100vw - 8px); max-height: 264px; overflow: auto; background: #fff; color: #1a1f2b; border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 8px 24px rgba(0, 0, 0, .18); padding: 4px; font-size: 14px; } #emBox[hidden] { display: none; }
   #emBox div { padding: 8px 10px; border-radius: 6px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } #emBox div:hover, #emBox div.on { background: #e3ebff; }
@@ -832,6 +834,7 @@
       <select id="fCompany"></select>
       <select id="fStatus"></select>
     </div>
+    <div class="mBar" id="regMonths" role="group" aria-label="Months of this client" hidden></div>
     <div class="toolbar oneLine" id="selBar" style="display:none">
       <b id="assignInfo"></b>
       <button id="selClear" title="Untick all and show the filters again">Clear</button>
@@ -1011,6 +1014,7 @@
       </div></details>
     </div>
     <p class="note helpBox" id="arHelp" hidden><b>Verification:</b> a new receipt waits as <b>To verify</b> and is not counted anywhere yet. Check it against your bank / wallet and click <b>Verify</b> – it is then credited to the client and settles their Accounts Payable entries, oldest first (they show <b>Client paid</b>).<br>Every receipt is credited to the client on its date, in rupees. For USDT and other currencies enter the quantity and the rate – the rupee amount is worked out. Receipts also show in Accounts and in the client's ledger.</p>
+    <div class="mBar" id="arMonths" role="group" aria-label="Months of this client" hidden></div>
     <div class="lineStats" id="arStats"></div>
     <div data-art="rec">
     <div class="tablewrap" id="arRecWrap">
@@ -2171,6 +2175,7 @@ function goRegister(filters, toMode = 'daybook') {
   $('#fCur').dataset.want = filters.cur ?? ''; // a currency picked earlier does not stay on
   $('#fBank').dataset.want = ''; $('#fPay').value = '';
   $('#search').value = '';
+  dbMon = ''; MBS.db.back = null;
   apAll = toMode !== 'daybook'; // the link's entries may be of any date
   mode = toMode; // already set, so route() keeps these filters
   if (location.hash !== '#' + toMode) location.hash = '#' + toMode; else route();
@@ -2945,6 +2950,53 @@ $('#apPer').addEventListener('change', e => {
   settings[kp] = v; apAll = false; save(); renderRegister(); });
 ['#apFrom', '#apTo'].forEach(s => $(s).addEventListener('change', () => { const [kp, kd] = perK(); settings[kp] = 'custom'; settings[kd] = [$('#apFrom').value, $('#apTo').value]; apAll = false; save(); renderRegister(); }));
 $('#payStats').addEventListener('click', e => { if (!e.target.closest('#payNoUtr')) return; apAll = true; $('#fStatus').dataset.want = 'noutr'; renderRegister(); });
+// ----- month buttons once a client is chosen: Day Book (work received), Accounts Payable (its Date type), Accounts Receivable (date received) -----
+// a month sets the period of the page; the Day Book has no period, its month is dbMon. c: the client the row was last made for; back: the period left because that client had nothing in it
+var dbMon = '';
+const MBS = { ar: { c: '', back: null }, ap: { c: '', back: null }, db: { c: '', back: null } };
+const mbEnd = k => ymdOf(new Date(+k.slice(0, 4), +k.slice(5), 0)), mbLbl = k => `${MONTHS[+k.slice(5) - 1].toUpperCase()} ${k.slice(2, 4)}`;
+// the month two dates stand for: 'YYYY-MM' · '' all dates · null other dates
+function mbOf([f, t]) { if (!f && !t) return ''; const k = (f || '').slice(0, 7); return k && f === k + '-01' && (t === mbEnd(k) || (t === todayISO() && t.slice(0, 7) === k)) ? k : null; }
+function mbGet(pg) { return pg === 'db' ? { p: dbMon } : pg === 'ar' ? { p: settings.arPeriod, d: [$('#arFrom').value, $('#arTo').value] } : { p: settings.apPeriod, d: settings.apDates }; }
+function mbSet(pg, x) {
+  if (pg === 'db') dbMon = x.p;
+  else if (pg === 'ar') { settings.arPeriod = x.p; if (x.p === 'custom') [$('#arFrom').value, $('#arTo').value] = x.d; }
+  else { settings.apPeriod = x.p; if (x.p === 'custom') settings.apDates = x.d; apAll = false; }
+}
+// draws the row; true = the period was changed (the client has nothing in that month), so the page is drawn again. days: the day of every entry listed, of any date
+function mbDraw(pg, sel, c, per, days, off) {
+  const el = $(sel), s = MBS[pg], was = el.innerHTML; if (off) { el.hidden = true; return false; }
+  const M = new Map(); if (c) days.forEach(d => { if (d) M.set(d.slice(0, 7), (M.get(d.slice(0, 7)) || 0) + 1); });
+  const m = mbOf(per), all = { p: pg === 'db' ? '' : 'all' };
+  if (pg === 'db' && !c) { dbMon = ''; s.back = null; }
+  if (s.c !== c) {
+    s.c = c; const b = m === '' ? s.back : null, want = b ? b.m : m; s.back = null;
+    if (c && want && !M.has(want)) { s.back = b || { m, x: mbGet(pg) }; if (m) { mbSet(pg, all); return true; } }
+    else if (b) { mbSet(pg, b.x); return true; }
+  }
+  if (pg === 'db' && m && !M.has(m)) { dbMon = ''; return true; } // the last open entry of the month was finished, or another filter leaves nothing in it
+  el.hidden = !c || !M.size;
+  if (el.hidden) { el.innerHTML = ''; return false; }
+  if (m && !M.has(m)) M.set(m, 0);
+  const html = `<button type="button" data-m=""${m === '' ? ' class="on"' : ''} aria-pressed="${m === ''}">All months</button>` + [...M.keys()].sort().map(k => `<button type="button" data-m="${k}"${k === m ? ' class="on"' : ''} aria-pressed="${k === m}" title="${M.get(k)} entr${M.get(k) === 1 ? 'y' : 'ies'} in ${mbLbl(k)}">${mbLbl(k)} <i>(${M.get(k)})</i></button>`).join('');
+  if (html !== was) { el.innerHTML = html; const on = el.querySelector('.on'); if (on && el.scrollWidth > el.clientWidth) el.scrollLeft += on.getBoundingClientRect().left - el.getBoundingClientRect().left - 60; }
+  el.dataset.late = [...days].some(d => d > todayISO()) ? '1' : '';
+  return false;
+}
+function mbReg() { // Day Book and Accounts Payable share the row
+  const c = $('#fClient').value, q = !!$('#search').value.trim();
+  if (mode === 'payable') return mbDraw('ap', '#regMonths', c, apDates(), c && !q ? payableLines(['', '']).map(payDay) : [], q);
+  if (mode === 'daybook') return mbDraw('db', '#regMonths', c, dbMon ? [dbMon + '-01', mbEnd(dbMon)] : ['', ''], c && !q ? filtered(true).map(receivedDay) : [], q);
+  $('#regMonths').hidden = true; return false;
+}
+[['#regMonths', () => mode === 'payable' ? 'ap' : 'db', () => renderRegister()], ['#arMonths', () => 'ar', () => renderReceivable()]].forEach(([s, pg, draw]) => $(s).addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const k = pg(), m = b.classList.contains('on') ? '' : b.dataset.m, d = [m + '-01', m && mbEnd(m)]; MBS[k].back = null;
+  const p = m && !b.parentNode.dataset.late && ['month', 'lastmonth'].find(x => mbOf(periodDates(x)) === m); // the same choice as in the period list
+  mbSet(k, k === 'db' ? { p: m } : !m ? { p: 'all' } : p ? { p } : { p: 'custom', d });
+  if (k !== 'db') save(); draw();
+  const same = document.querySelector(`${s} button[data-m="${m}"]`); if (same) same.focus({ preventScroll: true });
+}));
 function payableLines(per = apDates()) {
   const [pf, pt] = per, q = srch($('#search').value), fc = $('#fClient').value, fr = $('#fRecv').value, fs = $('#fStatus').value, fv = $('#fVendor').value,
     fb = $('#fBank').value, fpm = $('#fPay').value, fcu = $('#fCur').value;
@@ -3021,7 +3073,7 @@ function payShow(t) {
   const tick = ent && !pay && !!document.querySelector('.sel:checked'); // ticked entries: their tools take the place of the filters
   document.querySelectorAll('#payTabs button, #lgTabs button').forEach(b => b.classList.toggle('on', b.dataset.t === payTab));
   show('#payTabs', pay); show('#lgTabs', led); show('#ledgerTop', led && !ent); show('#payBalBox', pay && !ent);
-  show('#regSrch', ent); show('#regBar', ent && !tick); show('#selBar', tick); show('#payStats', ent); show('#payWrap', ent && pay); show('#regWrap', ent && !pay); show('#regNote', ent);
+  show('#regSrch', ent); show('#regBar', ent && !tick); show('#regMonths', ent && !tick); show('#selBar', tick); show('#payStats', ent); show('#payWrap', ent && pay); show('#regWrap', ent && !pay); show('#regNote', ent);
   apShow(); pageFit();
 }
 // what differs between the three pages that share this section
@@ -3432,6 +3484,7 @@ const HELP_Q = [
   ['Why does the app say “no commission set”?', ['It lists clients who have entries but no commission. Click <b>Set commission</b> and type the %.', 'If you don’t charge a client, choose <b>No commission needed</b> and the alert stops for them.', 'Setting the % there does not change paid entries. Use the button in the last column to add it to them.']],
   ['Why is a paid entry not counted?', ['It has no UTR or remarks yet. Click <b>Update UTR now</b> in the bar at the top, or <b>Add UTR…</b> in Accounts Payable.', 'Cash payments do not need a UTR.']],
   ['How do I check a client’s or vendor’s account with them?', ['In <a href="#reports">Reports</a>, choose the client or vendor and the dates, then click <b>Pending entries</b>, beside Statement. You can also click a grey pending line on the statement, or the yellow line above it.', '<b>Accounts Receivable</b> lists receipts you have not verified. <b>Accounts Payable</b> lists payments without a UTR and work still to be paid. You can verify, add the UTR, mark it Done or enter what is missing there: <b>+ Receipt from client</b>, or <b>+ New entry</b> for a payout.', 'The line at the top shows the balance now, and the balance once the listed entries are confirmed. This list is never in the files or messages you send.']],
+  ['How do I see one month of a client?', ['In the Day Book, Accounts Payable or Accounts Receivable, choose the client. A button for each month with entries appears, e.g. <b>DEC 26 (8)</b>. Click it to see only that month; click it again, or <b>All months</b>, to see everything.', 'Accounts Receivable goes by the date received, the Day Book by the date the work was received, and Accounts Payable by the date type chosen there.']],
   ['How do I change a date?', ['Go to <a href="#settings/danger">Settings → Edit / Delete</a>, tick the entries and click <b>Change date of ticked…</b>.', 'Choose which date to change, choose the new date and type <b>EDIT</b>.']],
   ['Why does a date show a strange year, like 46272?', ['Excel keeps dates as numbers, and an older upload saved that number as the year. Click <b>Correct dates</b> in the bar at the top, check the dates and click <b>Correct</b>.', 'New uploads read these dates correctly. The upload window shows the dates it found, so you can check them first.']],
   ['Where are my exported files, and how are they named?', ['Every file is named <b>Report name - Client or vendor - Start date to End date</b>. Your own copies end with <b>(INTERNAL)</b>.', 'In Settings → Report files, click <b>Choose folder…</b> once. The app then sorts every export into Clients, Vendors and Internal (do not send). Without a folder, files go to Downloads.']],
@@ -3461,11 +3514,13 @@ function filtered(allDates) {
   const [pf, pt] = mode === 'ledger' && !allDates ? apDates() : ['', ''];
   const q = srch($('#search').value);
   const fcu = $('#fCur').value, fc = $('#fClient').value, fr = $('#fRecv').value, fs = $('#fStatus').value, fb = $('#fBank').value, fpm = $('#fPay').value, fv = $('#fVendor').value, fa = $('#fAge').value;
+  const dm = mode === 'daybook' && !allDates && fc && !q ? dbMon : ''; // the month chosen in the Day Book
   return data.filter(r => {
     // Day Book = all open work (assigned or not); Accounts Payable = work a vendor has confirmed paying (Done or parts);
     // Ledger = closed entries
     if (mode === 'payable') { if (!payEvents(r).some(h => h.vendor ?? r.vendor)) return false; }
     else if (mode === 'ledger' ? isOpen(r) : !isOpen(r)) return false; // Day Book: open work only (pending, part paid, returned) – once paid it moves to Accounts Payable
+    if (dm && receivedDay(r).slice(0, 7) !== dm) return false;
     if (fa && mode === 'daybook' && ageBucket(r) !== fa) return false;
     if (mode === 'ledger') {
       const fco = $('#fCompany').value, day = byRecv() ? receivedDay(r) : closedDay(r);
@@ -3595,6 +3650,7 @@ function renderRegister() {
     settings.clients.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
   $('#assignClient').value = settings.clients.includes(ac) ? ac : '';
   $('#waFiltered').style.display = $('#waRemind').style.display = vendorBy(fv.value) && daybook ? '' : 'none';
+  if (mbReg()) return renderRegister();
   if (payable) return renderPayable();
 
   const rows = filtered();
@@ -5863,7 +5919,7 @@ function siMonths(c, vs) {
   siItems(c, t, stBy(c, vs), false, vs).forEach(i => { if (!i.day || was(i.x)) return; if (i.day <= last) L.late++; else M.set(i.day.slice(0, 7), (M.get(i.day.slice(0, 7)) || 0) + 1); });
   [...M.keys()].sort().forEach(k => {
     const [y, m] = k.split('-'), end = ymdOf(new Date(+y, +m, 0)), first = k + '-01', next = last ? nextDay(last) : '';
-    L.push({ k, n: M.get(k), lbl: `${MONTHS[+m - 1].toUpperCase()}-${y.slice(2)}`, now: end > t, from: next > first ? next : first, to: end > t ? t : end });
+    L.push({ k, n: M.get(k), lbl: `${MONTHS[+m - 1].toUpperCase()} ${y.slice(2)}`, now: end > t, from: next > first ? next : first, to: end > t ? t : end });
   });
   return L;
 }
@@ -6830,7 +6886,7 @@ function printList(s) {
 // filters shown on the Day Book / Payable page, as one line (the search may hold a vendor's or another client's name: only on your own copy)
 function regFilterText(copy) {
   const sel = s => { const o = $(s).selectedOptions?.[0]; return $(s).value && o ? o.text : ''; };
-  return [sel('#fClient'), sel('#fCur'), sel('#fRecv'), copy === 'client' ? '' : sel('#fVendor'), sel('#fStatus'), sel('#fBank'), sel('#fPay'), copy === 'internal' && $('#search').value.trim() && `"${$('#search').value.trim()}"`].filter(Boolean).join(' · ');
+  return [sel('#fClient'), mode === 'daybook' && dbMon && $('#fClient').value && !$('#search').value.trim() && mbLbl(dbMon), sel('#fCur'), sel('#fRecv'), copy === 'client' ? '' : sel('#fVendor'), sel('#fStatus'), sel('#fBank'), sel('#fPay'), copy === 'internal' && $('#search').value.trim() && `"${$('#search').value.trim()}"`].filter(Boolean).join(' · ');
 }
 // ---------- Who a file is for: your margin is never shown to a client or a vendor ----------
 //  client copy: no vendor, no vendor commission, no margin       vendor copy: no client commission, no client rate, no margin; amounts at the vendor's rate
@@ -7807,8 +7863,8 @@ $('#mnSave').addEventListener('click', () => {
 const AR_MODES = ['E-Transfer', 'Cash', 'Cheque', 'USDT', 'Other currency'];
 let arLast = [], arHeld = null; // arHeld: the dates chosen before a search – a search looks at all dates
 const arQ = () => arTab === 'rec' ? $('#arSearch').value.trim() : ''; // the search is for the receipts
-function arFiltered() {
-  const from = $('#arFrom').value, to = $('#arTo').value, c = $('#arClient').value, md = $('#arMode').value, by = $('#arBy').value, q = srch(arQ()), cu = $('#arCur').value;
+function arFiltered(from = $('#arFrom').value, to = $('#arTo').value) {
+  const c = $('#arClient').value, md = $('#arMode').value, by = $('#arBy').value, q = srch(arQ()), cu = $('#arCur').value;
   return money.filter(m => m.kind === 'in' && (!from || m.on >= from) && (!to || m.on <= to) && (!c || m.party === c) && (!cu || (fxOf(m)?.cur || 'INR') === cu) &&(!md || (m.mode || 'E-Transfer') === md)
     && (!by || (by === '-' ? !m.collector && !m.toClient : by.startsWith(COL) ? m.toClient === by.slice(COL.length) : m.collector === by)) && (!$('#arVer').value || ($('#arVer').value === 'no') === !verified(m)) && (!q || q.hit({ t: [m.party, m.mode || 'E-Transfer', moneyMode(m), fxOf(m)?.cur || 'INR', m.ref, m.note, m.by, colWho(m), bkName(m.bank)], a: [m.amount, fxOf(m)?.qty], d: [m.on] })))
     .sort((a, b) => b.on.localeCompare(a.on) || String(b.at || '').localeCompare(String(a.at || '')));
@@ -7826,6 +7882,8 @@ function renderReceivable() {
   keep('#arClient', '<option value="">All clients</option>' + clients.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join(''));
   keep('#arCur', '<option value="">All currencies</option>' + [...new Set(['INR', ...money.filter(m => m.kind === 'in').map(m => fxOf(m)?.cur || 'INR')])].sort((a, b) => (a === 'INR') - (b === 'INR') || a.localeCompare(b)).map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join(''));
   keep('#arBy','<option value="">Collected by anyone</option><option value="-">You</option>' + settings.vendors.map(v => `<option value="${esc(v.code)}">Vendor ${esc(v.code + ' – ' + v.name)}</option>`).join('') + [...new Set(money.map(m => m.toClient).filter(Boolean))].sort().map(c => `<option value="${esc(COL + c)}">Client ${esc(c)}</option>`).join(''));
+  { const c = $('#arClient').value, cu = $('#arCur').value;
+    if (mbDraw('ar', '#arMonths', c, [$('#arFrom').value, $('#arTo').value], !c || sq ? [] : arTab === 'back' ? money.filter(m => m.kind === 'ret' && !m.col && m.party === c && (!cu || (fxOf(m)?.cur || 'INR') === cu)).map(m => m.on) : arFiltered('', '').map(m => m.on), sq)) return renderReceivable(); }
   const ms = arLast = arFiltered();
   const tot = a => r2(a.reduce((s, m) => s + m.amount, 0));
   // totals per mode; foreign quantities per currency

@@ -4539,9 +4539,9 @@ function exportClientReport(p, kind) {
   const rows = [...p.rows].sort((a, b) => (p.client ? 0 : String(a.client).localeCompare(String(b.client))) || (p.dt === 'done' ? dayKey(a.doneOn).localeCompare(dayKey(b.doneOn)) : 0) || dayKey(a.workReceivedOn).localeCompare(dayKey(b.workReceivedOn)) || (+a.sno || 0) - (+b.sno || 0));
   if (!rows.length) return toast('No entries in this report');
   const withFx = rows.some(isFxEntry), base = clRpBase(p), title = base, allC = !p.client; // all clients: a CLIENT column first
-  const HEAD = [...(allC ? ['CLIENT'] : []), 'ORDER', 'RECEIVED', 'NAME', 'ACCOUNT', 'IFSC', 'AMOUNT', ...(withFx ? ['CURRENCY'] : []), 'STATUS', 'DONE ON', 'UTR'];
-  const AMT = 5 + allC, ACC = 3 + allC;
-  const body = rows.map(r => [...(allC ? [r.client || ''] : []), r.orderNumber || '', r.workReceivedOn || '', r.name || '', payModeOf(r) === 'upi' ? 'UPI ' + (r.upi || '') : payModeOf(r) === 'cash' ? 'CASH' : String(r.accountNumber || ''),
+  const HEAD = [...(allC ? ['CLIENT'] : []), 'ORDER', 'NAME', 'ACCOUNT', 'IFSC', 'AMOUNT', ...(withFx ? ['CURRENCY'] : []), 'STATUS', 'DONE ON', 'UTR'];
+  const AMT = 4 + allC, ACC = 2 + allC; // the received date is not printed, also when the report goes by it
+  const body = rows.map(r => [...(allC ? [r.client || ''] : []), r.orderNumber || '', r.name || '', payModeOf(r) === 'upi' ? 'UPI ' + (r.upi || '') : payModeOf(r) === 'cash' ? 'CASH' : String(r.accountNumber || ''),
     payModeOf(r) === 'bank' ? r.ifsc || '' : '', r.amount, ...(withFx ? [isFxEntry(r) ? `${r.cur} ${fmtNum(+r.fxAmt)}` : 'INR'] : []), STATUS[statusOf(r)].label,
     r.doneOn ? fmtDate(new Date(r.doneOn)) : '', clRpUtr(r)]);
   const rsS = v => 'Rs. ' + Number(v || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -4550,14 +4550,14 @@ function exportClientReport(p, kind) {
   const sumRows = [['Total entries', rows.length], ['Total amount', rsS(sum(rows))], ...Object.entries(fxT).map(([c, q]) => [`Total in ${c}`, `${c} ${fmtNum(r2(q))}`]),
     ['Done', `${paid.length} · ${rsS(sum(paid))}`], ['Pending', `${open.length} · ${rsS(open.reduce((s, r) => s + remaining(r), 0))}`],
     ...(allC ? [['Clients', [...new Set(rows.map(r => r.client))].length]] : []),
-    [p.dt === 'done' ? 'Date completed' : 'Date received', p.made ? (p.first === p.last ? ymdToDmy(p.first) : `${ymdToDmy(p.first)} to ${ymdToDmy(p.last)}`) : ymdToDmy(p.assignDate)]];
+    ['Dates', p.made ? (p.first === p.last ? ymdToDmy(p.first) : `${ymdToDmy(p.first)} to ${ymdToDmy(p.last)}`) : ymdToDmy(p.assignDate)]];
   // total work at the top, on the left: one line per currency, then the total
   const BC = clRpByCur(rows), en = n => `${n} entr${n === 1 ? 'y' : 'ies'}`;
   const topRows = [['TOTAL WORK'], ...BC.map(x => x.cur === 'INR' ? ['INR', en(x.n), rsS(x.amt)] : [x.cur, en(x.n), `${x.cur} ${fmtNum(x.q)}`, `= ${rsS(x.amt)}`]), ['Total', en(rows.length), rsS(sum(rows))], []];
   if (kind === 'xlsx') {
     if (typeof XLSX === 'undefined') return toast('The Excel tool could not load – check the internet connection and reload');
     const ws = XLSX.utils.aoa_to_sheet([[title], ...topRows, HEAD, ...body, [], ['SUMMARY'], ...sumRows]);
-    ws['!cols'] = [...(allC ? [12] : []), 16, 12, 30, 24, 14, 14, ...(withFx ? [16] : []), 14, 14, 24].map(w => ({ wch: w }));
+    ws['!cols'] = [...(allC ? [12] : []), 16, 30, 24, 14, 14, ...(withFx ? [16] : []), 14, 14, 24].map(w => ({ wch: w }));
     const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Sheet1'); saveXlsx(wb, base + '.xlsx');
   } else if (kind === 'csv') {
     const q = c => { const s = String(c ?? ''); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
@@ -4866,8 +4866,8 @@ function clientStatement(c, from, to, o = {}) {
     const sub = [payTo(r), r.orderNumber && 'Order ' + r.orderNumber, rateTxt, e.ev.ref && 'UTR ' + e.ev.ref, late(e.day)].filter(Boolean).join(' · ');
     // the commission sits on the entry's own line (amount, then "+ Comm", like the currency amount); the line counts amount + commission
     const cmm = r2(e.cComm || 0);
-    if (!e.rev) lines.push({ day: e.day, on: e.ev.on, note: `Paid to ${r.name}${e.part ? ' (part payment)' : ''}`, sub, rcv: receivedDay(r), chg: r2(e.amount + cmm), amt: e.amount, comm: cmm, chgQ: qc ? e.cad + e.cadComm : 0, amtQ: qc ? e.cad : 0, qc, work: true, e });
-    else lines.push({ day: e.day, on: e.ev.on, note: `Returned by bank – ${r.name} (amount${cmm ? ' and commission' : ''} added back)`, sub: [sub, e.ev.note].filter(Boolean).join(' · '), rcv: receivedDay(r), pay: r2(-e.amount - cmm), amt: -e.amount, comm: -cmm, payQ: qc ? -e.cad - e.cadComm : 0, amtQ: qc ? -e.cad : 0, qc, work: true, e });
+    if (!e.rev) lines.push({ day: e.day, on: e.ev.on, note: `Paid to ${r.name}${e.part ? ' (part payment)' : ''}`, sub, chg: r2(e.amount + cmm), amt: e.amount, comm: cmm, chgQ: qc ? e.cad + e.cadComm : 0, amtQ: qc ? e.cad : 0, qc, work: true, e });
+    else lines.push({ day: e.day, on: e.ev.on, note: `Returned by bank – ${r.name} (amount${cmm ? ' and commission' : ''} added back)`, sub: [sub, e.ev.note].filter(Boolean).join(' · '), pay: r2(-e.amount - cmm), amt: -e.amount, comm: -cmm, payQ: qc ? -e.cad - e.cadComm : 0, amtQ: qc ? -e.cad : 0, qc, work: true, e });
   });
   M.filter(m => isIn(m.on, m)).forEach(m => {
     const f = fxOf(m), qc = f ? f.cur : '';
@@ -4912,8 +4912,8 @@ function vendorStatement(v, from, to) {
   E.filter(e => inP(e.day)).forEach(e => {
     const r = e.r, qc = e.cur && e.rate ? e.cur : '', cmm = r2(e.vComm || 0);
     const sub = [payTo(r), (r.vendorOrder || r.orderNumber) && 'Order ' + (r.vendorOrder || r.orderNumber), qc ? `rate ${fmtNum(vRateOf(r))}` : '', e.ev.ref && 'UTR ' + e.ev.ref].filter(Boolean).join(' · ');
-    if (!e.rev) lines.push({ day: e.day, on: e.ev.on, note: `Paid to ${r.name}${e.part ? ' (part payment)' : ''}`, sub, rcv: receivedDay(r), chg: r2(e.vAmount + cmm), amt: e.vAmount, comm: cmm, amtQ: qc ? e.cad : 0, qc, work: true });
-    else lines.push({ day: e.day, on: e.ev.on, note: `Returned by bank – ${r.name}`, sub: [sub, e.ev.note].filter(Boolean).join(' · '), rcv: receivedDay(r), pay: r2(-e.vAmount - cmm), amt: -e.vAmount, comm: -cmm, amtQ: qc ? -e.cad : 0, qc, work: true });
+    if (!e.rev) lines.push({ day: e.day, on: e.ev.on, note: `Paid to ${r.name}${e.part ? ' (part payment)' : ''}`, sub, chg: r2(e.vAmount + cmm), amt: e.vAmount, comm: cmm, amtQ: qc ? e.cad : 0, qc, work: true });
+    else lines.push({ day: e.day, on: e.ev.on, note: `Returned by bank – ${r.name}`, sub: [sub, e.ev.note].filter(Boolean).join(' · '), pay: r2(-e.vAmount - cmm), amt: -e.vAmount, comm: -cmm, amtQ: qc ? -e.cad : 0, qc, work: true });
   });
   money.filter(m => m.kind === 'out' && m.party === v && inP(m.on)).forEach(m => lines.push({ day: m.on, on: m.on + 'T23:59', note: m.dir === 'from' ? 'Money from you' : `Payment to you – ${moneyMode(m).split(' · ')[0]}`,
     sub: [m.ref, m.note].filter(Boolean).join(' · '), pay: m.dir === 'from' ? -m.amount : m.amount }));
@@ -4942,8 +4942,6 @@ function stWork(es, amtOf) {
   const curs = Object.keys(by).filter(c => by[c].n || Math.abs(by[c].amt) > 0.005).sort((a, b) => (b === 'INR') - (a === 'INR') || a.localeCompare(b)); // INR first
   return { n, amt, by, curs };
 }
-// the small text under a statement line, with the day the work came in (the line's own date is the day it was completed); WhatsApp keeps the short text
-const stSub = l => [l.sub, l.rcv && `Work received ${ymdToDmy(l.rcv)}`].filter(Boolean).join(' · ');
 const workCurTxt = (w, c) => c === 'INR' ? `INR ${fmtINR(w.by[c].amt)}` : `${fmtQ(c, w.by[c].q)} (${fmtINR(w.by[c].amt)})`;
 // labels: a client statement, or a vendor statement (the vendor sees only their own figures)
 const stL = st => st.side === 'v'
@@ -4957,7 +4955,7 @@ function coOf(c) { return (c && settings.onlyCur?.[c]) || ''; }
 function coStmt(st) { // balance: + = held for the client, − = due from the client
   const K = coOf(st.c), x = (st.curs || []).find(k => k.cur === K) || { openQ: 0 }, fxT = new RegExp(`^[\\d,.]+ ${K}( @.*)?$|^rate `); let b = -x.openQ;
   const rows = st.lines.filter(l => l.qc === K).map(l => { const inn = r2(l.payQ || 0), out = r2(l.chgQ || 0); b = r2(b + inn - out);
-    return { day: l.day, rcv: l.rcv, note: l.note, sub: String(l.sub || '').split(' · ').filter(t => t && !fxT.test(t)).join(' · '), inn, out, bal: b }; });
+    return { day: l.day, note: l.note, sub: String(l.sub || '').split(' · ').filter(t => t && !fxT.test(t)).join(' · '), inn, out, bal: b }; });
   const S = k => r2(rows.reduce((s, r) => s + r[k], 0)); return { K, open: r2(-x.openQ), rows, inn: S('inn'), out: S('out'), close: r2(b), other: st.lines.filter(l => l.qc !== K && !l.adj).length };
 }
 const coBal = (v, K) => Math.abs(v) < 0.005 ? 'Settled' : `${pdfNum(Math.abs(v))} ${K} ${v > 0 ? 'held for you' : 'due from you'}`;
@@ -4969,14 +4967,14 @@ function coHtml(st) {
     <div class="cs-cards"><div class="cs-card net${x.close > 0.005 ? ' adv' : ''}" style="grid-column:1 / -1"><div class="k">Balance</div><div class="v">${esc(coBal(x.close, x.K))}</div><div class="s">As of ${dLong(st.to || todayISO())}</div></div></div>
     <table><thead><tr><th style="width:110px">Date</th><th>Details</th><th class="n">In ${esc(x.K)}</th><th class="n">Out ${esc(x.K)}</th><th class="n">Balance ${esc(x.K)}</th></tr></thead><tbody>
       <tr class="bd"><td>${st.from ? dLong(st.from) : ''}</td><td>${esc(obLbl(st))}</td><td></td><td></td><td class="n">${sg(x.open)}</td></tr>
-      ${x.rows.map(l => `<tr><td>${dLong(l.day)}</td><td>${esc(l.note)}${stSub(l) ? `<div class="sub">${esc(stSub(l))}</div>` : ''}</td><td class="n">${n(l.inn)}</td><td class="n">${n(l.out)}</td><td class="n">${sg(l.bal)}</td></tr>`).join('')}
+      ${x.rows.map(l => `<tr><td>${dLong(l.day)}</td><td>${esc(l.note)}${l.sub ? `<div class="sub">${esc(l.sub)}</div>` : ''}</td><td class="n">${n(l.inn)}</td><td class="n">${n(l.out)}</td><td class="n">${sg(l.bal)}</td></tr>`).join('')}
       <tr class="bd"><td></td><td>Balance carried down</td><td class="n">${n(x.inn)}</td><td class="n">${n(x.out)}</td><td class="n">${sg(x.close)}</td></tr></tbody></table></div>
     ${x.other ? `<p class="note" style="color:var(--warn)">${x.other} line(s) of ${esc(st.c)} in another currency are not in this ${esc(x.K)} statement. (Only you see this note.)</p>` : ''}`;
 }
 function coSpec(st) {
   const x = coStmt(st), [from, to] = csSpan(st), n = v => v ? pdfNum(v) : '', sg = v => v < -0.005 ? `(${pdfNum(-v)})` : pdfNum(Math.abs(v));
   return { title: stL(st).title, client: st.c, from, to, sub: `Amounts in ${x.K}`, file: csName(st), right: [2, 3, 4], head: ['Date', 'Details', `In ${x.K}`, `Out ${x.K}`, `Balance ${x.K}`],
-    body: [[st.from ? ymdToDmy(st.from) : '', obLbl(st), '', '', sg(x.open)], ...x.rows.map(l => [ymdToDmy(l.day), [l.note, stSub(l)].filter(Boolean).join(' · '), n(l.inn), n(l.out), sg(l.bal)])],
+    body: [[st.from ? ymdToDmy(st.from) : '', obLbl(st), '', '', sg(x.open)], ...x.rows.map(l => [ymdToDmy(l.day), [l.note, l.sub].filter(Boolean).join(' · '), n(l.inn), n(l.out), sg(l.bal)])],
     foot: ['', `Balance carried down – ${coBal(x.close, x.K)}`, n(x.inn), n(x.out), sg(x.close)] };
 }
 function coMessage(st, full) {
@@ -5009,7 +5007,7 @@ function statementHtml(st) {
     </div>
     <table><thead><tr><th style="width:110px">Date</th><th>Details</th><th class="n pay">${L.pay} (${st.nPay})<br>${fmtINR(st.paid)}${kq('paidQ')}</th><th class="n cr">${L.chg} (${st.nChg})<br>${fmtINR(st.chg)}${kq('chgQ')}</th>${bt ? '<th class="n">Balance</th>' : ''}</tr></thead><tbody>
       ${bd(obLbl(st), 'open', st.from)}
-      ${st.lines.map(l => `<tr><td>${dLong(l.day)}</td><td>${esc(l.note)}${stSub(l) ? `<div class="sub">${esc(stSub(l))}</div>` : ''}</td><td class="n pay">${l.pay ? lc(l) : ''}</td><td class="n cr">${l.chg ? lc(l) : ''}</td>${bt ? `<td class="n bal">${esc(balCell(st, l, fmtINR, '\n')).replace(/\n/g, '<br>')}</td>` : ''}</tr>`).join('')
+      ${st.lines.map(l => `<tr><td>${dLong(l.day)}</td><td>${esc(l.note)}${l.sub ? `<div class="sub">${esc(l.sub)}</div>` : ''}</td><td class="n pay">${l.pay ? lc(l) : ''}</td><td class="n cr">${l.chg ? lc(l) : ''}</td>${bt ? `<td class="n bal">${esc(balCell(st, l, fmtINR, '\n')).replace(/\n/g, '<br>')}</td>` : ''}</tr>`).join('')
       || `<tr><td colspan="${bt ? 5 : 4}" class="note" style="text-align:center">Nothing in this period</td></tr>`}
       ${bd('Balance carried down', 'close')}
       ${st.pw?.lines?.length ? `<tr><td colspan="${bt ? 5 : 4}" style="background:#f3f4f6; text-align:center; font-weight:700; color:#555">Pending entries (not paid yet)</td></tr>` +
@@ -5536,7 +5534,7 @@ function statementPdf(st) {
   }
   doc.autoTable({ startY: tY, margin: { left: 36, right: 36 },
     head: [['Date', 'Details', `${SL.pay} (${st.nPay})\n${rs(st.paid)}${kq('paidQ')}`, `${SL.chg} (${st.nChg})\n${rs(st.chg)}${kq('chgQ')}`, ...(bt ? ['Balance'] : [])]],
-    body: [...bb(obLbl(st), 'open', st.from), ...(st.lines.length ? st.lines.map(l => [dLong(l.day), (l.note + (stSub(l) ? '\n' + stSub(l) : '')).replace(/₹/g, 'Rs. '), l.pay ? lineChg(l, rsS, '\n') : '', l.chg ? lineChg(l, rsS, '\n') : '', ...(bt ? [balCell(st, l, rs, '\n')] : [])]) : [['', 'Nothing in this period', '', '']]), ...bb('Balance carried down', 'close'),
+    body: [...bb(obLbl(st), 'open', st.from), ...(st.lines.length ? st.lines.map(l => [dLong(l.day), (l.note + (l.sub ? '\n' + l.sub : '')).replace(/₹/g, 'Rs. '), l.pay ? lineChg(l, rsS, '\n') : '', l.chg ? lineChg(l, rsS, '\n') : '', ...(bt ? [balCell(st, l, rs, '\n')] : [])]) : [['', 'Nothing in this period', '', '']]), ...bb('Balance carried down', 'close'),
       // pending entries (not paid yet): grey, under their own heading
       ...(st.pw?.lines?.length ? [[{ content: 'Pending entries (not paid yet)', colSpan: nc, styles: { halign: 'center', fontStyle: 'bold', fillColor: [243, 244, 246], textColor: 80 } }],
         ...st.pw.lines.map(l => [dLong(l.day), l.note + (l.sub ? '\n' + l.sub : ''), '', pwCell(l, rs, '\n')]),
@@ -5575,7 +5573,7 @@ function statementXlsx(st, kind = 'xlsx') {
       [pwAfterLbl(st.pw.after), '', Math.abs(st.pw.after), dueTxt(st.pw.after), ...st.pw.curs.filter(x => Math.abs(x.afterQ) > 0.005).flatMap(x => [`${x.cur} ${Math.abs(x.afterQ)}`, dueTxt(x.afterQ)])]] : []), [],
     ['Date', 'Details', `${SL.pay} ₹`, `${SL.chg.replace(' + commission', '')} ₹`, 'Commission ₹', 'Line total ₹', ...(anyQ ? ['Currency', 'Amount (currency)'] : []), ...(bt ? ['Balance ₹', '', ...(anyQ ? ['Currency', 'Balance (currency)', ''] : [])] : [])],
     ...bl(obLbl(st), 'open', st.from),
-    ...st.lines.map(l => [dLong(l.day), l.note + (stSub(l) ? ' – ' + stSub(l) : ''), l.pay ? amtOf(l) : '', l.chg ? amtOf(l) : '', l.comm || '', l.chg || (l.work ? l.pay : '') || '', ...(anyQ ? [l.qc || '', q(l.amtQ ?? (l.chgQ || l.payQ))] : []), ...(bt ? bc(l.bal, l.qc ? [l.qc, r2(Math.abs(l.balQ)), dueTxt(l.balQ)] : []) : [])]), ...bl('Balance carried down', 'close'),
+    ...st.lines.map(l => [dLong(l.day), l.note + (l.sub ? ' – ' + l.sub : ''), l.pay ? amtOf(l) : '', l.chg ? amtOf(l) : '', l.comm || '', l.chg || (l.work ? l.pay : '') || '', ...(anyQ ? [l.qc || '', q(l.amtQ ?? (l.chgQ || l.payQ))] : []), ...(bt ? bc(l.bal, l.qc ? [l.qc, r2(Math.abs(l.balQ)), dueTxt(l.balQ)] : []) : [])]), ...bl('Balance carried down', 'close'),
     ['', 'TOTAL', st.paid, '', r2(st.lines.reduce((s, l) => s + (l.comm || 0), 0)), st.chg], ...C.map(x => ['', `TOTAL ${x.cur}`, '', '', '', '', x.cur, r2(x.chgQ - x.paidQ)]), [],
     // pending entries (not paid yet) – not in the balance above; they make up "after pending work"
     ...(st.pw?.lines?.length ? [['Pending entries (not paid yet)'],
@@ -5975,12 +5973,12 @@ function registerSpec(copy = copyOf('#copyFor')) {
     const S = k => C.reduce((s, e) => s + (e[k] || 0), 0);
     const amt = copy === 'vendor' ? 'vAmount' : 'amount'; // a vendor sees the rupees at their own rate, never the client's
     const client = clientOf(L.map(e => e.r.client), $('#fClient').value), per = apDates(), rc = byRecv() && per.some(Boolean), [from, to] = spanOf(L.map(e => rc ? receivedDay(e.r) : e.day));
-    return applyCopy({ title: 'Accounts Payable', client, from, to, sub: [rc && `Work received ${periodTxt(...per)}`, regFilterText(copy) || 'All', `${eCount(L)} payments`].filter(Boolean).join(' · '), file: exportName(copy === 'vendor' ? vendorLabel(vend) : client, from, to, 'Accounts Payable'), right: [8, 9, 10, 11, 12, 13],
-      head: ['Work received on', 'Work completed on', 'Client', 'Order', 'Name', 'Account / UPI', 'Vendor', 'Type', 'Amount Rs.', 'Rate', 'In currency', 'Comm earned', 'Comm payable', 'Margin', 'Company', 'UTR'],
-      body: L.map(e => { const r = e.r; return [ymdToDmy(receivedDay(r)), fmtDate(new Date(e.ev.on)), r.client, r.orderNumber || '', r.name, payModeOf(r) === 'bank' ? r.accountNumber : payText(r), e.vendor ? vendorLabel(e.vendor) : 'own company',
+    return applyCopy({ title: 'Accounts Payable', client, from, to, sub: [regFilterText(copy) || 'All', `${eCount(L)} payments`].join(' · '), file: exportName(copy === 'vendor' ? vendorLabel(vend) : client, from, to, 'Accounts Payable'), right: [7, 8, 9, 10, 11, 12],
+      head: ['Work completed on', 'Client', 'Order', 'Name', 'Account / UPI', 'Vendor', 'Type', 'Amount Rs.', 'Rate', 'In currency', 'Comm earned', 'Comm payable', 'Margin', 'Company', 'UTR'],
+      body: L.map(e => { const r = e.r; return [fmtDate(new Date(e.ev.on)), r.client, r.orderNumber || '', r.name, payModeOf(r) === 'bank' ? r.accountNumber : payText(r), e.vendor ? vendorLabel(e.vendor) : 'own company',
         e.rev ? 'Returned (-)' : e.part ? 'Part' : 'Full', pdfNum(e[amt]), e.rate ? fmtNum(e.rate) : '', e.cur && e.rate ? `${e.cur} ${pdfNum(e.cad)}` : '',
         pdfNum(e.cComm), pdfNum(e.vComm), pdfNum(e.cComm - e.vComm + (e.fx || 0)), e.ev.company || '', e.rev ? (e.ev.note || '') : e.noUtr ? 'No UTR (not in totals)' : (e.ev.ref || '')]; }),
-      foot: ['Total', '', '', '', '', '', '', '', pdfNum(S(amt)), '', curTotals(cur), pdfNum(S('cComm')), pdfNum(S('vComm')), pdfNum(S('cComm') - S('vComm') + S('fx')), '', ''] }, copy);
+      foot: ['Total', '', '', '', '', '', '', pdfNum(S(amt)), '', curTotals(cur), pdfNum(S('cComm')), pdfNum(S('vComm')), pdfNum(S('cComm') - S('vComm') + S('fx')), '', ''] }, copy);
   }
   const rows = filtered(); if (!rows.length) return null;
   if (!copyGuard(copy, rows.map(r => r.client), vend)) return false;

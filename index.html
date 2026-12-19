@@ -1449,7 +1449,7 @@
     <label id="edWhichL">Which date <select id="edWhich" autocomplete="off"><option value="">Choose…</option><option value="done">Done on</option><option value="recv">Work received</option><option value="both">Both dates</option></select></label>
     <label>New date <input type="date" id="edDate" autocomplete="off"></label>
   </div>
-  <div id="edUse" class="note" style="margin:0 0 8px"><b>Done on</b> – the day it was paid. Statements, balances and ledgers go by this date.<br><b>Work received</b> – the day the work came in. Client report files (Reports → Files) go by this date, and so do the statements of a client set to “Work received on”.</div>
+  <div id="edUse" class="note" style="margin:0 0 8px"><b>Done on</b> – the day it was paid. Statements, balances and ledgers go by this date.<br><b>Work received</b> – the day the work came in. Client report files (Reports → Files) go by this date, and so do the statements of a client or vendor set to “Work received on”.</div>
   <div id="edSum"></div>
   <div class="tablewrap" style="max-height:300px; margin:8px 0"><table><thead><tr><th>Old date</th><th>New date</th><th id="edWho">Client</th><th>Details</th><th class="num">Amount ₹</th></tr></thead><tbody id="edRows"></tbody></table></div>
   <div id="edWarn"></div>
@@ -4019,14 +4019,18 @@ function edShow() {
     const rcSt = x => (x.history || []).some(ev => ev.si && siList(x.client).find(s => s.id === ev.si)?.dt); // in a recorded statement by received date
     const si = n(({ x }) => edDoneOn(k) ? edDoneEv(x)?.si : k === 'recv' ? rcSt(x) : k === 'money' ? x.si : k === 'cash' ? lk(x)?.si : 0), lks = n(({ x }) => lk(x));
     if (si) w.push(`${si} ${si === 1 ? 'is' : 'are'} in a client statement already issued – that statement and the client's copy may no longer match.`);
+    const vRc = x => (x.history || []).some(ev => ev.vsi && siList(ev.vendor ?? x.vendor, true).find(s => s.id === ev.vsi)?.dt);
+    const vsi = n(({ x }) => edDoneOn(k) ? edDoneEv(x)?.vsi : k === 'recv' ? vRc(x) : k === 'money' ? x.vsi : k === 'cash' ? lk(x)?.vsi : 0);
+    if (vsi) w.push(`${vsi} ${vsi === 1 ? 'is' : 'are'} in a vendor statement already issued – that statement and the vendor's copy may no longer match.`);
     if (lks) w.push(k === 'cash' ? `${lks} linked receipt(s) / vendor payment(s) get the new date too.` : `${lks} linked Cash Book entr${lks === 1 ? 'y gets' : 'ies get'} the new date too.`);
     if (k === 'cash' || k === 'money') {
       const cl = [...new Set([d, ...go.map(l => l.old)].filter(cbClosed))]; if (cl.length) w.push(`Closed Cash Book day(s): ${cl.sort().map(dm).join(', ')} – the balances carried forward from there may change.`);
       if (cbStart().on && d < cbStart().on && (k === 'cash' || lks)) w.push(`The Cash Book starts on ${dm(cbStart().on)} – entries before that day are not counted in it.`);
     }
     const odd = n(({ x }) => k === 'recv' ? edDoneEv(x) && d > dayKey(edDoneEv(x).on) : k === 'done' && d < receivedDay(x)); if (odd) w.push(`${odd} would be paid before the work was received – check the date.`);
-    const pd = k === 'recv' ? n(({ x }) => payEvents(x).length && !stBy(x.client)) : 0, pr = k === 'recv' ? n(({ x }) => payEvents(x).length && stBy(x.client)) : 0;
-    if (pr) w.push(`${pr} ${pr === 1 ? 'is' : 'are'} for a client whose statements go by Work received on: the next statement will change too.`);
+    const byR = x => stBy(x.client) || (x.history || []).some(ev => stBy(ev.vendor ?? x.vendor, true));
+    const pd = k === 'recv' ? n(({ x }) => payEvents(x).length && !byR(x)) : 0, pr = k === 'recv' ? n(({ x }) => payEvents(x).length && byR(x)) : 0;
+    if (pr) w.push(`${pr} ${pr === 1 ? 'is' : 'are'} for a client or vendor whose statements go by Work received on: the next statement will change too.`);
     if (pd) w.push(`${pd} ${pd === 1 ? 'is' : 'are'} already paid: statements and balances will NOT change, because they go by Done on. To move ${pd === 1 ? 'it' : 'them'} in a statement, choose “Done on” or “Both dates”.`);
     w.push(k === 'recv' ? 'Client report files for the old and the new date will change.' : 'Balances, ledgers and reports for the old and the new date will change.');
   }
@@ -4836,37 +4840,48 @@ const pwAfterLbl = v => v < -0.005 ? 'Advance left after work' : v > 0.005 ? 'To
 // ---------- Statements issued to clients: the next one starts with the balance brought down ----------
 // settings.stmts[client] = [{id, no, from, to, at, by, how: ['PDF'], base (the statement before it), open, close (₹), oq, q (per currency), n}]
 // each payment / receipt already sent to the client carries the statement's id (si) and the ₹ it counted for then (sv)
-const siList = c => settings.stmts?.[c] || [], siLast = c => siList(c).at(-1) || null;
+// vs = a vendor: the same in settings.vStmts[vendor code], with marks of its own (vsi, vsv), so one entry can be in a client's and in a vendor's statement
+const siList = (c, vs) => settings[vs ? 'vStmts' : 'stmts']?.[c] || [], siLast = (c, vs) => siList(c, vs).at(-1) || null;
+const siKeys = vs => vs ? ['vsi', 'vsv'] : ['si', 'sv'];
+// was this payment / receipt sent in a statement of this client (or vendor)? Not when it was moved here from another one
+function siSent(c, vs) { const ids = new Set(siList(c, vs).map(x => x.id)), [k] = siKeys(vs); return x => !!x[k] && ids.has(x[k]); }
 const siQB = q => Object.entries(q || {}).map(([cur, v]) => ({ cur, q: v }));
-function siDates(c) { const L = siLast(c), t = todayISO(); return [L ? (nextDay(L.to) < t ? nextDay(L.to) : t) : '', t]; } // the dates of the next statement
-const siView = (c, x) => clientStatement(c, x.from, x.to, { view: x, by: x.dt, base: siList(c).find(b => b.id === x.base) });
-// settings.stBy[client] = 'recv': the client's statements place the work on the day it was received; else on the day it was completed. A recorded statement keeps its own (dt).
+function siDates(c, vs) { const L = siLast(c, vs), t = todayISO(); return [L ? (nextDay(L.to) < t ? nextDay(L.to) : t) : '', t]; } // the dates of the next statement
+const siMake = (c, from, to, o, vs) => (vs ? vendorStatement : clientStatement)(c, from, to, o);
+const siView = (c, x, vs) => siMake(c, x.from, x.to, { view: x, by: x.dt, base: siList(c, vs).find(b => b.id === x.base) }, vs);
+// settings.stBy[client] = 'recv': the client's statements place the work on the day it was received; else on the day it was completed. A recorded statement keeps its own (dt). vStBy[vendor code]: the same for a vendor.
 // Money keeps its own day, and so does a return by the bank and what is paid again after it.
-const stBy = c => settings.stBy?.[c] === 'recv' ? 'recv' : '';
-function stEntries(c, by) {
-  const E = acctEntries().filter(e => e.client === c); if (by !== 'recv') return E;
+const stBy = (c, vs) => settings[vs ? 'vStBy' : 'stBy']?.[c] === 'recv' ? 'recv' : '';
+function stEntries(c, by, vs) {
+  const E = acctEntries().filter(e => (vs ? e.vendor : e.client) === c); if (by !== 'recv') return E;
   const back = new Set();
   return E.map(e => { if (e.rev) { back.add(e.r); return e; } const d = back.has(e.r) ? '' : receivedDay(e.r); return d ? { ...e, day: d } : e; });
 }
-// everything of this client that counts in the balance up to a day: [the payment event or receipt, its day, ₹ now, name]
+// everything of this client (or vendor) that counts in the balance up to a day: [the payment event or receipt, its day, ₹ now, name]
 // sent: also what is already in a recorded statement, whatever its day (it is in the balance brought down, so it must not count twice or drop out when the date type changes)
-function siItems(c, to, by, sent) {
+function siItems(c, to, by, sent, vs) {
   const m = new Map(), add = (x, day, v, t) => { const o = m.get(x); if (o) o.v = r2(o.v + v); else m.set(x, { x, day, v: r2(v), t }); };
-  const inc = (d, x) => !to || d <= to || (sent && x.si);
+  const was = siSent(c, vs), inc = (d, x) => !to || d <= to || (sent && was(x));
+  if (vs) {
+    stEntries(c, by, vs).forEach(e => { if (inc(e.day, e.ev)) add(e.ev, e.day, e.vAmount + (e.vComm || 0), e.r.name); });
+    money.forEach(x => { if (!inc(x.on, x)) return;
+      if (x.kind === 'out' && x.party === c) add(x, x.on, x.dir === 'from' ? x.amount : -x.amount, 'payment'); else if (x.kind === 'in' && verified(x) && x.collector === c) add(x, x.on, (x.vComm || 0) - x.amount, 'collection'); });
+    return [...m.values()];
+  }
   stEntries(c, by).forEach(e => { if (inc(e.day, e.ev)) add(e.ev, e.day, e.amount + (e.cComm || 0), e.r.name); });
   money.forEach(x => { if (x.party === c && inc(x.on, x) && (x.kind === 'ret' || (x.kind === 'in' && verified(x)))) add(x, x.on, x.kind === 'ret' ? x.amount : (x.cComm || 0) - x.amount, x.kind === 'ret' ? 'payment back' : 'receipt'); });
   return [...m.values()];
 }
 const obLbl = st => st.base ? `Balance brought down (Statement ${st.base.no}, up to ${dLong(st.base.to)})` : 'Opening balance';
 const balTxt = (v, rs) => Math.abs(v) < 0.005 ? 'Settled' : `${rs(Math.abs(v))} ${v > 0 ? 'Due' : 'Adv.'}`;
-const balCell = (st, l, rs, br) => [balTxt(l.bal, rs), ...(l.qc ? [`${fmtQ(l.qc, l.balQ)}${Math.abs(l.balQ) < 0.005 ? '' : l.balQ > 0 ? ' Due' : ' Adv.'}`] : [])].join(br);
+const balCell = (st, l, rs, br) => [balTxt(l.bal, rs), ...(l.qc && st.side === 'c' ? [`${fmtQ(l.qc, l.balQ)}${Math.abs(l.balQ) < 0.005 ? '' : l.balQ > 0 ? ' Due' : ' Adv.'}`] : [])].join(br);
 const balEnd = (st, k, rs, br) => [balTxt(st[k], rs), ...(st.curs || []).filter(x => Math.abs(x[k + 'Q']) > 0.005).map(x => `${fmtQ(x.cur, x[k + 'Q'])} ${x[k + 'Q'] > 0 ? 'Due' : 'Adv.'}`)].join(br);
 // o.base = the statement before this one; o.view = an issued statement opened again; o.by = 'recv': work on its received date
 function clientStatement(c, from, to, o = {}) {
   const by = o.by === 'recv' ? 'recv' : '', last = siLast(c), view = o.view, base = view ? o.base : o.base || (last && from && from === nextDay(last.to) ? last : null);
-  const inP = d => (!from || d >= from) && (!to || d <= to);
+  const inP = d => (!from || d >= from) && (!to || d <= to), sent = siSent(c);
   // after an issued statement: what is new since then, also when its date is earlier (added late); never what was already sent
-  const isIn = (d, x) => view ? x.si === view.id && (!!base || inP(d)) : base ? (!to || d <= to) && !x.si : inP(d);
+  const isIn = (d, x) => view ? x.si === view.id && (!!base || inP(d)) : base ? (!to || d <= to) && !sent(x) : inP(d);
   const late = d => base && d <= base.to ? 'not in the last statement' : '';
   const E = stEntries(c, by), M = money.filter(m => m.kind === 'in' && verified(m) && m.party === c);
   const open = view ? view.open : base ? base.close : acBook(E, 'c', d => from && d < from, () => false).find(x => x.p === c)?.close || 0;
@@ -4897,7 +4912,7 @@ function clientStatement(c, from, to, o = {}) {
     const now = view ? [] : siItems(c, to, by, true), end = view ? view.close : r2(now.reduce((s, i) => s + i.v, 0)), endQ = view ? siQB(view.q) : clientCurBal(c, to, by, true), openQ = siQB(view ? view.oq : base.q);
     adj = r2(end - open - T('chg') + T('pay')); if (Math.abs(adj) < 0.005) adj = 0;
     const dq = [...new Set([...endQ, ...openQ].map(x => x.cur).concat(lines.map(l => l.qc).filter(Boolean)))].map(K => ({ K, v: r2((endQ.find(x => x.cur === K)?.q || 0) - (openQ.find(x => x.cur === K)?.q || 0) - lines.reduce((s, l) => s + (l.qc === K ? (l.chgQ || 0) - (l.payQ || 0) : 0), 0)) })).filter(x => Math.abs(x.v) > 0.015);
-    const ch = now.filter(i => i.x.si && Math.abs(i.v - (i.x.sv ?? i.v)) > 0.005).map(i => i.t), sub = ch.length > 3 ? `${ch.length} entries changed` : ch.join(', ');
+    const ch = now.filter(i => sent(i.x) && Math.abs(i.v - (i.x.sv ?? i.v)) > 0.005).map(i => i.t), sub = ch.length > 3 ? `${ch.length} entries changed` : ch.join(', ');
     if (adj || dq.length) lines.unshift(...(dq.length ? dq : [{ K: '', v: 0 }]).map((q, i) => ({ day: from || base?.to || to, on: '', note: view ? 'Correction to earlier entries' : 'Added or corrected after the last statement', sub, adj: true, qc: q.K, ...(!i && adj > 0 ? { chg: adj } : !i && adj < 0 ? { pay: -adj } : {}), ...(q.v > 0 ? { chgQ: q.v } : q.v < 0 ? { payQ: -q.v } : {}) })));
   }
   const paid = T('pay'), chg = T('chg'), period = r2(chg - paid), close = r2(open + period);
@@ -4917,31 +4932,44 @@ function clientStatement(c, from, to, o = {}) {
 }
 // ---------- Vendor statement: the work a vendor did (+ their commission), money paid to them, what they collected for you ----------
 // shows only the vendor's own figures: no client names, client rates, your commission or margin
-function vendorStatement(v, from, to) {
-  const inP = d => (!from || d >= from) && (!to || d <= to);
-  const E = acctEntries().filter(e => e.vendor === v);
-  const open = acBook(E, 'v', d => from && d < from, () => false).find(x => x.p === v)?.close || 0;
+// o: as in clientStatement (base, view, by)
+function vendorStatement(v, from, to, o = {}) {
+  const by = o.by === 'recv' ? 'recv' : '', last = siLast(v, true), view = o.view, base = view ? o.base : o.base || (last && from && from === nextDay(last.to) ? last : null);
+  const inP = d => (!from || d >= from) && (!to || d <= to), sent = siSent(v, true);
+  const isIn = (d, x) => view ? x.vsi === view.id && (!!base || inP(d)) : base ? (!to || d <= to) && !sent(x) : inP(d);
+  const late = d => base && d <= base.to ? 'not in the last statement' : '';
+  const E = stEntries(v, by, true);
+  const open = view ? view.open : base ? base.close : acBook(E, 'v', d => from && d < from, () => false).find(x => x.p === v)?.close || 0;
   const payTo = r => payModeOf(r) === 'upi' ? `UPI ${r.upi || ''}` : payModeOf(r) === 'cash' ? 'Cash' : last4(r.accountNumber), lines = [];
-  E.filter(e => inP(e.day)).forEach(e => {
+  E.filter(e => isIn(e.day, e.ev)).forEach(e => {
     const r = e.r, qc = e.cur && e.rate ? e.cur : '', cmm = r2(e.vComm || 0);
-    const sub = [payTo(r), (r.vendorOrder || r.orderNumber) && 'Order ' + (r.vendorOrder || r.orderNumber), qc ? `rate ${fmtNum(vRateOf(r))}` : '', e.ev.ref && 'UTR ' + e.ev.ref].filter(Boolean).join(' · ');
-    if (!e.rev) lines.push({ day: e.day, on: e.ev.on, note: `Paid to ${r.name}${e.part ? ' (part payment)' : ''}`, sub, chg: r2(e.vAmount + cmm), amt: e.vAmount, comm: cmm, amtQ: qc ? e.cad : 0, qc, work: true });
-    else lines.push({ day: e.day, on: e.ev.on, note: `Returned by bank – ${r.name}`, sub: [sub, e.ev.note].filter(Boolean).join(' · '), pay: r2(-e.vAmount - cmm), amt: -e.vAmount, comm: -cmm, amtQ: qc ? -e.cad : 0, qc, work: true });
+    const sub = [payTo(r), (r.vendorOrder || r.orderNumber) && 'Order ' + (r.vendorOrder || r.orderNumber), qc ? `rate ${fmtNum(vRateOf(r))}` : '', e.ev.ref && 'UTR ' + e.ev.ref, late(e.day)].filter(Boolean).join(' · ');
+    if (!e.rev) lines.push({ day: e.day, on: e.ev.on, note: `Paid to ${r.name}${e.part ? ' (part payment)' : ''}`, sub, chg: r2(e.vAmount + cmm), amt: e.vAmount, comm: cmm, amtQ: qc ? e.cad : 0, qc, work: true, e });
+    else lines.push({ day: e.day, on: e.ev.on, note: `Returned by bank – ${r.name}`, sub: [sub, e.ev.note].filter(Boolean).join(' · '), pay: r2(-e.vAmount - cmm), amt: -e.vAmount, comm: -cmm, amtQ: qc ? -e.cad : 0, qc, work: true, e });
   });
-  money.filter(m => m.kind === 'out' && m.party === v && inP(m.on)).forEach(m => lines.push({ day: m.on, on: m.on + 'T23:59', note: m.dir === 'from' ? 'Money from you' : `Payment to you – ${moneyMode(m).split(' · ')[0]}`,
-    sub: [m.ref, m.note].filter(Boolean).join(' · '), pay: m.dir === 'from' ? -m.amount : m.amount }));
-  money.filter(m => m.kind === 'in' && verified(m) && m.collector === v && inP(m.on)).forEach(m => {
-    lines.push({ day: m.on, on: m.on + 'T23:59', note: 'Collected by you for us', sub: [m.ref].filter(Boolean).join(' · '), pay: m.amount, coll: true });
+  money.filter(m => m.kind === 'out' && m.party === v && isIn(m.on, m)).forEach(m => lines.push({ day: m.on, on: m.on + 'T23:59', note: m.dir === 'from' ? 'Money from you' : `Payment to you – ${moneyMode(m).split(' · ')[0]}`,
+    sub: [m.ref, m.note, late(m.on)].filter(Boolean).join(' · '), pay: m.dir === 'from' ? -m.amount : m.amount }));
+  money.filter(m => m.kind === 'in' && verified(m) && m.collector === v && isIn(m.on, m)).forEach(m => {
+    lines.push({ day: m.on, on: m.on + 'T23:59', note: 'Collected by you for us', sub: [m.ref, late(m.on)].filter(Boolean).join(' · '), pay: m.amount, coll: true });
     if (m.vComm) lines.push({ day: m.on, on: m.on + 'T23:59~', note: 'Your commission on this collection', sub: '', chg: m.vComm });
   });
   lines.sort((a, b) => a.day.localeCompare(b.day) || String(a.on).localeCompare(String(b.on)));
   const T = (k, f = () => true) => r2(lines.filter(f).reduce((s, l) => s + (l[k] || 0), 0));
-  const paid = T('pay'), chg = T('chg'), period = r2(chg - paid), close = r2(open + period);
-  const pe = E.filter(e => inP(e.day)), outs = pe.filter(e => !e.rev), backs = pe.filter(e => e.rev);
-  return { side: 'v', c: v, who: vendorLabel(v), from, to, open, lines, paid, chg, period, close, curs: [], work: stWork(pe, e => e.vAmount),
-    nPay: lines.filter(l => l.pay).length, nChg: lines.filter(l => l.chg).length,
-    nOut: outs.length, out: r2(outs.reduce((s, e) => s + e.vAmount, 0)), comm: r2(T('comm') + lines.filter(l => !l.work && l.chg).reduce((s, l) => s + l.chg, 0)),
-    nBack: backs.length, back: r2(-backs.reduce((s, e) => s + e.vAmount + (e.vComm || 0), 0)), recd: T('pay', l => !l.work && !l.coll), coll: T('pay', l => l.coll) };
+  // what was already sent and changed or deleted since: a line of its own, as for clients
+  let adj = 0;
+  if (base || view) {
+    const now = view ? [] : siItems(v, to, by, true, true), end = view ? view.close : r2(now.reduce((s, i) => s + i.v, 0));
+    adj = r2(end - open - T('chg') + T('pay')); if (Math.abs(adj) < 0.005) adj = 0;
+    const ch = now.filter(i => sent(i.x) && Math.abs(i.v - (i.x.vsv ?? i.v)) > 0.005).map(i => i.t);
+    if (adj) lines.unshift({ day: from || base?.to || to, on: '', note: view ? 'Correction to earlier entries' : 'Added or corrected after the last statement', sub: ch.length > 3 ? `${ch.length} entries changed` : ch.join(', '), adj: true, ...(adj > 0 ? { chg: adj } : { pay: -adj }) });
+  }
+  const paid = T('pay'), chg = T('chg'), period = r2(chg - paid), close = r2(open + period); let bal = open;
+  lines.forEach(l => { l.bal = bal = r2(bal + (l.chg || 0) - (l.pay || 0)); }); // running balance
+  const pe = E.filter(e => isIn(e.day, e.ev)), outs = pe.filter(e => !e.rev), backs = pe.filter(e => e.rev);
+  return { side: 'v', c: v, who: vendorLabel(v), by, from, to, base, view, adj, no: view ? view.no : base ? base.no + 1 : 0, open, lines, paid, chg, period, close, curs: [], work: stWork(pe, e => e.vAmount),
+    nPay: lines.filter(l => l.pay && !l.adj).length, nChg: lines.filter(l => l.chg && !l.adj).length,
+    nOut: outs.length, out: r2(outs.reduce((s, e) => s + e.vAmount, 0)), comm: r2(T('comm') + lines.filter(l => !l.work && l.chg && !l.adj).reduce((s, l) => s + l.chg, 0)),
+    nBack: backs.length, back: r2(-backs.reduce((s, e) => s + e.vAmount + (e.vComm || 0), 0)), recd: T('pay', l => !l.work && !l.coll && !l.adj), coll: T('pay', l => l.coll) };
 }
 // From / To as dates: a blank From = the first entry's date, a blank To = the last entry's date (else today)
 const csPeriodTxt = st => { const ds = (st.lines || []).map(l => l.day).filter(Boolean).sort(), f = st.from || ds[0], t = st.to || ds[ds.length - 1] || todayISO();
@@ -4958,7 +4986,7 @@ function stWork(es, amtOf) {
 const workCurTxt = (w, c) => c === 'INR' ? `INR ${fmtINR(w.by[c].amt)}` : `${fmtQ(c, w.by[c].q)} (${fmtINR(w.by[c].amt)})`;
 // labels: a client statement, or a vendor statement (the vendor sees only their own figures)
 const stL = st => st.side === 'v'
-  ? { title: 'Vendor Statement', who: 'Vendor', pay: 'Paid to you', chg: 'Work done + commission', due: 'payable to you', adv: 'advance with you', paidOut: 'Work done by you', recd: 'Paid to you', phone: vendorBy(st.c)?.phone || '' }
+  ? { title: 'Vendor Statement' + (st.no ? ` No. ${st.no}` : ''), who: 'Vendor', pay: 'Paid to you', chg: 'Work done + commission', due: 'payable to you', adv: 'advance with you', paidOut: 'Work done by you', recd: 'Paid to you', phone: vendorBy(st.c)?.phone || '' }
   : { title: 'Client Statement' + (st.no ? ` No. ${st.no}` : ''), who: 'Client', pay: 'You paid', chg: 'Paid for you / charges', due: 'will pay', adv: 'has paid in advance', paidOut: 'Paid out for you', recd: st.ret ? 'Received from you, less paid back' : 'Received from you', phone: settings.clientPhone?.[st.c] || '' };
 // what a line shows in the charges column: the amount, then "+ Comm", then the currency amount
 const lineChg = (l, rs, br) => !(l.chg || l.pay) ? '' : (l.amt !== undefined ? rs(l.amt) + (l.comm ? `${br}${l.comm < 0 ? '−' : '+'} Comm ${rs(Math.abs(l.comm))}` : '') + (l.qc && l.amtQ ? `${br}${fmtQ(l.qc, l.amtQ)}` : '')
@@ -5001,7 +5029,7 @@ function statementHtml(st) {
   const C = st.curs || [], W = st.work || { n: 0, amt: 0, curs: [] };
   const kq = k => C.filter(x => Math.abs(x[k]) > 0.005).map(x => `<div class="q">${fmtQ(x.cur, x[k])}</div>`).join('');
   const kb = k => C.map(x => `<div class="qv">${fmtQ(x.cur, x[k])} <small>${dueTxt(x[k])}</small></div>`).join('');
-  const bt = st.side === 'c', bd = (t, k, d) => bt ? `<tr class="bd"><td>${d ? dLong(d) : ''}</td><td>${esc(t)}</td><td></td><td></td><td class="n bal">${esc(balEnd(st, k, fmtINR, '\n')).replace(/\n/g, '<br>')}</td></tr>` : ''; // clients: a running balance column
+  const bt = true, bd = (t, k, d) => `<tr class="bd"><td>${d ? dLong(d) : ''}</td><td>${esc(t)}</td><td></td><td></td><td class="n bal">${esc(balEnd(st, k, fmtINR, '\n')).replace(/\n/g, '<br>')}</td></tr>`; // a running balance column
   const lc = l => { const parts = lineChg(l, fmtINR, '\n').split('\n'); return parts[0] + parts.slice(1).map(p => `<div class="q">${esc(p)}</div>`).join(''); };
   return `<div class="cs">
     <div class="cs-head"><div><div class="biz">${esc(settings.bizName || settings.me || 'Statement')}</div>${settings.bizPhone ? `<div class="note">Mobile: ${esc(settings.bizPhone)}</div>` : ''}</div>
@@ -5018,7 +5046,7 @@ function statementHtml(st) {
         ${P.comm > 0.005 ? `<span>Commission on pending work: <b>${fmtINR(P.comm)}</b></span>` : ''}
         <span style="font-size:16px">${pwAfterLbl(P.after)}: <b class="${cls(P.after)}">${fmtINR(Math.abs(P.after))}</b>${fq.map(x => ` <span class="q" style="display:inline">· ${fmtQ(x.cur, x.afterQ)} ${dueTxt(x.afterQ)}</span>`).join('')}</span></div>`; })() : ''}
     </div>
-    <table><thead><tr><th style="width:110px">Date</th><th>Details</th><th class="n pay">${L.pay} (${st.nPay})<br>${fmtINR(st.paid)}${kq('paidQ')}</th><th class="n cr">${L.chg} (${st.nChg})<br>${fmtINR(st.chg)}${kq('chgQ')}</th>${bt ? '<th class="n">Balance</th>' : ''}</tr></thead><tbody>
+    <table><thead><tr><th style="width:110px">Date</th><th>Details</th><th class="n pay">${L.pay} (${st.nPay})<br>${fmtINR(st.paid)}${kq('paidQ')}</th><th class="n cr"${st.side === 'v' ? ' style="white-space:normal"' : ''}>${L.chg} (${st.nChg})<br>${fmtINR(st.chg)}${kq('chgQ')}</th>${bt ? '<th class="n">Balance</th>' : ''}</tr></thead><tbody>
       ${bd(obLbl(st), 'open', st.from)}
       ${st.lines.map(l => `<tr><td>${dLong(l.day)}</td><td>${esc(l.note)}${l.sub ? `<div class="sub">${esc(l.sub)}</div>` : ''}</td><td class="n pay">${l.pay ? lc(l) : ''}</td><td class="n cr">${l.chg ? lc(l) : ''}</td>${bt ? `<td class="n bal">${esc(balCell(st, l, fmtINR, '\n')).replace(/\n/g, '<br>')}</td>` : ''}</tr>`).join('')
       || `<tr><td colspan="${bt ? 5 : 4}" class="note" style="text-align:center">Nothing in this period</td></tr>`}
@@ -5034,8 +5062,7 @@ function statementHtml(st) {
 }
 function csDates() {
   settings.csPeriod ||= 'month';
-  if (settings.csPeriod === 'since' && csSideNow() === 'v') settings.csPeriod = 'month'; // no statements are issued to vendors
-  if (settings.csPeriod === 'since') [$('#csFrom').value, $('#csTo').value] = csSideNow() === 'v' ? periodDates('month') : siDates($('#csClient').value);
+  if (settings.csPeriod === 'since') [$('#csFrom').value, $('#csTo').value] = siDates($('#csClient').value, csSideNow() === 'v');
   else if (settings.csPeriod !== 'custom') [$('#csFrom').value, $('#csTo').value] = periodDates(settings.csPeriod);
   $('#csPer').value = settings.csPeriod; document.querySelectorAll('.csDate').forEach(l => { l.style.display = settings.csPeriod === 'custom' ? '' : 'none'; });
   return [$('#csFrom').value, $('#csTo').value];
@@ -5050,15 +5077,14 @@ function renderStatement() {
   const cs = vs ? csVendors() : csClients(), want = $('#csClient').dataset.side === side && $('#csClient').value || (vs ? settings.csLastV : settings.csLast) || cs[0] || '';
   $('#csClient').classList.toggle('vTint', !!vs); $('#csClient').innerHTML = cs.map(c => `<option value="${esc(c)}">${esc(vs ? vendorLabel(c) : c)}</option>`).join('') || `<option value="">Add ${vs ? 'vendors' : 'clients'} in Settings first</option>`;
   $('#csClient').value = cs.includes(want) ? want : (cs[0] || ''); $('#csClient').dataset.side = side;
-  $('#csHint').textContent = vs ? 'A statement for the vendor: the work they did with their commission on each entry, money paid to them, what they collected for you, and the balance. Client names, client rates, your commission and margin are never shown. Leave From and To blank for all dates.'
+  $('#csHint').textContent = vs ? 'A statement for the vendor: the work they did with their commission on each entry, money paid to them, what they collected for you, and the balance. Client names, client rates, your commission and margin are never shown. Leave From and To blank for all dates. “Work completed on” puts each entry on the day it was done; “Work received on” on the day the work came in (only work that is done counts; work done later comes into a later statement). The choice is remembered for each vendor.'
     : 'A simple statement for the client: what you paid out for them with your commission on each entry, what they paid you, and what is due. Vendor names and vendor rates are never shown. Leave From and To blank for all dates. “Work completed on” puts each entry on the day it was done; “Work received on” on the day the work came in (only work that is done counts; the rest is listed as pending and comes into a later statement). The choice is remembered for each client.';
   const c = $('#csClient').value, st = csCurrent();
-  $('#csPer [value=since]').hidden = vs;
-  $('#csBy').style.display = vs || !c ? 'none' : ''; $('#csBy').value = st?.view ? st.by : stBy(c); $('#csBy').disabled = !!st?.view;
+  $('#csBy').style.display = c ? '' : 'none'; $('#csBy').value = st?.view ? st.by : stBy(c, vs); $('#csBy').disabled = !!st?.view;
   $('#csView').innerHTML = st ? statementHtml(st) : '';
   renderCurReport();
   if (st?.view) [$('#csFrom').value, $('#csTo').value] = [st.from, st.to];
-  siLog(vs ? '' : c, st);
+  siLog(c, st);
   pageFit();
 }
 // the sideways bar above the statement – only when the statement is wider than the screen
@@ -5073,75 +5099,76 @@ $('#csLog').addEventListener('toggle', () => pageFit(), true); // the list of is
 const siSpan = x => `${dLong(x.from)} to ${dLong(x.to)}`;
 const siBal = x => [balTxt(x.close, fmtINR), ...siQB(x.q).filter(b => Math.abs(b.q) > 0.005).map(b => `${fmtQ(b.cur, b.q)} ${b.q > 0 ? 'Due' : 'Adv.'}`)];
 function siWarn(st) {
-  const L = siLast(st.c); if (!L || st.view || st.base) return '';
+  const L = siLast(st.c, st.side === 'v'); if (!L || st.view || st.base) return '';
   if (st.to && st.to <= L.to) return `These dates are already inside the statements you issued (up to ${dLong(L.to)}).`;
   if (!st.from || st.from <= L.to) return `These dates overlap Statement ${L.no} (${siSpan(L)}): entries already sent would be repeated.`;
   return `${dLong(nextDay(L.to))}${prevDay(st.from) > nextDay(L.to) ? ' to ' + dLong(prevDay(st.from)) : ''} would be in no statement. Statement ${L.no} ended on ${dLong(L.to)}.`;
 }
 function siLog(c, st) {
   if (!c || !st) { $('#csLog').innerHTML = ''; return; }
-  const A = siList(c), L = A.at(-1), w = siWarn(st), v = st.view, co = coOf(c);
-  const open = $('#csLog details')?.open && $('#csLog').dataset.c === c; $('#csLog').dataset.c = c;
-  $('#csLog').innerHTML = `<div class="box">${v ? `<b>Statement ${v.no}</b> as issued on ${esc(fmtDateTime(v.at))}. Pending entries are not shown in an issued statement. <button class="siBack primary" style="padding:3px 10px; font-size:12px">Back to the next statement</button>`
-    : L ? `<b>${esc(c)}: ${A.length} statement${A.length === 1 ? '' : 's'} issued</b>, last one ${siSpan(L)}. The next one starts ${L.to >= todayISO() ? 'with anything new from today' : dLong(nextDay(L.to))}.`
-    : `<b>${esc(c)}: no statement recorded yet.</b> If you already sent one, record it so that the next one starts with its balance.`}
+  const vs = st.side === 'v', A = siList(c, vs), L = A.at(-1), w = siWarn(st), v = st.view, co = !vs && coOf(c), key = st.side + c;
+  const open = $('#csLog details')?.open && $('#csLog').dataset.c === key; $('#csLog').dataset.c = key;
+  $('#csLog').innerHTML = `<div class="box">${v ? `<b>Statement ${v.no}</b> as issued on ${esc(fmtDateTime(v.at))}.${vs ? '' : ' Pending entries are not shown in an issued statement.'} <button class="siBack primary" style="padding:3px 10px; font-size:12px">Back to the next statement</button>`
+    : L ? `<b>${esc(st.who)}: ${A.length} statement${A.length === 1 ? '' : 's'} issued</b>, last one ${siSpan(L)}. The next one starts ${L.to >= todayISO() ? 'with anything new from today' : dLong(nextDay(L.to))}.`
+    : `<b>${esc(st.who)}: no statement recorded yet.</b> If you already sent one, record it so that the next one starts with its balance.`}
     ${v ? '' : '<button class="siPast" style="padding:3px 10px; font-size:12px">Already issued…</button>'}${w ? `<div class="warn">⚠ ${esc(w)}</div>` : ''}
-    ${A.length ? `<details${open || v ? ' open' : ''}><summary style="cursor:pointer; margin-top:6px">Statements issued to ${esc(c)}</summary><div class="tablewrap"><table><thead><tr><th>No.</th><th>From</th><th>To</th><th>Issued on</th><th class="num">Closing balance</th><th>Sent as</th><th>By</th><th></th></tr></thead><tbody>${[...A].reverse().map((x, i) =>
+    ${A.length ? `<details${open || v ? ' open' : ''}><summary style="cursor:pointer; margin-top:6px">Statements issued to ${esc(st.who)}</summary><div class="tablewrap"><table><thead><tr><th>No.</th><th>From</th><th>To</th><th>Issued on</th><th class="num">Closing balance</th><th>Sent as</th><th>By</th><th></th></tr></thead><tbody>${[...A].reverse().map((x, i) =>
       `<tr data-id="${esc(x.id)}"${v?.id === x.id ? ' style="background:#eef6ff"' : ''}><td><b>${x.no}</b></td><td>${ymdToDmy(x.from)}</td><td>${ymdToDmy(x.to)}${x.dt ? '<div class="note">by received date</div>' : ''}</td><td>${esc(fmtDateTime(x.at))}</td><td class="num">${siBal(x).filter((t, n, a) => !co || n || a.length === 1).map(esc).join('<br>')}</td><td>${esc((x.how || []).join(', '))}</td><td>${esc(x.by || '')}</td><td style="white-space:nowrap"><button class="siOpen" style="padding:3px 10px; font-size:12px">Open</button>${i ? '' : ' <button class="siDel danger" style="padding:3px 10px; font-size:12px">Remove</button>'}</td></tr>`).join('')}</tbody></table></div></details>` : ''}</div>`;
 }
 let siOpen = null; // {c, id}: an issued statement opened again
 $('#csLog').addEventListener('click', e => {
-  const c = $('#csClient').value, id = e.target.closest('tr')?.dataset.id, k = e.target.classList;
+  const c = $('#csClient').value, id = e.target.closest('tr')?.dataset.id, k = e.target.classList, vs = csSideNow() === 'v', K = vs ? 'vStmts' : 'stmts';
   if (k.contains('siOpen')) { siOpen = { c, id }; renderStatement(); }
   else if (k.contains('siBack')) { siOpen = null; settings.csPeriod = 'since'; save(); renderStatement(); }
-  else if (k.contains('siPast')) siAskPast(c);
+  else if (k.contains('siPast')) siAskPast(c, vs);
   else if (k.contains('siDel')) {
-    const x = siList(c).find(y => y.id === id); if (!x || !confirm(`Remove Statement ${x.no} (${siSpan(x)}) from the record?\n\nNo entry is deleted. The next statement will start from the one before it.`)) return;
-    siClear(new Set([id]));
-    settings.stmts[c] = siList(c).filter(y => y.id !== id); if (!settings.stmts[c].length) delete settings.stmts[c];
+    const x = siList(c, vs).find(y => y.id === id); if (!x || !confirm(`Remove Statement ${x.no} (${siSpan(x)}) from the record?\n\nNo entry is deleted. The next statement will start from the one before it.`)) return;
+    siClear(new Set([id]), vs);
+    settings[K][c] = siList(c, vs).filter(y => y.id !== id); if (!settings[K][c].length) delete settings[K][c];
     siOpen = null; save(); renderStatement(); toast(`Statement ${x.no} removed from the record`);
   }
 });
 // the entries of these statements count as not sent
-function siClear(ids) {
-  data.forEach(r => (r.history || []).forEach(ev => { if (ids.has(ev.si)) { delete ev.si; delete ev.sv; } }));
-  money.forEach(m => { if (ids.has(m.si)) { delete m.si; delete m.sv; } });
+function siClear(ids, vs) {
+  const [a, b] = siKeys(vs);
+  data.forEach(r => (r.history || []).forEach(ev => { if (ids.has(ev[a])) { delete ev[a]; delete ev[b]; } }));
+  money.forEach(m => { if (ids.has(m[a])) { delete m[a]; delete m[b]; } });
 }
 // record a statement as sent: its closing balance, and a mark on everything it covers
 function siIssue(st, how, over) {
-  const c = st.c, t = todayISO(), to = st.to && st.to < t ? st.to : t, id = 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+  const vs = st.side === 'v', [a, b] = siKeys(vs), was = siSent(st.c, vs), c = st.c, t = todayISO(), to = st.to && st.to < t ? st.to : t, id = 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
   const days = st.lines.map(l => l.day).filter(Boolean).sort(), Q = k => Object.fromEntries((st.curs || []).map(x => [x.cur, x[k]]));
-  const x = { id, no: (siLast(c)?.no || 0) + 1, from: st.from || days[0] || to, to, at: new Date().toISOString(), by: settings.me || '', how: [how], base: st.base?.id || '', open: r2(st.open), close: r2(over ? over.close : st.close), oq: Q('openQ'), q: over ? over.q : Q('closeQ'), n: st.nOut, ...(st.by ? { dt: st.by } : {}) };
-  siItems(c, to, st.by, !!st.base).forEach(i => { i.x.si ||= id; i.x.sv = i.v; });
-  ((settings.stmts ||= {})[c] ||= []).push(x); return x;
+  const x = { id, no: (siLast(c, vs)?.no || 0) + 1, from: st.from || days[0] || to, to, at: new Date().toISOString(), by: settings.me || '', how: [how], base: st.base?.id || '', open: r2(st.open), close: r2(over ? over.close : st.close), oq: Q('openQ'), q: over ? over.q : Q('closeQ'), n: st.nOut, ...(st.by ? { dt: st.by } : {}) };
+  siItems(c, to, st.by, !!st.base, vs).forEach(i => { if (!was(i.x)) i.x[a] = id; i.x[b] = i.v; });
+  ((settings[vs ? 'vStmts' : 'stmts'] ||= {})[c] ||= []).push(x); return x;
 }
 // after a PDF, Excel or WhatsApp: was it sent, or only checked?
 let siWait = null;
 function siAsk(sts, how) {
-  const A = sts.filter(st => st.side === 'c'), seen = A.filter(st => st.view);
-  if (seen.length) { seen.forEach(st => { const x = siList(st.c).find(y => y.id === st.view.id); if (x && !x.how.includes(how)) x.how.push(how); }); save(); renderStatement(); return; }
-  const ok = A.filter(st => { const L = siLast(st.c); return st.base || !L || !st.to || st.to > L.to; });
+  const A = sts.filter(Boolean), vs = A[0]?.side === 'v', seen = A.filter(st => st.view); // all of one side
+  if (seen.length) { seen.forEach(st => { const x = siList(st.c, vs).find(y => y.id === st.view.id); if (x && !x.how.includes(how)) x.how.push(how); }); save(); renderStatement(); return; }
+  const ok = A.filter(st => { const L = siLast(st.c, vs); return st.base || !L || !st.to || st.to > L.to; });
   if (!ok.length) { if (A.length) toast('These dates are inside a statement already issued – not recorded again'); return; }
   siWait = { sts: ok, how }; $('#siPast').style.display = 'none'; $('#siNo').textContent = 'No, only checking';
   const one = ok.length === 1 && ok[0];
-  $('#siTitle').textContent = one ? `Are you sending this to ${one.c}?` : `Are you sending these to ${ok.length} clients?`;
-  $('#siText').innerHTML = (one ? `Statement ${(siLast(one.c)?.no || 0) + 1}, ${esc(csPeriodTxt(one).replace(' · ', ' '))}.<br>` : '') + 'If yes, it is recorded, and the next statement starts with this closing balance. If you were only checking, nothing is recorded.';
+  $('#siTitle').textContent = one ? `Are you sending this to ${one.who}?` : `Are you sending these to ${ok.length} ${vs ? 'vendors' : 'clients'}?`;
+  $('#siText').innerHTML = (one ? `Statement ${(siLast(one.c, vs)?.no || 0) + 1}, ${esc(csPeriodTxt(one).replace(' · ', ' '))}.<br>` : '') + 'If yes, it is recorded, and the next statement starts with this closing balance. If you were only checking, nothing is recorded.';
   $('#siWarn').textContent = one ? siWarn(one) : (n => n ? `${n} of them overlap, or leave a gap after, the last statement issued.` : '')(ok.filter(siWarn).length);
   $('#siDlg').showModal();
 }
 // a statement sent before this record existed
-function siAskPast(c) {
-  const L = siLast(c); siWait = { past: c }; $('#siPast').style.display = ''; $('#siNo').textContent = 'Cancel';
-  $('#siTitle').textContent = `Statement already sent to ${c}`; $('#siText').textContent = `Enter the dates printed on it. The next statement then starts with its closing balance.${stBy(c) ? ' The work is picked by its received date, as chosen for this client.' : ''}`;
+function siAskPast(c, vs) {
+  const L = siLast(c, vs); siWait = { past: c, vs, who: vs ? vendorLabel(c) : c }; $('#siPast').style.display = ''; $('#siNo').textContent = 'Cancel';
+  $('#siTitle').textContent = `Statement already sent to ${siWait.who}`; $('#siText').textContent = `Enter the dates printed on it. The next statement then starts with its closing balance.${stBy(c, vs) ? ` The work is picked by its received date, as chosen for this ${vs ? 'vendor' : 'client'}.` : ''}`;
   $('#siFrom').value = L ? nextDay(L.to) : ''; $('#siTo').value = ''; siPastSync(); $('#siDlg').showModal();
 }
 function siPastSync() {
-  const c = siWait.past, from = $('#siFrom').value, to = $('#siTo').value, L = siLast(c), co = coOf(c); siWait.st = null; $('#siBals').innerHTML = ''; $('#siWarn').textContent = '';
+  const c = siWait.past, vs = siWait.vs, from = $('#siFrom').value, to = $('#siTo').value, L = siLast(c, vs), co = !vs && coOf(c); siWait.st = null; $('#siBals').innerHTML = ''; $('#siWarn').textContent = '';
   if (!from || !to) return;
   if (from > to) { $('#siWarn').textContent = 'The From date is after the To date.'; return; }
   if (to > todayISO()) { $('#siWarn').textContent = 'The To date is in the future.'; return; }
   if (L && to <= L.to) { $('#siWarn').textContent = `Statement ${L.no} already goes up to ${dLong(L.to)}.`; return; }
-  const st = siWait.st = clientStatement(c, from, to, { by: stBy(c) }); $('#siWarn').textContent = siWarn(st);
+  const st = siWait.st = siMake(c, from, to, { by: stBy(c, vs) }, vs); $('#siWarn').textContent = siWarn(st);
   const row = (k, v) => `<div style="display:flex; gap:8px; align-items:center; margin-top:8px"><span style="width:110px">Closing ${esc(k === 'INR' ? '₹' : k)}</span><input class="siB" data-k="${esc(k)}" type="number" step="any" min="0" value="${r2(Math.abs(v))}" style="flex:1; min-width:0"><select class="siS" style="width:140px"><option value="1">Due</option><option value="-1"${v < -0.005 ? ' selected' : ''}>Advance / held</option></select></div>`;
   $('#siBals').innerHTML = (co && st.curs.length ? '' : row('INR', st.close)) + st.curs.map(x => row(x.cur, x.closeQ)).join('');
 }
@@ -5152,10 +5179,10 @@ $('#siYes').addEventListener('click', () => {
   if (w.past) {
     if (!w.st) return toast($('#siWarn').textContent || 'Enter the dates printed on the statement');
     const o = { close: w.st.close, q: {} }; document.querySelectorAll('#siBals .siB').forEach(i => { const v = r2((parseFloat(i.value) || 0) * +i.parentNode.querySelector('.siS').value); if (i.dataset.k === 'INR') o.close = v; else o.q[i.dataset.k] = v; });
-    const x = siIssue(w.st, 'Sent earlier', o); siOpen = null; settings.csPeriod = 'since'; toast(`${w.past}: Statement ${x.no} recorded. The next one starts ${dLong(siDates(w.past)[0])}`);
+    const x = siIssue(w.st, 'Sent earlier', o); siOpen = null; settings.csPeriod = 'since'; toast(`${w.who}: Statement ${x.no} recorded. The next one starts ${dLong(siDates(w.past, w.vs)[0])}`);
   } else {
     const xs = w.sts.map(st => [st.c, siIssue(st, w.how)]), me = xs.find(([c]) => c === $('#csClient').value);
-    if (me) siOpen = { c: me[0], id: me[1].id }; toast(xs.length === 1 ? `Statement ${xs[0][1].no} to ${xs[0][0]} recorded` : `${xs.length} statements recorded`);
+    if (me) siOpen = { c: me[0], id: me[1].id }; toast(xs.length === 1 ? `Statement ${xs[0][1].no} to ${w.sts[0].who} recorded` : `${xs.length} statements recorded`);
   }
   siWait = null; save(); $('#siDlg').close(); renderStatement();
 });
@@ -5496,7 +5523,7 @@ $('#plXlsx').addEventListener('click', () => exportAs('xlsx', applyCopy(plSpec()
 $('#plCsv').addEventListener('click', () => exportAs('csv', applyCopy(plSpec(), 'internal')));
 // first and last day of the statement: the period, or the first entry when the period has no start
 const csSpan = st => [st.from || spanOf((st.lines || []).map(l => l.day))[0], st.to || todayISO()];
-const csName = st => exportName(st.side === 'v' ? st.who : st.c, ...csSpan(st), st.side === 'v' ? 'Vendor Statement' : 'Statement' + (st.no ? ' ' + st.no : ''));
+const csName = st => exportName(st.side === 'v' ? st.who : st.c, ...csSpan(st), (st.side === 'v' ? 'Vendor Statement' : 'Statement') + (st.no ? ' ' + st.no : ''));
 function statementPdf(st) {
   if (st.side === 'c' && coOf(st.c)) return exportAs('pdf', coSpec(st));
   if (!(window.jspdf?.jsPDF && window.jspdf.jsPDF.API?.autoTable)) { // PDF tool not loaded: print page – choose "Save as PDF"
@@ -5515,7 +5542,7 @@ function statementPdf(st) {
   doc.setFontSize(15); doc.setFont(undefined, 'bold'); doc.text(SL.title, W / 2, 100, { align: 'center' });
   doc.setFont(undefined, 'normal'); doc.setFontSize(9); doc.setTextColor(100); doc.text(csPeriodTxt(st), W / 2, 114, { align: 'center' });
   const C = st.curs || [], n = Math.max(C.length, Wk.curs.length), H = 66 + 16 * n;
-  const bt = st.side === 'c', nc = bt ? 5 : 4, bb = (t, k, d) => bt ? [[d ? dLong(d) : '', t, '', '', balEnd(st, k, rs, '\n')].map(x => ({ content: x, styles: { fontStyle: 'bold', fillColor: [243, 246, 251] } }))] : [];
+  const bt = true, nc = 5, bb = (t, k, d) => bt ? [[d ? dLong(d) : '', t, '', '', balEnd(st, k, rs, '\n')].map(x => ({ content: x, styles: { fontStyle: 'bold', fillColor: [243, 246, 251] } }))] : [];
   const kq = k => C.filter(x => Math.abs(x[k]) > 0.005).map(x => '\n' + fmtQ(x.cur, x[k])).join('');
   const rsS = v => (v < 0 ? '−' : '') + rs(v); // signed, for the lines
   const box = (x, fill) => { doc.setDrawColor(221, 225, 229); if (fill) { doc.setFillColor(...fill); doc.roundedRect(x, 128, (W - 90) / 2, H, 6, 6, 'FD'); } else doc.roundedRect(x, 128, (W - 90) / 2, H, 6, 6, 'S'); };
@@ -5577,7 +5604,7 @@ function statementXlsx(st, kind = 'xlsx') {
   const anyQ = any || st.lines.some(l => l.qc);
   // each line: amount and its commission side by side (the commission is not a line of its own)
   const amtOf = l => l.amt !== undefined ? l.amt : (l.chg || l.pay || 0);
-  const bt = st.side === 'c', bc = (v, K) => [r2(Math.abs(v)), dueTxt(v), ...K], bl = (t, k, d) => bt ? [[d ? dLong(d) : '', t, '', '', '', '', ...(anyQ ? ['', ''] : []), ...bc(st[k], C.flatMap(x => [x.cur, r2(Math.abs(x[k + 'Q'])), dueTxt(x[k + 'Q'])]))]] : [];
+  const bt = true, bq = anyQ && st.side === 'c', bc = (v, K) => [r2(Math.abs(v)), dueTxt(v), ...K], bl = (t, k, d) => bt ? [[d ? dLong(d) : '', t, '', '', '', '', ...(anyQ ? ['', ''] : []), ...bc(st[k], C.flatMap(x => [x.cur, r2(Math.abs(x[k + 'Q'])), dueTxt(x[k + 'Q'])]))]] : [];
   const aoa = [
     [SL.title, '', '', '', csPeriodTxt(st)],
     ['Total work'], ...Wk.curs.map(c => [`  ${c}`, `${Wk.by[c].n} entr${Wk.by[c].n === 1 ? 'y' : 'ies'}`, Wk.by[c].amt, ...(c === 'INR' ? [] : [c, Wk.by[c].q])]), ['Total entries', Wk.n, Wk.amt],
@@ -5585,9 +5612,9 @@ function statementXlsx(st, kind = 'xlsx') {
     ...(st.pw ? [[`Work pending (${st.pw.n} entr${st.pw.n === 1 ? 'y' : 'ies'})`, '', st.pw.amt, '', ...st.pw.curs.filter(x => x.pendQ > 0.005).flatMap(x => [`${x.cur} ${x.pendQ}`, ''])],
       ...(st.pw.comm > 0.005 ? [['Commission on pending work', '', st.pw.comm]] : []),
       [pwAfterLbl(st.pw.after), '', Math.abs(st.pw.after), dueTxt(st.pw.after), ...st.pw.curs.filter(x => Math.abs(x.afterQ) > 0.005).flatMap(x => [`${x.cur} ${Math.abs(x.afterQ)}`, dueTxt(x.afterQ)])]] : []), [],
-    ['Date', 'Details', `${SL.pay} ₹`, `${SL.chg.replace(' + commission', '')} ₹`, 'Commission ₹', 'Line total ₹', ...(anyQ ? ['Currency', 'Amount (currency)'] : []), ...(bt ? ['Balance ₹', '', ...(anyQ ? ['Currency', 'Balance (currency)', ''] : [])] : [])],
+    ['Date', 'Details', `${SL.pay} ₹`, `${SL.chg.replace(' + commission', '')} ₹`, 'Commission ₹', 'Line total ₹', ...(anyQ ? ['Currency', 'Amount (currency)'] : []), ...(bt ? ['Balance ₹', '', ...(bq ? ['Currency', 'Balance (currency)', ''] : [])] : [])],
     ...bl(obLbl(st), 'open', st.from),
-    ...st.lines.map(l => [dLong(l.day), l.note + (l.sub ? ' – ' + l.sub : ''), l.pay ? amtOf(l) : '', l.chg ? amtOf(l) : '', l.comm || '', l.chg || (l.work ? l.pay : '') || '', ...(anyQ ? [l.qc || '', q(l.amtQ ?? (l.chgQ || l.payQ))] : []), ...(bt ? bc(l.bal, l.qc ? [l.qc, r2(Math.abs(l.balQ)), dueTxt(l.balQ)] : []) : [])]), ...bl('Balance carried down', 'close'),
+    ...st.lines.map(l => [dLong(l.day), l.note + (l.sub ? ' – ' + l.sub : ''), l.pay ? amtOf(l) : '', l.chg ? amtOf(l) : '', l.comm || '', l.chg || (l.work ? l.pay : '') || '', ...(anyQ ? [l.qc || '', q(l.amtQ ?? (l.chgQ || l.payQ))] : []), ...(bt ? bc(l.bal, l.qc && bq ? [l.qc, r2(Math.abs(l.balQ)), dueTxt(l.balQ)] : []) : [])]), ...bl('Balance carried down', 'close'),
     ['', 'TOTAL', st.paid, '', r2(st.lines.reduce((s, l) => s + (l.comm || 0), 0)), st.chg], ...C.map(x => ['', `TOTAL ${x.cur}`, '', '', '', '', x.cur, r2(x.chgQ - x.paidQ)]), [],
     // pending entries (not paid yet) – not in the balance above; they make up "after pending work"
     ...(st.pw?.lines?.length ? [['Pending entries (not paid yet)'],
@@ -5627,10 +5654,10 @@ function statementMessage(st, full) {
   return out.join('\n');
 }
 let csLastSt = null;
-const csFor = (c, from, to) => settings.csPeriod === 'since' ? clientStatement(c, ...siDates(c), { base: siLast(c), by: stBy(c) }) : clientStatement(c, from, to, { by: stBy(c) });
-const csCurrent = () => { const [from, to] = csDates(), c = $('#csClient').value, v = csSideNow() === 'c' && siOpen?.c === c && siList(c).find(x => x.id === siOpen.id); return !c ? null : csSideNow() === 'v' ? vendorStatement(c, from, to) : v ? siView(c, v) : csFor(c, from, to); };
+const csFor = (c, from, to, vs) => settings.csPeriod === 'since' ? siMake(c, ...siDates(c, vs), { base: siLast(c, vs), by: stBy(c, vs) }, vs) : siMake(c, from, to, { by: stBy(c, vs) }, vs);
+const csCurrent = () => { const [from, to] = csDates(), vs = csSideNow() === 'v', c = $('#csClient').value, v = siOpen?.c === c && siList(c, vs).find(x => x.id === siOpen.id); return !c ? null : v ? siView(c, v, vs) : csFor(c, from, to, vs); };
 $('#csSide').addEventListener('click', e => { if (e.target.dataset.s) { siOpen = null; settings.csSide = e.target.dataset.s; save(); renderStatement(); } });
-$('#csBy').addEventListener('change', e => { const c = $('#csClient').value; siOpen = null; if (e.target.value) (settings.stBy ||= {})[c] = 'recv'; else delete settings.stBy?.[c]; save(); renderStatement(); });
+$('#csBy').addEventListener('change', e => { const c = $('#csClient').value, K = csSideNow() === 'v' ? 'vStBy' : 'stBy'; siOpen = null; if (e.target.value) (settings[K] ||= {})[c] = 'recv'; else delete settings[K]?.[c]; save(); renderStatement(); });
 $('#csPer').addEventListener('change', e => { siOpen = null; settings.csPeriod = e.target.value; save(); renderStatement(); });
 ['#csFrom', '#csTo'].forEach(s => $(s).addEventListener('change', () => { siOpen = null; settings.csPeriod = 'custom'; save(); renderStatement(); }));
 $('#csClient').addEventListener('change', e => { siOpen = null; if (csSideNow() === 'v') settings.csLastV = e.target.value; else settings.csLast = e.target.value; save(); renderStatement(); });
@@ -5639,7 +5666,7 @@ $('#csXlsx').addEventListener('click', () => { const st = csCurrent(); if (st) {
 $('#csCsv').addEventListener('click', () => { const st = csCurrent(); if (st) { statementXlsx(st, 'csv'); siAsk([st], 'CSV'); } });
 $('#csAll').addEventListener('click', () => {
   const [from, to] = csDates(), vs = csSideNow() === 'v';
-  const sts = (vs ? csVendors().map(v => vendorStatement(v, from, to)) : csClients().map(c => csFor(c, from, to))).filter(st => st.lines.length || Math.abs(st.close) > 0.005);
+  const sts = (vs ? csVendors() : csClients()).map(c => csFor(c, from, to, vs)).filter(st => st.lines.length || Math.abs(st.close) > 0.005);
   if (!sts.length) return toast(`No ${vs ? 'vendor' : 'client'} has entries or a balance in this period`);
   sts.forEach((st, i) => setTimeout(() => statementPdf(st), i * 400)); siOpen = null; siAsk(sts, 'PDF');
   toast(`${sts.length} statement PDF(s) – allow multiple downloads if the browser asks`);
@@ -6820,6 +6847,7 @@ $('#mnDel').addEventListener('click', () => {
     : m.kind === 'in' && verified(m) ? [`It is verified – ${m.party}'s balance goes up again, and Accounts Payable entries it settled go back to "Client to pay".`]
     : m.kind === 'out' ? ["The vendor's balance changes."] : ['It is not verified yet, so no balance changes.'];
   if (m.si) w.push('It is in a client statement already issued – that statement and the client\'s copy will no longer match.');
+  if (m.vsi) w.push('It is in a vendor statement already issued – that statement and the vendor\'s copy will no longer match.');
   $('#dzWarn').innerHTML = w.map(s => `<div class="flag" style="display:block; margin:4px 0">${esc(s)}</div>`).join('');
   $('#dzType').value = ''; $('#dzGo').disabled = true; $('#dzType').disabled = !!ce; $('#dzGo').textContent = `Delete this ${what}`;
   $('#dzDlg').showModal(); if (!ce) $('#dzType').focus();
@@ -6842,7 +6870,7 @@ $('#mnSave').addEventListener('click', () => {
   }
   if (!(amount > 0)) { (fxCur ? $('#mnQty') : $('#mnAmt')).focus(); return toast(fxCur ? `Enter the ${cur} amount and rate` : 'Enter the amount'); }
   const m = { id: mnEdit?.id || 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), kind: mnKind, party, on, amount, mode, ref: $('#mnRef').value.trim(), note: $('#mnNote').value.trim(), by: mnEdit?.by ?? settings.me, at: mnEdit ? mnEdit.at : new Date().toISOString() };
-  if (mnEdit) { m.at = mnEdit.at; m.editedAt = new Date().toISOString(); m.editedBy = settings.me || ''; ['unverified', 'verifiedAt', 'verifiedBy', 'entryId', 'cb', 'source', 'si', 'sv'].forEach(k => { if (mnEdit[k] !== undefined) m[k] = mnEdit[k]; }); }
+  if (mnEdit) { m.at = mnEdit.at; m.editedAt = new Date().toISOString(); m.editedBy = settings.me || ''; ['unverified', 'verifiedAt', 'verifiedBy', 'entryId', 'cb', 'source', 'si', 'sv', 'vsi', 'vsv'].forEach(k => { if (mnEdit[k] !== undefined) m[k] = mnEdit[k]; }); }
   else { m.at = new Date().toISOString(); if (mnKind === 'in') m.unverified = true; } // a new receipt counts once it is verified in Accounts Receivable
   if (mode === 'USDT') { m.usdt = parseFloat($('#mnQty').value) || 0; m.usdtRate = parseFloat($('#mnRate').value) || 0; if (!ccOn() || !ccSaved(cur)) settings.lastUsdtRate = m.usdtRate; }
   else if (fxCur) { m.cur = cur; m.fxQty = parseFloat($('#mnQty').value) || 0; m.fxRate = parseFloat($('#mnRate').value) || 0; if (!ccOn() || !ccSaved(cur)) (settings.fxRates ||= {})[cur] = m.fxRate; }
@@ -7428,7 +7456,7 @@ function rateCell(r) {
 // client balance in each currency: payouts + commission at each payment's rate − money received in that currency
 // by, sent: as in siItems (for statements)
 function clientCurBal(c, to, by, sent) {
-  const o = {}, out = (d, x) => to && d > to && !(sent && x.si);
+  const o = {}, was = siSent(c), out = (d, x) => to && d > to && !(sent && was(x));
   stEntries(c, by).forEach(e => { if (!e.cur || !e.rate || out(e.day, e.ev)) return; o[e.cur] = (o[e.cur] || 0) + e.cad + e.cadComm; });
   money.forEach(m => { const f = m.kind === 'ret' && m.party === c && !out(m.on, m) && fxOf(m); if (f) o[f.cur] = (o[f.cur] || 0) + +f.qty; });
   money.forEach(m => { if (m.kind !== 'in' || !verified(m) || m.party !== c || out(m.on, m)) return; const f = fxOf(m); if (f) o[f.cur] = (o[f.cur] || 0) - (+f.qty) + (m.cComm && +f.rate ? m.cComm / f.rate : 0); });

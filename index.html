@@ -182,7 +182,11 @@
   section[data-page] { display: none; }
   section[data-page].show { display: block; }
   /* client statement (customer-statement style) */
-  .cs { max-width: 900px; background: #fff; border: 1px solid #e3e6ea; border-radius: 8px; overflow: auto hidden; margin-bottom: 20px; }
+  .cs { max-width: 900px; background: #fff; border: 1px solid #e3e6ea; border-radius: 8px; overflow: auto; max-height: var(--arH, 70vh); margin-bottom: 12px; }
+  @media print { .cs { max-height: none; overflow: visible; } }
+  #csBar { display: block; width: 100%; max-width: 900px; height: 22px; margin: 0 0 6px; padding: 0; border: 0; background: none; -webkit-appearance: none; appearance: none; cursor: pointer; touch-action: none; } #csBar[hidden] { display: none; }
+  #csBar::-webkit-slider-runnable-track { height: 10px; border-radius: 5px; background: #e3e6ea; } #csBar::-moz-range-track { height: 10px; border-radius: 5px; background: #e3e6ea; }
+  #csBar::-webkit-slider-thumb { -webkit-appearance: none; width: 90px; height: 10px; border-radius: 5px; background: #8a94a3; } #csBar::-moz-range-thumb { width: 90px; height: 10px; border: 0; border-radius: 5px; background: #8a94a3; }
   .cs-head { display: flex; justify-content: space-between; gap: 12px; background: #eef2f3; padding: 16px 20px; }
   .cs-head .biz { font-size: 20px; font-weight: 700; }
   .cs-head .r { text-align: right; font-size: 13px; line-height: 1.6; }
@@ -198,7 +202,7 @@
   .cs-card .s { color: #666; font-size: 13px; }
   .cs .due { color: #e4572e; } .cs .adv-t { color: #1e8e3e; }
   .cs table { width: 100%; border-collapse: collapse; font-size: 13px; }
-  .cs th { background: #eef2f3; text-align: left; padding: 10px 14px; vertical-align: top; text-transform: none; letter-spacing: 0; position: static; }
+  .cs th { background: #eef2f3; text-align: left; padding: 10px 14px; vertical-align: top; text-transform: none; letter-spacing: 0; }
   .cs td { padding: 10px 14px; border-top: 1px solid #eceff1; vertical-align: top; }
   .cs th.n, .cs td.n { text-align: right; }
   .cs .q { font-size: 12px; color: #1f5fa8; font-weight: 600; }
@@ -893,6 +897,7 @@
         </div></details>
       </div>
       <div id="csLog"></div>
+      <input type="range" id="csBar" min="0" max="0" value="0" hidden title="Slide to see the rest of the statement" aria-label="Scroll the statement sideways">
       <div id="csView"></div>
     </div>
 
@@ -4999,7 +5004,16 @@ function renderStatement() {
   renderCurReport();
   if (st?.view) [$('#csFrom').value, $('#csTo').value] = [st.from, st.to];
   siLog(vs ? '' : c, st);
+  pageFit();
 }
+// the sideways bar above the statement – only when the statement is wider than the screen
+function csFit() {
+  const w = $('#csView .cs'), b = $('#csBar'), over = w ? w.scrollWidth - w.clientWidth : 0;
+  b.hidden = over < 2; b.max = Math.max(over, 0); b.value = w ? w.scrollLeft : 0;
+}
+$('#csBar').addEventListener('input', e => { const w = $('#csView .cs'); if (w) w.scrollLeft = +e.target.value; });
+$('#csView').addEventListener('scroll', e => { if (e.target.classList?.contains('cs')) $('#csBar').value = e.target.scrollLeft; }, true);
+$('#csLog').addEventListener('toggle', () => pageFit(), true); // the list of issued statements opened or closed
 // the box above the statement: how many were issued to this client, the dates of the next one, and the list
 const siSpan = x => `${dLong(x.from)} to ${dLong(x.to)}`;
 const siBal = x => [balTxt(x.close, fmtINR), ...siQB(x.q).filter(b => Math.abs(b.q) > 0.005).map(b => `${fmtQ(b.cur, b.q)} ${b.q > 0 ? 'Due' : 'Adv.'}`)];
@@ -6878,7 +6892,8 @@ function arShow(t) {
 }
 // the entries table (Accounts Receivable, Accounts Payable) takes the rest of the screen
 function pageFit() {
-  document.querySelectorAll('#arRecWrap, #payWrap, #regWrap, #rpWrap, #crWrap, .elWrap').forEach(w => { if (w.offsetParent) w.style.setProperty('--arH', Math.round(Math.max(innerHeight - (w.getBoundingClientRect().top + scrollY) - 16, innerHeight * .6)) + 'px'); });
+  csFit();
+  document.querySelectorAll('#arRecWrap, #payWrap, #regWrap, #rpWrap, #crWrap, .elWrap, #csView .cs').forEach(w => { if (w.offsetParent) w.style.setProperty('--arH', Math.round(Math.max(innerHeight - (w.getBoundingClientRect().top + scrollY) - 16, innerHeight * .6)) + 'px'); });
 }
 addEventListener('resize', pageFit);
 addEventListener('hashchange', () => { if (location.hash === '#receivable' && arTab !== 'rec') { arTab = 'rec'; renderReceivable(); } });

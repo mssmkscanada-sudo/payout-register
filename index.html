@@ -1551,6 +1551,7 @@
   <label class="f" id="mnRefLbl">Reference (optional)</label><input id="mnRef">
   <div id="mnInOnly">
     <label class="f">Collected by</label><select id="mnBy"></select>
+    <div id="mnToWrap" style="display:none"><label class="f" id="mnToLbl"></label><input id="mnToRate" type="number" step="0.0001" min="0" style="width:100%"></div>
     <div id="mnCcmWrap"><label class="f">Commission earned from client on this collection</label>
     <div class="cm" id="mnCcm"></div></div>
     <div id="mnVWrap" style="display:none"><label class="f">Commission to vendor for collecting</label><div class="cm" id="mnVcm"></div></div>
@@ -1897,7 +1898,31 @@ let money = loadJSON(STORE + '.money', []); // receipts from clients (kind 'in')
 let reports = loadJSON(STORE + '.reports', []); // one file per assignment to a vendor (rows kept as they were when assigned)
 let cash = loadJSON(STORE + '.cash', []); // Cash Book: money received, given, expenses, transfers (cash in hand / bank)
 let settings = Object.assign({ me: localStorage.getItem(STORE + '.me') || '', clients: [], folderLevel: 'parent', prefer: 'upload', banks: {}, ifscInfo: {}, vendors: [], companies: [] }, loadJSON(STORE + '.settings', {}));
+// ---------- a receipt collected by ANOTHER CLIENT: m.toClient holds the money and owes it to you ----------
+// One entry, two sides. The second side is a line kept in step here on every save, never edited by hand:
+// {kind: 'ret', col: receipt id, from: who paid, party: who holds it}. It exists only while the receipt is verified.
+const COL = '@client:';
+const colWho = m => m.toClient ? `Client ${m.toClient}` : m.collector ? vendorLabel(m.collector) : 'You';
+const ownMoney = () => money.filter(m => !m.col); // without those second sides
+function colSync() {
+  if (!money.some(m => m.col || m.toClient)) return;
+  const want = new Map(money.filter(m => m.kind === 'in' && m.toClient && !m.unverified).map(m => [m.id, m])), src = new Map(money.map(m => [m.id, m])), have = new Set();
+  money = money.filter(x => { if (!x.col) return true; if (want.has(x.col) && !have.has(x.col)) { have.add(x.col); return true; }
+    const m = src.get(x.col); if (m && x.si) m.toSi = { si: x.si, sv: x.sv, p: x.party }; return false; }); // put back to To verify: remembers the statement it was in
+  want.forEach((m, id) => {
+    let x = money.find(y => y.col === id); const f = fxOf(m), keep = x ? (x.party === m.toClient ? { si: x.si, sv: x.sv } : {}) : m.toSi?.p === m.toClient ? { si: m.toSi.si, sv: m.toSi.sv } : {};
+    if (!x) money.push(x = {});
+    Object.keys(x).forEach(k => delete x[k]); delete m.toSi;
+    Object.assign(x, { id: id + '~c', kind: 'ret', col: id, from: m.party, party: m.toClient, on: m.on, mode: m.mode, ref: m.ref || '', note: '', by: m.by || '', at: m.at, amount: m.amount });
+    if (f) Object.assign(x, { cur: f.cur, fxQty: +f.qty, fxRate: +m.toRate || +f.rate, amount: r2(+f.qty * (+m.toRate || +f.rate)) });
+    if (keep.si) { x.si = keep.si; x.sv = keep.sv; }
+  });
+}
+// the rate for the client who holds the money: their own last one, never the payer's
+function colRate(c, cur) { if (cur === 'INR') return 0; if (coOf(c)) return ccSaved(cur);
+  return +settings.toRates?.[c]?.[cur] || +fxOf(money.filter(m => m.kind === 'in' && m.party === c && !m.cc && fxOf(m)?.cur === cur).sort((a, b) => a.on.localeCompare(b.on)).pop() || {})?.rate || 0; }
 function save() {
+  colSync(); // the other side of receipts another client collected
   if (window.rtReady) rtValue(); // the ₹ value of money paid back follows the receipts it came from
   if (typeof syncVendorOrders === 'function') syncVendorOrders(); // vendor order no. follows the client order no.
   localStorage.setItem(STORE, JSON.stringify(data));
@@ -3138,7 +3163,7 @@ function wrongDates() {
     if (w && !/^\d{2}-\d{2}-\d{4}$/.test(w) || dfBad(w)) L.push({ k: 'recv', r, was: w, to: ymd(dfNum(w) || fileDate(w)) });
     (r.history || []).forEach((ev, i) => { if (dfBad(ev.on)) L.push({ k: 'ev', r, i, was: ev.on, to: ymd(dfNum(ev.on)) }); });
   });
-  money.forEach(m => { if (dfBad(m.on)) L.push({ k: 'money', m, was: m.on, to: ymd(dfNum(m.on)) }); });
+  money.forEach(m => { if (!m.col && dfBad(m.on)) L.push({ k: 'money', m, was: m.on, to: ymd(dfNum(m.on)) }); });
   return L;
 }
 let dfL = [], dfOff = new Set(), dfTo = new Map(), dfU = null;
@@ -3196,7 +3221,7 @@ function emAll(el) {
   const M = new Map(), who = new Set(emWho(el)), add = (ref, on, ...p) => { if (!ref || !String(ref).includes('@')) return;
     (String(ref).match(EM_RE) || []).forEach(m => { const k = m.toLowerCase(), o = M.get(k) || { m, on: '', own: false }, d = String(on || ''); if (d >= o.on) { o.on = d; o.m = m; } if (p.some(x => who.has(x))) o.own = true; M.set(k, o); }); };
   data.forEach(r => (r.history || []).forEach(ev => add(ev.ref, ev.on, ev.vendor ?? r.vendor, r.client)));
-  money.forEach(m => add(m.ref, m.on, m.party, m.collector));
+  money.forEach(m => m.col || add(m.ref, m.on, m.party, m.collector));
   (el.closest('dialog') || document).querySelectorAll(EM_BOX).forEach(x => { if (x !== el) add(x.value, todayISO()); }); // typed in another line just now
   return [...M.values()];
 }
@@ -3399,6 +3424,7 @@ const HELP_Q = [
   ['How do I change a date?', ['Go to <a href="#settings/danger">Settings → Edit / Delete</a>, tick the entries and click <b>Change date of ticked…</b>.', 'Choose which date to change, choose the new date and type <b>EDIT</b>.']],
   ['Why does a date show a strange year, like 46272?', ['Excel keeps dates as numbers, and an older upload saved that number as the year. Click <b>Correct dates</b> in the bar at the top, check the dates and click <b>Correct</b>.', 'New uploads read these dates correctly. The upload window shows the dates it found, so you can check them first.']],
   ['Where are my exported files, and how are they named?', ['Every file is named <b>Report name - Client or vendor - Start date to End date</b>. Your own copies end with <b>(INTERNAL)</b>.', 'In Settings → Report files, click <b>Choose folder…</b> once. The app then sorts every export into Clients, Vendors and Internal (do not send). Without a folder, files go to Downloads.']],
+  ['A client’s e-transfer went to another client. How do I enter it?', ['In <b>+ Receipt from client</b>, choose the client who paid, then the other client under <b>Collected by</b>. Your bank is not touched.', 'After <b>Verify</b>, the first client owes you less and the other client owes you more. Deleting or editing the receipt changes both.', 'When the other client pays you, enter a normal receipt from them.']],
   ['How do I change an order number?', ['Click the order number in the Day Book or Ledger, type the new one and press Enter.', 'For several entries, tick them and click <b>Renumber…</b>.']],
   ['An entry was uploaded twice. How do I delete it?', ['Go to <a href="#settings/danger">Settings → Edit / Delete</a> and search for it.', 'Tick only the extra one, check it in the review and type <b>DELETE</b>.', 'Take a backup first: a deleted entry cannot be brought back without one.']],
   ['What is the difference between Work received on and Work completed on?', ['<b>Work received on</b> is the day the work came to you. <b>Work completed on</b> is the day it was paid.', 'Balances always go by the completed date. In statements and reports you can choose which date to use.']],
@@ -4300,7 +4326,7 @@ function renderDashboardIn() {
   const advBy = acBook(acctEntries(), 'c', () => false, () => true).filter(x => x.close < -0.005 && (!settings.dbClient || x.p === settings.dbClient));
   const advNow = r2(advBy.reduce((s, x) => s - x.close, 0));
   // everything received from clients to date (verified receipts count; ones still to verify shown apart)
-  const recIn = money.filter(m => m.kind === 'in' && (!settings.dbClient || m.party === settings.dbClient));
+  const recIn = money.filter(m => m.kind === 'in' && (settings.dbClient ? m.party === settings.dbClient : !m.toClient));
   const recV = recIn.filter(verified), recWait = recIn.filter(m => !verified(m));
   const recTot = r2(recV.reduce((s, m) => s + m.amount, 0)), recWaitTot = r2(recWait.reduce((s, m) => s + m.amount, 0));
   // the same in each client's currency (e.g. CAD): receipts in that currency as received, others at the client's average rate
@@ -4514,7 +4540,7 @@ function dzFill(sel, first, opts, keep) {
 function renderBulkDelete() {
   const money_ = dzKind() === 'money', c = dzWant ?? $('#bdClient').value, d = $('#bdRecv').value, v = $('#bdVendor').value, ar = dzSub() === 'ar', md = $('#bdMode').value; dzWant = null;
   document.querySelectorAll('#dzKinds button').forEach(b => { b.classList.toggle('on', b.dataset.k === dzSub());
-    const n = { entries: data.length, ar: money.filter(dzIsAr).length, vout: money.filter(m => !dzIsAr(m)).length, cash: cash.length }[b.dataset.k];
+    const n = { entries: data.length, ar: ownMoney().filter(dzIsAr).length, vout: money.filter(m => !dzIsAr(m)).length, cash: cash.length }[b.dataset.k];
     b.textContent = `${{ entries: 'Payments', ar: 'Accounts Receivable', vout: 'Vendor payments', cash: 'Cash Book' }[b.dataset.k]} (${n})`; });
   $('#bdClient').style.display = dzSub() === 'vout' ? 'none' : ''; $('#bdMode').style.display = ar ? '' : 'none';
   const cnt = (list, f) => { const m = new Map(); list.forEach(x => { const k = f(x); if (k) m.set(k, (m.get(k) || 0) + 1); }); return m; };
@@ -4526,7 +4552,7 @@ function renderBulkDelete() {
     dzFill($('#bdRecv'), '<option value="">Any date</option>', [...ds].sort((a, b) => b[0].localeCompare(a[0])).map(([k, n]) => [k, `${ymdToDmy(k)} (${n})`]), d);
     $('#bdScope').innerHTML = '<option value="all">All types</option>' + Object.entries(CB_TYPES).map(([k, t]) => `<option value="${k}">${t}</option>`).join('');
     $('#bdScope').value = $('#bdScope').dataset.want || 'all';
-    $('#storeInfo').textContent = `${data.length} payment entries, ${money.length} receipts / vendor payments, ${cash.length} Cash Book entries and ${batches.length} uploads are stored in this browser.`;
+    $('#storeInfo').textContent = `${data.length} payment entries, ${ownMoney().length} receipts / vendor payments, ${cash.length} Cash Book entries and ${batches.length} uploads are stored in this browser.`;
     return dzRender();
   }
   if (!money_) {
@@ -4535,7 +4561,7 @@ function renderBulkDelete() {
     dzFill($('#bdRecv'), '<option value="">Any work received date</option>', [...ds].sort((a, b) => dmyKey(b[0]).localeCompare(dmyKey(a[0]))).map(([k, n]) => [k, `${k} – work received (${n})`]), d);
     dzFill($('#bdVendor'), '<option value="">Any vendor</option><option value="-">Not assigned</option>', [...vs].sort().map(([k, n]) => [k, `${vendorLabel(k)} (${n})`]), v);
   } else {
-    const L = money.filter(m => dzIsAr(m) === ar), ins = L;
+    const L = ownMoney().filter(m => dzIsAr(m) === ar), ins = L;
     const cs = cnt(ins, m => m.party), ds = cnt(L, m => m.on), vs = cnt(L, m => m.party);
     dzFill($('#bdMode'), '<option value="">All modes</option>', [...cnt(L, m => m.kind === 'ret' ? 'Paid back' : m.mode || 'E-Transfer')].sort().map(([k, n]) => [k, `${k} (${n})`]), md);
     dzFill($('#bdClient'), '<option value="">Any client</option>', [...cs].sort().map(([k, n]) => [k, `${k} (${n})`]), c);
@@ -4546,7 +4572,7 @@ function renderBulkDelete() {
     : money_ ? '<option value="all">Paid to + from vendors</option><option value="to">Paid to vendors</option><option value="from">Money from vendors</option>'
     : '<option value="all">Pending + Done etc.</option><option value="open">Only pending (Day Book)</option><option value="closed">Only Done etc. (Accounts Payable)</option>';
   $('#bdScope').value = $('#bdScope').dataset.want || 'all';
-  $('#storeInfo').textContent = `${data.length} payment entries, ${money.length} receipts / vendor payments, ${cash.length} Cash Book entries and ${batches.length} uploads are stored in this browser.`;
+  $('#storeInfo').textContent = `${data.length} payment entries, ${ownMoney().length} receipts / vendor payments, ${cash.length} Cash Book entries and ${batches.length} uploads are stored in this browser.`;
   dzRender();
 }
 function bulkDeleteRows() {
@@ -4554,10 +4580,10 @@ function bulkDeleteRows() {
   const hit = (...f) => !S || S.hit({ t: f.filter(x => typeof x !== 'number' && !/^\d{4}-\d{2}-\d{2}$/.test(x)), a: f.filter(x => typeof x === 'number'), d: f.filter(x => /^\d{4}-\d{2}-\d{2}$/.test(x)) }); // words in any order, amounts, dates
   if (dzKind() === 'cash') return cash.filter(e => (!c || (e.type === 'exp' ? e.cat || 'Expense' : e.type === 'xfer' ? 'Transfer' : cbPartyText(e)) === c) && (!d || e.on === d)
     && (sc === 'all' || e.type === sc) && hit(e.party, e.cat, e.ref, e.note, e.mode, e.inr, e.handled, e.on, CB_TYPES[e.type])).sort((a, b) => cbSort(b, a));
-  if (dzKind() === 'money') return money.filter(m => dzIsAr(m) === ar && (!d || m.on === d) && (ar
+  if (dzKind() === 'money') return ownMoney().filter(m => dzIsAr(m) === ar && (!d || m.on === d) && (ar
       ? (!c || m.party === c) && (!md || (m.kind === 'ret' ? 'Paid back' : m.mode || 'E-Transfer') === md) && (sc === 'all' ? m.kind === 'in' : sc === 'ret' ? m.kind === 'ret' : m.kind === 'in' && (sc === 'ver') === verified(m))
       : (!v || m.party === v) && (sc === 'all' || (sc === 'from') === (m.dir === 'from')))
-    && hit(m.party, m.kind === 'out' ? vendorLabel(m.party) : '', moneyMode(m), m.ref, m.note, m.by, m.collector ? vendorLabel(m.collector) : 'You', m.amount, fxOf(m) ? +fxOf(m).qty : '', m.on, m.kind === 'ret' ? 'paid back' : ''))
+    && hit(m.party, m.kind === 'out' ? vendorLabel(m.party) : '', moneyMode(m), m.ref, m.note, m.by, colWho(m), m.amount, fxOf(m) ? +fxOf(m).qty : '', m.on, m.kind === 'ret' ? 'paid back' : ''))
     .sort((a, b) => b.on.localeCompare(a.on));
   return data.filter(r => (!c || r.client === c) && (!d || r.workReceivedOn === d)
     && (!v || (v === '-' ? !r.vendor : r.vendor === v))
@@ -4574,10 +4600,10 @@ const dzRowHtml = (x, money_) => dzKind() === 'cash'
   ? `<td>${ymdToDmy(x.on)}</td><td>${esc(x.time || '')}</td><td>${esc(CB_TYPES[x.type])}</td><td>${esc(cbDetail(x))}</td><td class="num">${fmtINR(x.inr)}</td><td>${cbStatusTxt(x)}</td><td>${esc(cbLinkLabel(x))}</td>`
   : dzSub() === 'ar'
   ? `<td>${ymdToDmy(x.on)}</td><td>${esc(x.party)}</td><td>${x.kind === 'ret' ? 'Paid back' : esc(x.mode || 'E-Transfer')}</td><td class="mono">${esc(fxText(x))}</td><td class="num">${fmtINR(x.amount)}</td><td class="mono">${esc(x.ref || '')}</td>
-     <td>${x.kind === 'in' ? (x.collector ? esc(vendorLabel(x.collector)) : 'You') : ''}</td><td>${x.kind === 'in' ? (verified(x) ? 'Verified' : 'To verify') : ''}</td><td>${esc(x.note || '')}${cash.some(e => e.moneyId === x.id) ? '<div class="note">from the Cash Book</div>' : ''}</td>`
+     <td>${x.kind === 'in' ? esc(colWho(x)) : ''}</td><td>${x.kind === 'in' ? (verified(x) ? 'Verified' : 'To verify') : ''}</td><td>${esc(x.note || '')}${cash.some(e => e.moneyId === x.id) ? '<div class="note">from the Cash Book</div>' : ''}</td>`
   : money_
   ? `<td>${ymdToDmy(x.on)}</td><td>${x.kind === 'in' ? 'Receipt' : x.kind === 'ret' ? 'Paid back to client' : x.dir === 'from' ? 'From vendor' : 'Paid to vendor'}</td><td>${esc(x.kind === 'out' ? vendorLabel(x.party) : x.party)}</td>
-     <td>${esc(moneyMode(x))}</td><td class="num">${fmtINR(x.amount)}</td><td>${x.kind === 'in' ? (x.collector ? esc(vendorLabel(x.collector)) : 'You') : ''}</td>
+     <td>${esc(moneyMode(x))}</td><td class="num">${fmtINR(x.amount)}</td><td>${x.kind === 'in' ? esc(colWho(x)) : ''}</td>
      <td>${x.kind === 'in' ? (verified(x) ? 'Verified' : 'To verify') : ''}</td><td>${esc(x.note || '')}</td>`
   : `<td>${esc(x.workReceivedOn || '')}</td><td>${esc(x.client || '')}</td><td class="mono">${esc(x.orderNumber || '')}</td><td>${esc(x.name || '')}</td>
      <td class="mono">${esc(x.accountNumber || x.upi || '')}</td><td class="num">${fmtINR(x.amount)}</td><td>${x.vendor ? esc(vendorLabel(x.vendor)) : ''}</td>
@@ -4705,6 +4731,7 @@ $('#bdBtn').addEventListener('click', () => {
     const ver = t.filter(m => m.kind === 'in' && verified(m)), outs = t.filter(m => m.kind === 'out'), rts = t.filter(m => m.kind === 'ret');
     if (rts.length) w.push(`${rts.length} payment(s) back to clients – you will show as still holding that money for them.`);
     if (ver.length) w.push(`${ver.length} verified receipt(s) (${fmtINR(ver.reduce((s, m) => s + m.amount, 0))}) – the clients' balances go up again and Accounts Payable entries they settled go back to "Client to pay".`);
+    { const tc = t.filter(m => m.toClient && verified(m)); if (tc.length) w.push(`${tc.length} of them were collected by another client (${[...new Set(tc.map(m => m.toClient))].join(', ')}) – what that client owes you goes down too.`); }
     if (outs.length) w.push(`${outs.length} payment(s) to / from vendors – the vendors' balances change.`);
     const lc = t.filter(m => cash.some(e => e.moneyId === m.id)); if (lc.length) w.push(`${lc.length} came from the Cash Book – their Cash Book entr${lc.length === 1 ? 'y is' : 'ies are'} deleted too (Cash Book password needed).`);
   } else {
@@ -4871,7 +4898,7 @@ $('#clientSetRows').addEventListener('change', e => {
     const target = settings.clients.find(x => x.toLowerCase() === nu.toLowerCase());
     data.forEach(r => { if (r.client === old) r.client = target; });
     batches.forEach(b => { if (b.client === old) b.client = target; });
-    money.forEach(m => { if (m.kind !== 'out' && m.party === old) m.party = target; });
+    money.forEach(m => { if (m.kind !== 'out' && m.party === old) m.party = target; if (m.toClient === old) m.toClient = target; });
     delete settings.onlyCur?.[old]; delete settings.rcHow?.[old]; delete settings.stBy?.[old]; delete settings.clientNoComm?.[old];
     siClear(new Set(siList(old).map(x => x.id))); delete settings.stmts?.[old]; // merged in: its entries count as not sent yet
     delete settings.orderSeries?.[old];
@@ -4884,8 +4911,8 @@ $('#clientSetRows').addEventListener('change', e => {
     const cps = settings.commPeriods?.client; if (cps?.[old]) { cps[nu] = cps[old]; delete cps[old]; }
     if (settings.clientPhone?.[old]) { settings.clientPhone[nu] = settings.clientPhone[old]; delete settings.clientPhone[old]; }
     if (settings.clientReminded?.[old]) { settings.clientReminded[nu] = settings.clientReminded[old]; delete settings.clientReminded[old]; }
-    money.forEach(m => { if (m.kind !== 'out' && m.party === old) m.party = nu; });
-    ['onlyCur', 'rcHow', 'stmts', 'stBy', 'clientNoComm'].forEach(k => { if (settings[k]?.[old]) { settings[k][nu] = settings[k][old]; delete settings[k][old]; } });
+    money.forEach(m => { if (m.kind !== 'out' && m.party === old) m.party = nu; if (m.toClient === old) m.toClient = nu; });
+    ['onlyCur', 'rcHow', 'toRates', 'stmts', 'stBy', 'clientNoComm'].forEach(k => { if (settings[k]?.[old]) { settings[k][nu] = settings[k][old]; delete settings[k][old]; } });
     data.forEach(r => { if (r.client === old) r.client = nu; });
     batches.forEach(b => { if (b.client === old) b.client = nu; });
   }
@@ -5489,7 +5516,7 @@ function siItems(c, to, by, sent, vs) {
     return [...m.values()];
   }
   stEntries(c, by).forEach(e => { if (inc(e.day, e.ev)) add(e.ev, e.day, e.amount + (e.cComm || 0), e.r.name); });
-  money.forEach(x => { if (x.party === c && inc(x.on, x) && (x.kind === 'ret' || (x.kind === 'in' && verified(x)))) add(x, x.on, x.kind === 'ret' ? x.amount : (x.cComm || 0) - x.amount, x.kind === 'ret' ? 'payment back' : 'receipt'); });
+  money.forEach(x => { if (x.party === c && inc(x.on, x) && (x.kind === 'ret' || (x.kind === 'in' && verified(x)))) add(x, x.on, x.kind === 'ret' ? x.amount : (x.cComm || 0) - x.amount, x.kind === 'ret' ? (x.col ? 'money received for us' : 'payment back') : 'receipt'); });
   return [...m.values()];
 }
 const obLbl = st => st.base ? `Balance brought down (Statement ${st.base.no}, up to ${dLong(st.base.to)})` : 'Opening balance';
@@ -5522,7 +5549,9 @@ function clientStatement(c, from, to, o = {}) {
     lines.push({ day: m.on, on: m.on + 'T23:59', note: `Payment received – ${m.mode === 'Other currency' ? (m.cur || 'foreign currency') : m.mode || 'E-Transfer'}`, sub: [fxText(m), m.ref, m.note, late(m.on)].filter(Boolean).join(' · '), pay: m.amount, payQ: f ? +f.qty : 0, qc, recd: true });
     if (m.cComm) lines.push({ day: m.on, on: m.on + 'T23:59~', note: 'Commission on this payment', sub: m.cc?.type === 'pct' ? `${fmtNum(m.cc.rate)}%` : '', chg: m.cComm, chgQ: f && +f.rate ? m.cComm / f.rate : 0, qc });
   });
-  const back = money.filter(m => m.kind === 'ret' && m.party === c && isIn(m.on, m)), ret = r2(back.reduce((s, m) => s + m.amount, 0)); // balance the client collected
+  const colL = money.filter(m => m.col && m.party === c && isIn(m.on, m)), held = r2(colL.reduce((s, m) => s + m.amount, 0)); // what they received for you from another client
+  colL.forEach(m => { const f = fxOf(m); lines.push({ day: m.on, on: m.on + 'T23:59~~', note: `Received for you from ${m.from}`, sub: [m.mode === 'Other currency' ? m.cur : m.mode, m.ref, late(m.on)].filter(Boolean).join(' · '), chg: m.amount, chgQ: f ? +f.qty : 0, qc: f ? f.cur : '' }); });
+  const back = money.filter(m => m.kind === 'ret' && !m.col && m.party === c && isIn(m.on, m)), ret = r2(back.reduce((s, m) => s + m.amount, 0)); // balance the client collected
   back.forEach(m => { const f = fxOf(m); lines.push({ day: m.on, on: m.on + 'T23:59~~', note: `Balance paid back to you – ${m.mode}`, sub: [m.ref, m.note].filter(Boolean).join(' · '), chg: m.amount, chgQ: f ? +f.qty : 0, qc: f ? f.cur : '' }); });
   lines.sort(lineCmp); // lower date to higher date, then order number; money after the day's entries
   const T = k => r2(lines.reduce((s, l) => s + (l[k] || 0), 0));
@@ -5548,7 +5577,7 @@ function clientStatement(c, from, to, o = {}) {
     curs, cur: k0.cur || '', openQ: k0.openQ || 0, paidQ: k0.paidQ || 0, chgQ: k0.chgQ || 0, periodQ: k0.periodQ || 0, closeQ: k0.closeQ || 0, payoutsQ: k0.payoutsQ || 0, recdQ: k0.recdQ || 0,
     ninr: curs.length ? M.filter(m => isIn(m.on, m) && !fxOf(m)).length : 0,
     nOut: payouts.length, out: r2(payouts.reduce((s, e) => s + e.amount, 0)), comm,
-    nBack: backs.length, back: r2(-backs.reduce((s, e) => s + e.amount + e.cComm, 0)), ret, recd: r2(M.filter(m => isIn(m.on, m)).reduce((s, m) => s + m.amount, 0) - ret) };
+    nBack: backs.length, back: r2(-backs.reduce((s, e) => s + e.amount + e.cComm, 0)), ret, held, recd: r2(M.filter(m => isIn(m.on, m)).reduce((s, m) => s + m.amount, 0) - ret) };
 }
 // ---------- Vendor statement: the work a vendor did (+ their commission), money paid to them, what they collected for you ----------
 // shows only the vendor's own figures: no client names, client rates, your commission or margin
@@ -5675,7 +5704,7 @@ function statementHtml(st) {
         st.pw.lines.map(l => `<tr style="color:#777; font-style:italic"><td>${dLong(l.day)}</td><td>${esc(l.note)}${l.sub ? `<div class="sub">${esc(l.sub)}</div>` : ''}</td><td class="n"></td><td class="n">${pwCell(l, fmtINR, '<br>')}</td>${bt ? '<td></td>' : ''}</tr>`).join('') +
         `<tr style="color:#555; font-style:italic"><td></td><td><b>Pending total (${st.pw.n} entr${st.pw.n === 1 ? 'y' : 'ies'})</b></td><td></td><td class="n"><b>${pwTotTxt(st.pw, fmtINR)}</b></td>${bt ? '<td></td>' : ''}</tr>` : ''}
     </tbody></table>
-    <div class="sum"><span>${st.base ? 'Balance brought down' : 'Opening balance'}: <b>${fmtINR(Math.abs(st.open))} ${dueTxt(st.open)}</b></span>${st.adj ? `<span>Added or corrected: <b>${st.adj < 0 ? '−' : '+'} ${fmtINR(Math.abs(st.adj))}</b></span>` : ''}<span>${L.paidOut}: <b>${st.nOut} payment${st.nOut === 1 ? '' : 's'} · ${fmtINR(st.out)}</b></span><span>Commission: <b>${fmtINR(st.comm)}</b></span>${st.nBack ? `<span>Returned by bank (added back, with commission): <b>${fmtINR(st.back)}</b></span>` : ''}<span>${L.recd}: <b>${fmtINR(st.recd)}</b></span>${st.coll ? `<span>Collected by you for us: <b>${fmtINR(st.coll)}</b></span>` : ''}<span>Closing balance: <b>${fmtINR(Math.abs(st.close))} ${dueTxt(st.close)}</b></span></div>
+    <div class="sum"><span>${st.base ? 'Balance brought down' : 'Opening balance'}: <b>${fmtINR(Math.abs(st.open))} ${dueTxt(st.open)}</b></span>${st.adj ? `<span>Added or corrected: <b>${st.adj < 0 ? '−' : '+'} ${fmtINR(Math.abs(st.adj))}</b></span>` : ''}${st.held ? `<span>Received for you: <b>+ ${fmtINR(st.held)}</b></span>` : ''}<span>${L.paidOut}: <b>${st.nOut} payment${st.nOut === 1 ? '' : 's'} · ${fmtINR(st.out)}</b></span><span>Commission: <b>${fmtINR(st.comm)}</b></span>${st.nBack ? `<span>Returned by bank (added back, with commission): <b>${fmtINR(st.back)}</b></span>` : ''}<span>${L.recd}: <b>${fmtINR(st.recd)}</b></span>${st.coll ? `<span>Collected by you for us: <b>${fmtINR(st.coll)}</b></span>` : ''}<span>Closing balance: <b>${fmtINR(Math.abs(st.close))} ${dueTxt(st.close)}</b></span></div>
     ${C.map(x => { const K = x.cur; return `<div class="sum"><span><b>In ${esc(K)}</b> (each payment at its own rate):</span><span>Opening: <b>${fmtQ(K, x.openQ)} ${dueTxt(x.openQ)}</b></span><span>Paid out + commission: <b>${fmtQ(K, x.chgQ)}</b></span>${x.recdQ ? `<span>Received in ${esc(K)}: <b>${fmtQ(K, x.recdQ)}</b></span>` : ''}<span>Closing: <b>${fmtQ(K, x.closeQ)} ${dueTxt(x.closeQ)}</b></span></div>`; }).join('')}
     ${C.length && st.ninr ? `<div class="sum"><span class="note">${st.ninr} payment(s) received in ₹ are in the ₹ balance only</span></div>` : ''}
   </div>`;
@@ -5944,7 +5973,7 @@ function elItems() {
   data.forEach(r => { if (r.batchId || r.xferFrom) return; const at = r.addedAt || r.importedAt || ''; const day = elDay(at) || dayKey(r.workReceivedOn); if (day) add('ty', day, r.client || '', r, at, +r.amount || 0); });
   // receipt files uploaded in Accounts Receivable
   const rf = {}; money.forEach(m => { if (m.source && m.at) { const o = rf[m.source + '|' + m.at.slice(0, 16)] ||= { k: 'rf', at: m.at, day: elDay(m.at), client: '', file: m.source, xs: [], amt: 0 }; o.xs.push(m); o.amt += +m.amount || 0; } });
-  money.forEach(m => { if (m.source && m.at) return; const at = m.at || idTime(m.id), day = elDay(at) || m.on; if (day) add('rc', day, '', m, at, +m.amount || 0); });
+  money.forEach(m => { if (m.col || (m.source && m.at)) return; const at = m.at || idTime(m.id), day = elDay(at) || m.on; if (day) add('rc', day, '', m, at, +m.amount || 0); });
   cash.forEach(e => { const at = e.at || idTime(e.id), day = elDay(at) || e.on; if (day) add('cb', day, '', e, at, +e.inr || 0); });
   Object.values(rf).forEach(o => { const ps = [...new Set(o.xs.map(m => m.party))]; items.push({ ...o, n: o.xs.length, what: 'Receipts file uploaded', client: ps.length <= 3 ? ps.join(', ') : `${ps.length} clients`, rs: o.xs }); });
   Object.values(g).forEach(o => {
@@ -6060,7 +6089,7 @@ function plCalc(side, p, from, to) {
   const o = {
     commPay: S(fwd, e => e.cComm), commRev: S(back, e => e.cComm), commColl: S(M, m => m.cComm),
     vPay: S(fwd, e => e.vComm), vRev: S(back, e => e.vComm), vColl: S(M, m => m.vComm),
-    fx: S(E, e => e.fx), payouts: S(E, e => e.amount), n: eCount(E), nRev: back.length, coll: S(M, m => m.amount), nColl: M.length };
+    fx: S(E, e => e.fx), payouts: S(E, e => e.amount), n: eCount(E), nRev: back.length, coll: S(p ? M : M.filter(m => !m.toClient), m => m.amount), nColl: (p ? M : M.filter(m => !m.toClient)).length };
   o.revenue = r2(o.commPay + o.commRev + o.commColl);
   o.other = o.fx > 0 ? o.fx : 0;
   o.income = r2(o.revenue + o.other);
@@ -6247,7 +6276,7 @@ function statementPdf(st) {
   if (y + 40 + 26 * C.length > doc.internal.pageSize.getHeight() - 36) { doc.addPage(); y = 40; } // no room under the table
   const put = t => { const p = doc.splitTextToSize(t, W - 72); if (y + 12 * (p.length - 1) > doc.internal.pageSize.getHeight() - 36) { doc.addPage(); y = 40; } doc.text(p, 36, y); y += 12 * p.length + 2; };
   put(`${st.base ? 'Balance brought down' : 'Opening balance'}: ${rs(st.open)} ${dueTxt(st.open)}${st.adj ? `   ·   Added or corrected: ${st.adj < 0 ? '-' : '+'} ${rs(st.adj)}` : ''}   ·   ${SL.paidOut}: ${st.nOut} · ${rs(st.out)}   ·   Commission: ${rs(st.comm)}`);
-  put(`${st.nBack ? `Returned by bank (added back): ${rs(st.back)}   ·   ` : ''}${SL.recd}: ${rs(st.recd)}${st.coll ? `   ·   Collected by you: ${rs(st.coll)}` : ''}   ·   Closing balance: ${rs(st.close)} ${dueTxt(st.close)}`);
+  put(`${st.nBack ? `Returned by bank (added back): ${rs(st.back)}   ·   ` : ''}${st.held ? `Received for you: ${rs(st.held)}   ·   ` : ''}${SL.recd}: ${rs(st.recd)}${st.coll ? `   ·   Collected by you: ${rs(st.coll)}` : ''}   ·   Closing balance: ${rs(st.close)} ${dueTxt(st.close)}`);
   doc.setTextColor(31, 95, 168);
   C.forEach(x => { const K = x.cur; put(`In ${K} (each payment at its own rate): opening ${fmtQ(K, x.openQ)} ${dueTxt(x.openQ)}  ·  paid out + commission ${fmtQ(K, x.chgQ)}  ·  received ${fmtQ(K, x.recdQ)}  ·  closing ${fmtQ(K, x.closeQ)} ${dueTxt(x.closeQ)}`); });
   pdfPages(doc, stPageLbl(st)); saveFile(csName(st) + '.pdf', doc.output('blob'));
@@ -6277,7 +6306,7 @@ function statementXlsx(st, kind = 'xlsx') {
     ...(st.pw?.lines?.length ? [['Pending entries (not paid yet)'],
       ...st.pw.lines.map(l => [dLong(l.day), l.note + (l.sub ? ' – ' + l.sub : ''), '', l.amt, l.comm || '', r2(l.amt + l.comm), ...(anyQ || l.qc ? [l.qc || '', l.q || ''] : [])]),
       ['', `PENDING TOTAL (${st.pw.n})`, '', st.pw.amt, st.pw.comm || '', r2(st.pw.amt + st.pw.comm)], ...st.pw.curs.filter(x => x.pendQ > 0.005).map(x => ['', `PENDING TOTAL ${x.cur}`, '', '', '', '', x.cur, x.pendQ]), []] : []),
-    [obLbl(st), Math.abs(st.open), dueTxt(st.open)], ...(st.adj ? [['Added or corrected after the last statement', st.adj]] : []), [SL.paidOut, st.out, `${st.nOut} payments`], ['Commission', st.comm], ...(st.nBack ? [['Returned by bank (added back, with commission)', st.back]] : []), [SL.recd, st.recd], ...(st.coll ? [['Collected by you for us', st.coll]] : []), ['Closing balance', Math.abs(st.close), dueTxt(st.close)],
+    [obLbl(st), Math.abs(st.open), dueTxt(st.open)], ...(st.adj ? [['Added or corrected after the last statement', st.adj]] : []), [SL.paidOut, st.out, `${st.nOut} payments`], ['Commission', st.comm], ...(st.nBack ? [['Returned by bank (added back, with commission)', st.back]] : []), ...(st.held ? [['Received for you', st.held]] : []), [SL.recd, st.recd], ...(st.coll ? [['Collected by you for us', st.coll]] : []), ['Closing balance', Math.abs(st.close), dueTxt(st.close)],
     ...C.flatMap(x => { const K = x.cur; return [[], [`In ${K} – each payment at its own rate`], [`Opening (${K})`, r2(Math.abs(x.openQ)), dueTxt(x.openQ)], [`Paid out + commission (${K})`, r2(x.chgQ)], [`Received (${K})`, r2(x.recdQ)], [`Closing (${K})`, r2(Math.abs(x.closeQ)), dueTxt(x.closeQ)]]; }),
     // name and work dates at the end
     [], ...listDetails({ title: SL.title, client: st.who || st.c, from: sFrom, to: sTo, sub: csPeriodTxt(st), whoLbl: SL.who }).map(t => [t])];
@@ -6293,6 +6322,7 @@ function statementMessage(st, full) {
     `${obLbl(st)}: ${fmtINR(Math.abs(st.open))} ${dueTxt(st.open)}`, ...(st.adj ? [`Added or corrected after the last statement: ${st.adj < 0 ? '−' : '+'} ${fmtINR(Math.abs(st.adj))}`] : []),
     `${SL.paidOut}: ${st.nOut} payment${st.nOut === 1 ? '' : 's'} – ${fmtINR(st.out)}`];
   if (st.comm) out.push(`Commission: ${fmtINR(st.comm)}`);
+  if (st.held) out.push(`Received for you: + ${fmtINR(st.held)}`);
   if (st.recd) out.push(`${SL.recd}: − ${fmtINR(st.recd)}`);
   if (st.coll) out.push(`Collected by you for us: − ${fmtINR(st.coll)}`);
   if (st.nBack) out.push(`Returned by bank (added back, with commission): − ${fmtINR(st.back)}`);
@@ -6475,8 +6505,8 @@ $('#exportBtn').addEventListener('click', () => {
     'Amount': e.amount, 'Currency': entryFxBoth(e.r), 'Vendor amount': e.vAmount, 'Comm earned (client)': e.cComm, 'Comm paid (vendor)': e.vComm, 'Rate margin': e.fx || 0,
     'Margin': r2(e.cComm - e.vComm + (e.fx || 0)) }))), 'Commission');
   if (money.length) XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet([...money].sort((a, b) => a.on.localeCompare(b.on)).map(m => ({
-    'Date': ymdToDmy(m.on), 'Type': m.kind === 'in' ? 'Received from client' : m.kind === 'ret' ? 'Paid back to client' : m.dir === 'from' ? 'Received from vendor' : 'Paid to vendor', 'Client / Vendor': m.party, 'Amount': m.amount,
-    'Mode': m.mode || '', 'USDT': m.usdt || '', 'USDT rate': m.usdtRate || '', 'Ref': m.ref, 'Collected by': m.kind === 'in' ? (m.collector || 'You') : '',
+    'Date': ymdToDmy(m.on), 'Type': m.kind === 'in' ? 'Received from client' : m.col ? `Received by client for you, from ${m.from}` : m.kind === 'ret' ? 'Paid back to client' : m.dir === 'from' ? 'Received from vendor' : 'Paid to vendor', 'Client / Vendor': m.party, 'Amount': m.amount,
+    'Mode': m.mode || '', 'USDT': m.usdt || '', 'USDT rate': m.usdtRate || '', 'Ref': m.ref, 'Collected by': m.kind === 'in' ? (m.toClient ? 'Client ' + m.toClient : m.collector || 'You') : '',
     'Comm earned': m.cComm || 0, 'Comm to vendor': m.vComm || 0, 'Bank': bkName(m.bank), 'Note': m.note, 'By': m.by, ...(money.some(x => x.cc) ? { 'Commission cut': m.cc?.qty ?? '', 'Balance left': m.cc?.left ?? '', 'In currency': m.cc ? fxOf(m)?.cur || '' : '' } : {}) }))), 'Receipts & Payments');
   if (cash.length) XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet([...cash].sort(cbSort).map(e => ({
     'Date': ymdToDmy(e.on), 'Time': e.time || '', 'Type': CB_TYPES[e.type], 'Party / category': e.type === 'exp' ? e.cat : e.type === 'xfer' ? '' : cbPartyText(e),
@@ -6509,7 +6539,7 @@ const FORMATS = {
     help: [['Date', 'Date received, DD-MM-YYYY', '06-12-2026'], ['Client', 'Client name', 'HMM'], ['Mode', AR_MODES_TEXT(), 'E-Transfer'],
       ['Currency', 'CAD, USD, USDT … (empty or INR = rupees)', 'CAD'], ['Foreign amount', 'Amount in that currency', '1000'], ['Rate', '₹ per 1 unit of the currency', '68.50'],
       ['Amount', 'Amount in ₹ – leave empty to work it out (foreign amount × rate)', ''], ['Ref', 'Reference / cheque no. / TxID (optional)', ''],
-      ['Collected by', 'Vendor code or name if a vendor collected it; empty = you', ''], ['Note', 'Anything else (optional)', ''], ['Received in bank', 'Name or last 4 digits of your account in Settings → My bank accounts; empty = your default account for that currency', '']],
+      ['Collected by', 'Vendor code or name, or the name of another client, if they collected it; empty = you', ''], ['Note', 'Anything else (optional)', ''], ['Received in bank', 'Name or last 4 digits of your account in Settings → My bank accounts; empty = your default account for that currency', '']],
     how: 'Upload it in Accounts Receivable with "Upload receipts…". Commission on collections is taken from the last rate you used for that client and mode.' },
 };
 function AR_MODES_TEXT() { return 'E-Transfer, Cash, Cheque, USDT or Other currency'; }
@@ -6756,14 +6786,14 @@ $('#copyFor').value = $('#arCopy').value = $('#clCopy').value = 'client';
 // the receipts shown on Accounts Receivable
 function arSpec(copy = copyOf('#arCopy')) {
   const ms = [...arLast].reverse(); if (!ms.length) return null;
-  const by = $('#arBy').value, vend = by && by !== '-' ? by : '';
+  const by = $('#arBy').value, vend = by && by !== '-' && !by.startsWith(COL) ? by : '';
   if (!copyGuard(copy, ms.map(m => m.party), vend)) return false;
   const cur = {}; ms.forEach(m => { const f = fxOf(m); if (f) cur[f.cur] = (cur[f.cur] || 0) + +f.qty; });
   const sel = s => { const o = $(s).selectedOptions?.[0]; return $(s).value && o ? o.text : ''; };
   const client = clientOf(ms.map(m => m.party), $('#arClient').value), [from, to] = spanOf(ms.map(m => m.on));
   return applyCopy({ title: 'Accounts Receivable – receipts', client, from, to, sub: [sel('#arCur'), sel('#arMode'), copy === 'client' ? '' : sel('#arBy'), `${ms.length} receipt${ms.length === 1 ? '' : 's'}`].filter(Boolean).join(' · '), file: exportName(copy === 'vendor' ? vendorLabel(vend) : client, from, to, 'Accounts Receivable'), right: [4, 5, 6, 9, 10],
     head: ['Date', 'Client', 'Mode', 'Currency', 'Foreign amount', 'Rate', 'Amount Rs.', 'Ref', 'Collected by', 'Comm earned', 'Comm to vendor', 'Note', 'Verified', 'Received in bank', ...(ms.some(m => m.cc) ? ['Commission cut', 'Balance left'] : [])],
-    body: ms.map(m => { const f = fxOf(m); return [ymdToDmy(m.on), m.party, m.mode || 'E-Transfer', f?.cur || 'INR', f ? fmtNum(+f.qty) : '', f && !m.cc ? fmtNum(+f.rate) : '', pdfNum(m.amount), m.ref || '', m.collector ? vendorLabel(m.collector) : 'You', m.cComm ? pdfNum(m.cComm) : '', m.vComm ? pdfNum(m.vComm) : '', m.note || '', verified(m) ? 'Yes' : 'To verify', bkName(m.bank), ...(ms.some(x => x.cc) ? m.cc ? [`${pdfNum(m.cc.qty)} ${f.cur}`, `${pdfNum(m.cc.left)} ${f.cur}`] : ['', ''] : [])]; }),
+    body: ms.map(m => { const f = fxOf(m); return [ymdToDmy(m.on), m.party, m.mode || 'E-Transfer', f?.cur || 'INR', f ? fmtNum(+f.qty) : '', f && !m.cc ? fmtNum(+f.rate) : '', pdfNum(m.amount), m.ref || '', colWho(m), m.cComm ? pdfNum(m.cComm) : '', m.vComm ? pdfNum(m.vComm) : '', m.note || '', verified(m) ? 'Yes' : 'To verify', bkName(m.bank), ...(ms.some(x => x.cc) ? m.cc ? [`${pdfNum(m.cc.qty)} ${f.cur}`, `${pdfNum(m.cc.left)} ${f.cur}`] : ['', ''] : [])]; }),
     foot: ['Total', '', '', '', curTotals(cur), '', pdfNum(ms.reduce((s, m) => s + m.amount, 0)), '', '', pdfNum(ms.reduce((s, m) => s + (m.cComm || 0), 0)), pdfNum(ms.reduce((s, m) => s + (m.vComm || 0), 0)), '', ms.some(m => !verified(m)) ? `${ms.filter(m => !verified(m)).length} to verify` : '', '', ...(ms.some(m => m.cc) ? ['', ''] : [])] }, copy, copy === 'vendor' ? ['Commission cut', 'Balance left'] : copy === 'client' && coOf(client) ? ['Amount Rs.', 'Rate', 'Comm earned'] : []); // a client who deals in one currency sees no ₹
 }
 const arExport = kind => { if (kind === 'xlsx' && typeof XLSX === 'undefined') return toast('The Excel tool could not load – check the internet connection and reload');
@@ -6812,8 +6842,12 @@ $('#arFile').addEventListener('change', async e => {
       if (!(amount > 0)) { bad.push(`${line}: no amount`); continue; }
       if (fx && !(qty > 0 && rate > 0)) { bad.push(`${line}: ${cur} needs the foreign amount and the rate`); continue; }
       const colTxt = String(get('collector')).trim(), v = colTxt && !/^(you|me|self|own)$/i.test(colTxt) ? settings.vendors.find(x => x.code.toLowerCase() === colTxt.toLowerCase() || x.name.toLowerCase() === colTxt.toLowerCase()) : null;
-      if (colTxt && !/^(you|me|self|own)$/i.test(colTxt) && !v) { bad.push(`${line}: vendor "${colTxt}" not in Settings`); continue; }
-      const bt = norm(get('bank')), fits = bkList().filter(b => !b.off && bkUnits(b, fx ? cur : 'INR', qty, amount) != null), own = !v && mode !== 'Cash';
+      const tc = !v && colTxt && !/^(you|me|self|own)$/i.test(colTxt) ? settings.clients.find(x => x.toLowerCase() === colTxt.replace(/^client /i, '').toLowerCase()) || '' : '', tr = tc && fx ? colRate(tc, cur) : 0;
+      if (tc && tc === party) { bad.push(`${line}: ${party} cannot collect from themself`); continue; }
+      if (tc && coOf(tc) && coOf(tc) !== (fx ? cur : 'INR')) { bad.push(`${line}: ${tc} deals only in ${coOf(tc)}`); continue; }
+      if (tc && fx && !tr && !coOf(tc)) { bad.push(`${line}: no ${cur} rate known for ${tc} yet – enter this receipt by hand`); continue; }
+      if (colTxt && !/^(you|me|self|own)$/i.test(colTxt) && !v && !tc) { bad.push(`${line}: collected by "${colTxt}" – no such vendor or client in Settings`); continue; }
+      const bt = norm(get('bank')), fits = bkList().filter(b => !b.off && bkUnits(b, fx ? cur : 'INR', qty, amount) != null), own = !v && !tc && mode !== 'Cash';
       const bh = bt ? fits.filter(b => norm(b.bank) === bt || norm(bkName(b.id)) === bt || (b.no && norm(b.no) === bt) || (/^\d{4}$/.test(bt) && norm(b.no).endsWith(bt))).sort((a, b) => (b.cur === cur) - (a.cur === cur)) : [];
       if (bt && own && !bh.length) { bad.push(`${line}: bank "${get('bank')}" is not in Settings → My bank accounts for ${fx ? cur : 'INR'}`); continue; }
       if (own && bh.length > 1 && bh[1].cur === bh[0].cur) { bad.push(`${line}: bank "${get('bank')}" matches more than one of your accounts – write its last 4 digits`); continue; }
@@ -6823,6 +6857,7 @@ $('#arFile').addEventListener('change', async e => {
       const m = { id: 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), kind: 'in', unverified: true, party, on, amount, mode, ref, note: String(get('note')).trim(), by: settings.me || '', at: new Date().toISOString(), source: file.name };
       if (mode === 'USDT') { m.usdt = qty; m.usdtRate = rate; } else if (fx) { m.cur = cur; m.fxQty = qty; m.fxRate = rate; }
       if (bankId) m.bank = bankId;
+      if (tc) { m.toClient = tc; if (fx) m.toRate = tr || rate; }
       const cc = settings.collRates?.[party]?.[mode]; m.collector = v ? v.code : ''; m.cComm = commCalc(cc, amount); if (cc) m.cRate = cc;
       if (v) { const vc = settings.vendorCollRates?.[v.code]?.[mode]; m.vComm = commCalc(vc, amount); if (vc) m.vRate = vc; }
       coCut(m); add.push(m);
@@ -6839,7 +6874,7 @@ $('#arFile').addEventListener('change', async e => {
 });
 $('#clearBtn').addEventListener('click', () => {
   if (!data.length && !money.length && !cash.length) return toast('Nothing to delete');
-  const typed = prompt(`Delete ALL records from this browser?\n\n${data.length} payment entries, ${money.length} receipts / vendor payments, ${cash.length} Cash Book entries, ${reports.length} vendor files.\nDownload a backup first (Settings → General → Export Excel) if you may need them.\n\nType DELETE ALL to confirm:`);
+  const typed = prompt(`Delete ALL records from this browser?\n\n${data.length} payment entries, ${ownMoney().length} receipts / vendor payments, ${cash.length} Cash Book entries, ${reports.length} vendor files.\nDownload a backup first (Settings → General → Export Excel) if you may need them.\n\nType DELETE ALL to confirm:`);
   if (typed === null) return;
   if (typed.trim() !== 'DELETE ALL') return alert('Not deleted – the words did not match.');
   data = []; batches = []; money = []; reports = []; cash = []; dzTicked.clear(); save(); renderAll(); toast('All records deleted');
@@ -6999,7 +7034,7 @@ function clientSettlement() {
   const byC = {};
   E.filter(e => !e.rev && !back.has(e.ev)).forEach(e => (byC[e.client] ||= { d: [], got: 0 }).d.push({ day: e.day, owed: r2(e.amount + (e.cComm || 0)), ev: e.ev }));
   money.filter(m => m.kind === 'in' && verified(m)).forEach(m => { const x = byC[m.party] ||= { d: [], got: 0 }; x.got += m.amount; if (m.cComm) x.d.push({ day: m.on, owed: m.cComm }); });
-  money.forEach(m => { if (m.kind === 'ret') (byC[m.party] ||= { d: [], got: 0 }).got -= m.amount; }); // paid back: no longer there to settle payouts
+  money.forEach(m => { if (m.kind !== 'ret') return; const x = byC[m.party] ||= { d: [], got: 0 }; if (m.col) x.d.push({ day: m.on, owed: m.amount }); else x.got -= m.amount; }); // paid back: no longer there to settle payouts
   Object.values(byC).forEach(x => {
     let left = x.got;
     x.d.sort((a, b) => (a.day || '').localeCompare(b.day || '')).forEach(d => {
@@ -7017,7 +7052,7 @@ let acLast = { R: [] };
 function acBook(E, side, before, inP) {
   const tot = (a, f) => a.reduce((s, x) => s + (f(x) || 0), 0);
   const parties = side === 'c'
-    ? [...new Set([...settings.clients, ...E.map(e => e.client), ...money.filter(m => m.kind === 'in').map(m => m.party)].filter(Boolean))].sort()
+    ? [...new Set([...settings.clients, ...E.map(e => e.client), ...money.filter(m => m.kind !== 'out').map(m => m.party)].filter(Boolean))].sort()
     : [...new Set([...settings.vendors.map(v => v.code), ...E.map(e => e.vendor), ...money.filter(m => m.kind === 'out').map(m => m.party), ...money.filter(m => m.kind === 'in').map(m => m.collector)].filter(Boolean))].sort();
   return parties.map(p => {
     const es = E.filter(e => (side === 'c' ? e.client : e.vendor) === p);
@@ -7026,13 +7061,13 @@ function acBook(E, side, before, inP) {
     const calc = f => {
       const d = es.filter(e => f(e.day)), i = ins.filter(m => f(m.on)), o = outs.filter(m => f(m.on));
       const pay = tot(d, e => side === 'c' ? e.amount : e.vAmount), comm = tot(d, e => side === 'c' ? e.cComm : e.vComm) + tot(i, m => side === 'c' ? m.cComm : m.vComm);
-      const ret = tot(rets.filter(m => f(m.on)), m => m.amount); // paid back to the client: taken off what was received
-      const got = side === 'c' ? tot(i, m => m.amount) - ret : tot(o, m => m.dir === 'from' ? -m.amount : m.amount);
+      const rf = rets.filter(m => f(m.on)), held = tot(rf.filter(m => m.col), m => m.amount), ret = tot(rf.filter(m => !m.col), m => m.amount); // paid back to the client: taken off what was received
+      const got = side === 'c' ? tot(i, m => m.amount) - ret - held : tot(o, m => m.dir === 'from' ? -m.amount : m.amount);
       const coll = side === 'v' ? tot(i, m => m.amount) : 0;
-      return { pay, n: eCount(d), comm, got, coll, ret, net: pay + comm - got - coll };
+      return { pay, n: eCount(d), comm, got, coll, ret, held, net: pay + comm - got - coll };
     };
     const b = calc(before), q = calc(inP);
-    return { p, open: b.net, pay: q.pay, n: q.n, comm: q.comm, paid: q.got, coll: q.coll, ret: q.ret, close: b.net + q.net, any: es.length || ins.length || outs.length || rets.length };
+    return { p, open: b.net, pay: q.pay, n: q.n, comm: q.comm, paid: q.got, coll: q.coll, ret: q.ret, held: q.held, close: b.net + q.net, any: es.length || ins.length || outs.length || rets.length };
   }).filter(x => x.any);
 }
 // ----- Client ledger (books of account style): Dr payouts + commission, Cr receipts and reversals, running balance -----
@@ -7041,7 +7076,7 @@ function clientCurList(c) {
   const s = new Set();
   acctEntries().forEach(e => { if (e.client === c && e.cur && e.rate) s.add(e.cur); });
   data.forEach(r => { if (r.client === c && isFxEntry(r)) s.add(r.cur); });
-  money.forEach(m => { const f = m.kind === 'in' && m.party === c && fxOf(m); if (f) s.add(f.cur); });
+  money.forEach(m => { const f = (m.kind === 'in' || m.col) && m.party === c && fxOf(m); if (f) s.add(f.cur); });
   const main = clientMainCur(c);
   return [...s].sort((a, b) => (b === main) - (a === main) || a.localeCompare(b));
 }
@@ -7064,11 +7099,11 @@ function clientLedger(c, from, to, want) {
   });
   M.filter(m => inP(m.on)).forEach(m => {
     const f = fxOf(m), mq = cur && f && f.cur === cur;
-    lines.push({ on: m.on + 'T23:59', day: m.on, part: `Receipt – ${moneyMode(m)}${m.collector ? ` (collected by ${m.collector})` : ''}${m.note ? ' – ' + m.note : ''}`, ref: m.ref || '', dr: 0, cr: m.amount, dq: 0, cq: mq ? +f.qty : 0, ce: m.cComm || 0, cp: m.vComm || 0 });
+    lines.push({ on: m.on + 'T23:59', day: m.on, part: `Receipt – ${moneyMode(m)}${m.collector ? ` (collected by ${m.collector})` : ''}${m.note ? ' – ' + m.note : ''}`, own: m.toClient ? ` (collected by client ${m.toClient})` : '', ref: m.ref || '', dr: 0, cr: m.amount, dq: 0, cq: mq ? +f.qty : 0, ce: m.cComm || 0, cp: m.vComm || 0 });
     if (m.cComm) lines.push({ on: m.on + 'T23:59', day: m.on, part: `Commission on collection`, ref: '', dr: m.cComm, cr: 0, dq: mq && +f.rate ? m.cComm / f.rate : 0, cq: 0, sub: true });
   });
   money.forEach(m => { if (m.kind !== 'ret' || m.party !== c || !inP(m.on)) return; const f = fxOf(m);
-    lines.push({ back: true, on: m.on + 'T23:59~', day: m.on, part: `Paid back to client – ${m.mode}${f ? ` · ${fxText(m)}` : ''}${m.note ? ' – ' + m.note : ''}`, ref: m.ref || '', dr: m.amount, cr: 0, dq: cur && f?.cur === cur ? +f.qty : 0, cq: 0, ce: 0, cp: 0 }); });
+    lines.push({ back: true, on: m.on + 'T23:59~', day: m.on, part: `${m.col ? `Received for you from ${m.from}` : 'Paid back to client'} – ${m.mode}${f ? ` · ${fxText(m)}` : ''}${m.note ? ' – ' + m.note : ''}`, ref: m.ref || '', dr: m.amount, cr: 0, dq: cur && f?.cur === cur ? +f.qty : 0, cq: 0, ce: 0, cp: 0 }); });
   lines.sort(lineCmp);
   const openQ = cur && from ? (clientCurBal(c, prevDay(from)).find(b => b.cur === cur)?.q || 0) : 0;
   let bal = open, balQ = openQ; lines.forEach(l => { bal = r2(bal + l.dr - l.cr); l.bal = bal; balQ += l.dq - l.cq; l.balQ = r2(balQ); });
@@ -7097,7 +7132,7 @@ function renderClientLedger() {
   const qn = v => v ? fmtNum(r2(v)) : '', qb = v => Math.abs(v) < 0.005 ? '0.00' : `${fmtNum(r2(Math.abs(v)))} ${v > 0 ? 'Dr' : 'Cr'}`;
   const qc = l => cur ? `<td class="num" style="color:#1f5fa8">${qn(l.dq)}</td><td class="num" style="color:#1f5fa8">${qn(l.cq)}</td><td class="num" style="color:#1f5fa8">${qb(l.balQ)}</td>` : '';
   $('#clRows').innerHTML = `<tr><td>${acLast.from ? ymdToDmy(acLast.from) : ''}</td><td><b>Opening balance</b></td><td></td><td></td><td></td><td class="num"><b>${drcr(open)}</b></td>${cur ? `<td></td><td></td><td class="num" style="color:#1f5fa8"><b>${qb(openQ)}</b></td>` : ''}<td></td><td></td><td></td></tr>` +
-    lines.map(l => `<tr${l.sub ? ' class="note"' : ''}><td>${l.sub ? '' : ymdToDmy(l.day)}</td><td${l.sub ? ' style="padding-left:22px"' : ''}>${esc(l.part)}</td><td class="mono">${esc(l.ref)}</td>
+    lines.map(l => `<tr${l.sub ? ' class="note"' : ''}><td>${l.sub ? '' : ymdToDmy(l.day)}</td><td${l.sub ? ' style="padding-left:22px"' : ''}>${esc(l.part + (l.own || ''))}</td><td class="mono">${esc(l.ref)}</td>
       <td class="num">${num(l.dr)}</td><td class="num">${num(l.cr)}</td><td class="num">${drcr(l.bal)}</td>${qc(l)}
       <td class="num">${l.sub ? '' : num(l.ce)}</td><td class="num">${l.sub ? '' : num(l.cp)}</td><td class="num">${l.sub || (!l.ce && !l.cp && !l.fx) ? '' : fmtINR(l.ce - l.cp + (l.fx || 0))}${l.fx ? `<div class="note">incl. rate ${fmtINR(l.fx)}</div>` : ''}</td></tr>`).join('');
   $('#clFoot').innerHTML = `<tr class="total"><td></td><td>Closing balance${close > 0.005 ? ' – receivable' : close < -0.005 ? ' – payable (advance)' : ''}</td><td></td><td class="num">${fmtINR(S('dr'))}</td><td class="num">${fmtINR(S('cr'))}</td><td class="num">${drcr(close)}</td>
@@ -7164,7 +7199,8 @@ function clientMessage(c, full) {
     `Payouts done: ${x.n} – ${fmtINR(x.pay)}`,
   ];
   if (x.comm) lines.push(`Commission: ${fmtINR(x.comm)}`);
-  if (x.paid) lines.push(`Received from you${x.ret ? ', less paid back' : ''}: − ${fmtINR(x.paid)}`);
+  if (x.held) lines.push(`Received for you from others: + ${fmtINR(x.held)}`);
+  { const p = r2(x.paid + (x.held || 0)); if (p) lines.push(`Received from you${x.ret ? ', less paid back' : ''}: − ${fmtINR(p)}`); }
   lines.push('', `*Balance due: ${fmtINR(x.close)}*`);
   if (full && es.length) {
     lines.push('', '*Payouts done:*');
@@ -7288,7 +7324,7 @@ function renderAccounts() {
   const fromTxt = from ? ymdToDmy(from) : 'the start', toTxt = to ? ymdToDmy(to) : 'today';
   acLast = { R, from, to, fromTxt, toTxt };
   const rowsHtml = (a, rateOf, go, extra = () => '', withColl = false) => a.map(x => `<tr data-p="${esc(x.p)}"><td>${esc(go(x.p))}${extra(x)}</td><td class="note">${commText(rateOf(x.p))}</td><td class="num">${fmtINR(x.open)}</td>
-      <td class="num">${fmtINR(x.pay)} <span class="note">(${x.n})</span></td><td class="num">${fmtINR(x.comm)}</td><td class="num">${fmtINR(x.paid)}${x.ret ? `<div class="note">after ${fmtINR(x.ret)} paid back</div>` : ''}</td>${withColl ? `<td class="num">${fmtINR(x.coll)}</td>` : ''}<td class="num"><b>${fmtINR(x.close)}</b>${x.close < -0.005 ? `<div class="note">${withColl ? 'vendor owes you' : 'paid in advance'}</div>` : ''}</td></tr>`).join('')
+      <td class="num">${fmtINR(x.pay)} <span class="note">(${x.n})</span></td><td class="num">${fmtINR(x.comm)}</td><td class="num">${fmtINR(x.paid)}${x.ret ? `<div class="note">after ${fmtINR(x.ret)} paid back</div>` : ''}${x.held ? `<div class="note">after ${fmtINR(x.held)} they received for you</div>` : ''}</td>${withColl ? `<td class="num">${fmtINR(x.coll)}</td>` : ''}<td class="num"><b>${fmtINR(x.close)}</b>${x.close < -0.005 ? `<div class="note">${withColl ? 'vendor owes you' : 'paid in advance'}</div>` : ''}</td></tr>`).join('')
     + (a.length > 1 ? `<tr class="total"><td>Total</td><td></td><td class="num">${fmtINR(sumK(a, 'open'))}</td><td class="num">${fmtINR(sumK(a, 'pay'))}</td><td class="num">${fmtINR(sumK(a, 'comm'))}</td><td class="num">${fmtINR(sumK(a, 'paid'))}</td>${withColl ? `<td class="num">${fmtINR(sumK(a, 'coll'))}</td>` : ''}<td class="num">${fmtINR(sumK(a, 'close'))}</td></tr>` : '');
   $('#acRecv').innerHTML = rowsHtml(R, c => clientCommOn(c, ''), c => c, x => {
     const rem = settings.clientReminded?.[x.p];
@@ -7310,12 +7346,12 @@ function renderAccounts() {
     (fxP => stat('Margin', earned - paidC + fxP, Math.abs(fxP) > 0.005 ? `earned − paid to vendors + rate margin ${fmtINR(fxP)}` : 'earned − paid to vendors', earned - paidC + fxP < 0 ? 'var(--bad)' : 'var(--ok)'))(E.filter(e => inP(e.day)).reduce((s, e) => s + (e.fx || 0), 0)) +
     stat('Receivable', sumK(R, 'close'), `clients owe you, end of ${toTxt}`) +
     stat('Payable', sumK(P, 'close'), `you owe vendors, end of ${toTxt}`);
-  const ms = money.filter(m => inP(m.on)).sort((a, b) => b.on.localeCompare(a.on));
+  const ms = ownMoney().filter(m => inP(m.on)).sort((a, b) => b.on.localeCompare(a.on));
   $('#acMoney').innerHTML = ms.map(m => `<tr data-id="${m.id}"><td>${ymdToDmy(m.on)}</td>
     <td><span class="pill ${m.kind === 'in' ? 'done' : m.dir === 'from' ? 'pending' : 'returned'}">${m.kind === 'in' ? 'Received' : m.kind === 'ret' ? 'Paid back' : m.dir === 'from' ? 'From vendor' : 'Paid'}</span></td>
     <td>${esc(m.kind === 'out' ? vendorLabel(m.party) : m.party)}</td><td class="num">${fmtINR(m.amount)}</td>
     <td>${esc(moneyMode(m))}</td>
-    <td>${m.kind === 'in' ? (m.collector ? esc(vendorLabel(m.collector)) : 'You') : ''}</td>
+    <td>${m.kind === 'in' ? esc(colWho(m)) : ''}</td>
     <td class="note">${[m.cComm ? `+ ${fmtINR(m.cComm)} earned` : '', m.vComm ? `− ${fmtINR(m.vComm)} to vendor` : ''].filter(Boolean).join('<br>')}</td>
     <td>${esc(m.note || '')}</td><td>${esc(m.by || '')}</td></tr>`).join('');
   // collections by mode in the period
@@ -7324,7 +7360,7 @@ function renderAccounts() {
     const a = ins.filter(m => (m.mode || 'E-Transfer') === md); if (!a.length) return '';
     const q = a.reduce((s, m) => s + (m.usdt || 0), 0);
     return `${md} ${fmtINR(sum(a))}${md === 'USDT' && q ? ` (${+q.toFixed(6)} USDT)` : ''}`;
-  }).filter(Boolean).join(' · ') + (ins.some(m => m.collector) ? ` · <i>by vendors ${fmtINR(sum(ins.filter(m => m.collector)))}</i>` : '') : '';
+  }).filter(Boolean).join(' · ') + (ins.some(m => m.collector) ? ` · <i>by vendors ${fmtINR(sum(ins.filter(m => m.collector)))}</i>` : '') + (ins.some(m => m.toClient) ? ` · <i>by other clients ${fmtINR(sum(ins.filter(m => m.toClient)))}</i>` : '') : '';
   $('#acMoneyEmpty').style.display = ms.length ? 'none' : 'block';
   renderClientLedger();
 }
@@ -7346,7 +7382,9 @@ function openMoney(kind, edit) {
   bkSet('#mnBank', edit?.bank, !edit); ccFill(edit?.cc);
   $('#mnDirWrap').style.display = kind === 'out' ? '' : 'none';
   $('#mnInOnly').style.display = kind === 'in' ? '' : 'none';
-  $('#mnBy').innerHTML = '<option value="">You (into your account / hand)</option>' + settings.vendors.map(v => `<option value="${esc(v.code)}">Vendor ${esc(v.code + ' – ' + v.name)}</option>`).join('') + QA_NEW('vendor');
+  $('#mnBy').innerHTML = '<option value="">You (into your account / hand)</option>' + settings.vendors.map(v => `<option value="${esc(v.code)}">Vendor ${esc(v.code + ' – ' + v.name)}</option>`).join('') +
+    (kind === 'in' ? [...new Set([...parties.map(p => p[0]), edit?.toClient].filter(Boolean))].map(c => `<option value="${esc(COL + c)}">Client ${esc(c)}</option>`).join('') : '') + QA_NEW('vendor');
+  $('#mnToRate').value = edit?.toRate || '';
   if (kind === 'in') $('#mnParty').insertAdjacentHTML('beforeend', QA_NEW('client'));
   // new receipts start in the currency chosen in Settings → Currencies (CAD) with its last rate, whatever the last one was in; vendor payments in ₹
   if (kind === 'in' && !edit) { if (rcCur() === 'USDT') $('#mnMode').value = 'USDT'; else if ($('#mnMode').value === 'USDT') $('#mnMode').value = 'E-Transfer'; }
@@ -7358,7 +7396,7 @@ function openMoney(kind, edit) {
     $('#mnParty').value = edit.party; $('#mnOn').value = edit.on; $('#mnMode').value = edit.mode || 'E-Transfer';
     $('#mnRef').value = edit.ref || ''; $('#mnNote').value = edit.note || ''; $('#mnAmt').value = edit.amount;
     const f = fxOf(edit); $('#mnQty').value = f ? f.qty : ''; $('#mnRate').value = f ? f.rate : ''; $('#mnCur').value = f ? f.cur : 'INR';
-    if (kind === 'out') $('#mnDir').value = edit.dir || 'to'; else $('#mnBy').value = edit.collector || '';
+    if (kind === 'out') $('#mnDir').value = edit.dir || 'to'; else $('#mnBy').value = edit.toClient ? COL + edit.toClient : edit.collector || '';
     $('#mnCcm').innerHTML = commInputs(edit.cRate ?? null); $('#mnVcm').innerHTML = commInputs(edit.vRate ?? null);
     mnSync(false);
     if (kind === 'in' && !f && edit.cRate?.type !== 'fixed' && +edit.cRate?.rate) $('#mnRate').value = +edit.cRate.rate; // INR receipt: rate box = commission %
@@ -7419,9 +7457,27 @@ $('#mnHow').addEventListener('click', e => { const h = e.target.dataset.h; if (!
 $('#mnCcRate').addEventListener('input', () => mnSync(false)); $('#mnCcType').addEventListener('change', () => mnSync(false));
 // last commission rate used per client / vendor and mode (pre-filled next time)
 const collRate = (store, p, mode) => settings[store]?.[p]?.[mode];
+const holdsForMe = p => money.some(m => m.col && m.party === p); // received money for you from another client
+// both accounts before and after, shown before saving (one-currency clients in their currency, others in ₹)
+function colTxt(party, toC, cur, q, amt, ccQ, ccR) {
+  const was = mnEdit && verified(mnEdit) ? mnEdit : null, wf = was && fxOf(was), wq = wf ? +wf.qty : was?.amount || 0;
+  const side = (p, K, ch, undo) => { const now = r2((K ? clientCurBal(p).find(b => b.cur === K)?.q || 0 : balanceOf('in', p)) - undo), to = r2(now + ch);
+    const t = v => Math.abs(v) < 0.005 ? 'settled' : `${bkAmt(Math.abs(v), K || 'INR')} ${v > 0 ? 'owed to you' : 'held for them'}`; return `${esc(p)}: ${esc(t(now))} → <b>${esc(t(to))}</b>`; };
+  const pays = p => { const K = coOf(p), v = !was || was.party !== p ? 0 : K ? ((wf?.cur === K) ? -wq + (wf.rate ? (was.cComm || 0) / wf.rate : 0) : 0) : (was.cComm || 0) - was.amount;
+    return side(p, K, (K ? (K === cur ? -q + ccQ : 0) : ccR - amt), v); };
+  const old = was && money.find(x => x.col === was.id), holds = p => { const K = coOf(p), rt = +$('#mnToRate').value || 0, v = old?.party !== p ? 0 : K ? (fxOf(old)?.cur === K ? +fxOf(old).qty : 0) : old.amount;
+    return side(p, K, K ? (K === cur ? q : 0) : cur === 'INR' ? amt : r2(q * rt), v); };
+  return `Client <b>${esc(toC)}</b> holds the ${esc(bkAmt(cur === 'INR' ? amt : q, cur))} and owes it to you. It does not touch your bank.<div style="margin-top:4px">${[party && pays(party), holds(toC)].filter(Boolean).join('<br>')}</div><div class="note">${was ? 'After you save' : 'Once verified'}</div>`;
+}
 function mnSync(prefill) {
-  const mode = $('#mnMode').value, inK = mnKind === 'in', party = $('#mnParty').value, by = $('#mnBy').value;
+  const mode = $('#mnMode').value, inK = mnKind === 'in', party = $('#mnParty').value;
+  [...$('#mnBy').options].forEach(o => { o.hidden = o.disabled = o.hasAttribute('data-qa-sep') || (!!party && o.value === COL + party); if (o.hasAttribute('data-qa-sep')) o.hidden = false; });
+  if (inK && party && $('#mnBy').value === COL + party) $('#mnBy').value = ''; // a client cannot collect from themself
+  const any = $('#mnBy').value, toC = inK && any.startsWith(COL) ? any.slice(COL.length) : '', by = toC ? '' : any;
   const cur = mnCurOf(), fx = cur !== 'INR';
+  { const on = !!toC && fx && !coOf(toC), k = toC + '|' + cur, d = $('#mnToRate').dataset; $('#mnToWrap').style.display = on ? '' : 'none';
+    if (on && d.k !== k) { if (!(mnEdit?.toClient === toC && (fxOf(mnEdit)?.cur || 'INR') === cur)) $('#mnToRate').value = colRate(toC, cur) || ''; else $('#mnToRate').value = mnEdit.toRate || ''; } d.k = on ? k : '';
+    $('#mnToLbl').textContent = `${toC}'s rate: ₹ per ${cur} (their own, for their account)`; }
   if (mode === 'USDT') $('#mnCur').value = 'USDT';
   $('#mnCur').readOnly = mode === 'USDT';
   // INR receipt from a client: the rate box is the commission % (0.5 = 0.5%) – amount × % = commission in ₹
@@ -7450,7 +7506,7 @@ function mnSync(prefill) {
   } else $('#mnAmtNote').textContent = '';
   $('#mnRefLbl').textContent = { 'E-Transfer': 'UTR / transaction ref (optional)', Cash: 'Receipt no. (optional)', USDT: 'Wallet / TxID (optional)', Cheque: 'Cheque no. and bank (optional)', 'Other currency': 'Transfer ref / exchange (optional)' }[mode];
   { const d = $('#mnBank').dataset, out = !inK && $('#mnDir').value !== 'from', amt = parseFloat($('#mnAmt').value) || 0; $('#mnBankLbl').textContent = out ? 'Paid from bank' : 'Received in bank';
-    bkSync('#mnBank', { show: !(inK && by) && (mode !== 'Cash' || (!d.auto && !!d.val)), cur, qty: fx ? parseFloat($('#mnQty').value) || 0 : amt, inr: amt, sign: out ? -1 : 1, skip: mnEdit?.id, later: inK && !(mnEdit && verified(mnEdit)) ? 'once verified' : '' }); }
+    bkSync('#mnBank', { show: !(inK && (by || toC)) && (mode !== 'Cash' || (!d.auto && !!d.val)), cur, qty: fx ? parseFloat($('#mnQty').value) || 0 : amt, inr: amt, sign: out ? -1 : 1, skip: mnEdit?.id, later: inK && !(mnEdit && verified(mnEdit)) ? 'once verified' : '' }); }
   if (!inK) return;
   $('#mnVWrap').style.display = by ? '' : 'none';
   if (prefill) {
@@ -7463,13 +7519,13 @@ function mnSync(prefill) {
   if (ccOn()) {
     const q = parseFloat($('#mnQty').value) || 0, x = ccCalc(q, $('#mnCcRate').value, $('#mnCcType').value), r = parseFloat($('#mnRate').value) || 0;
     const row = (k, v, c) => `<div style="display:flex; justify-content:space-between; gap:12px"><span>${k}</span><b${c ? ` style="color:${c}"` : ''}>${fmtNum(v)} ${esc(cur)}</b></div>`;
-    $('#mnSum').innerHTML = q ? row('Received', q) + row('Your commission (earning)', x.qty, 'var(--ok)') + row(`Balance of ${party ? esc(party) : 'the client'}${by ? '' : ', in your bank'}`.replace('in your bank', mode === 'Cash' ? 'in your hand' : 'in your bank'), x.left, x.left < 0 ? 'var(--bad)' : '') +
-      (by ? `<div>Vendor <b>${esc(by)}</b> holds the money for you${vAmt ? ` and earns <b>${fmtINR(vAmt)}</b> commission` : ''}.</div>` : '') + (r && x.qty ? `<div style="margin-top:4px">In your reports the commission is ${fmtINR(r2(x.qty * r))}, at your last rate of ₹${fmtNum(r)}.</div>` : '') : `Enter the ${esc(cur)} amount and your commission to see the balance.`;
+    $('#mnSum').innerHTML = q ? row('Received', q) + row('Your commission (earning)', x.qty, 'var(--ok)') + row(`Balance of ${party ? esc(party) : 'the client'}${by || toC ? '' : ', in your bank'}`.replace('in your bank', mode === 'Cash' ? 'in your hand' : 'in your bank'), x.left, x.left < 0 ? 'var(--bad)' : '') +
+      (by ? `<div>Vendor <b>${esc(by)}</b> holds the money for you${vAmt ? ` and earns <b>${fmtINR(vAmt)}</b> commission` : ''}.</div>` : '') + (toC ? `<div style="margin-top:4px">${colTxt(party, toC, cur, q, r2(q * r), x.qty, r2(x.qty * r))}</div>` : '') + (r && x.qty ? `<div style="margin-top:4px">In your reports the commission is ${fmtINR(r2(x.qty * r))}, at your last rate of ₹${fmtNum(r)}.</div>` : '') : `Enter the ${esc(cur)} amount and your commission to see the balance.`;
     return;
   }
   $('#mnSum').innerHTML = amt ? [
     `${party ? esc(party) : 'Client'} is credited <b>${fmtINR(amt)}</b>${cAmt ? ` and charged <b>${fmtINR(cAmt)}</b> commission (you earn)` : ''}.`,
-    by ? `Vendor <b>${esc(by)}</b> holds the ${fmtINR(amt)} for you${vAmt ? ` and earns <b>${fmtINR(vAmt)}</b> commission` : ''} – shown in Accounts payable.` : 'The money is with you.',
+    by ? `Vendor <b>${esc(by)}</b> holds the ${fmtINR(amt)} for you${vAmt ? ` and earns <b>${fmtINR(vAmt)}</b> commission` : ''} – shown in Accounts payable.` : toC ? colTxt(party, toC, cur, parseFloat($('#mnQty').value) || amt, amt, 0, cAmt) : 'The money is with you.',
     cAmt || vAmt ? `Net commission to you: <b>${fmtINR(cAmt - vAmt)}</b>.` : ''].filter(Boolean).join('<br>') : 'Enter the amount to see the commission.';
 }
 ['#mnMode', '#mnBy'].forEach(s => $(s).addEventListener('change', () => mnSync(true))); $('#mnDir').addEventListener('change', () => mnSync(false));
@@ -7480,7 +7536,7 @@ $('#mnRate').addEventListener('input', () => {
   const box = $('#mnCcm'); if (!box.querySelector('.cmRate')) return;
   box.querySelector('.cmRate').value = p || ''; box.querySelector('.cmType').value = 'pct';
 });
-['#mnQty', '#mnRate', '#mnAmt'].forEach(s => $(s).addEventListener('input', () => mnSync(false)));
+['#mnQty', '#mnRate', '#mnAmt', '#mnToRate'].forEach(s => $(s).addEventListener('input', () => mnSync(false)));
 ['#mnCcm', '#mnVcm'].forEach(s => { $(s).addEventListener('input', () => mnSync(false)); $(s).addEventListener('change', () => mnSync(false)); });
 // balance due right now for one client / vendor
 function balanceOf(kind, p) {
@@ -7495,6 +7551,7 @@ $('#mnParty').addEventListener('change', e => {
   const co = mnKind === 'in' && coOf(p);
   if (co) { $('#mnBal').textContent = rtHeldTxt(p, co);
     if (!mnEdit && mnCurOf() !== co) { if (co === 'USDT') $('#mnMode').value = 'USDT'; else if ($('#mnMode').value === 'USDT') $('#mnMode').value = 'E-Transfer'; $('#mnCur').value = co; $('#mnRate').value = ccSaved(co) || ''; } }
+  if (p && mnKind === 'in' && holdsForMe(p)) $('#mnBal').textContent += ` · ${p} received money for you from another client. If this is that money, set the commission to 0.`;
   ccLast();
   mnSync(true);
 });
@@ -7562,7 +7619,8 @@ $('#mnDel').addEventListener('click', () => {
   const w = ce ? [`This ${what} was saved from the Cash Book (${ymdToDmy(ce.on)}${ce.time ? ' ' + ce.time : ''}). Delete it there instead – open that Cash Book entry and click Delete entry – so both go together.`]
     : m.kind === 'in' && verified(m) ? [`It is verified – ${m.party}'s balance goes up again, and Accounts Payable entries it settled go back to "Client to pay".`]
     : m.kind === 'out' ? ["The vendor's balance changes."] : ['It is not verified yet, so no balance changes.'];
-  if (m.si) w.push('It is in a client statement already issued – that statement and the client\'s copy will no longer match.');
+  if (m.toClient && verified(m)) w.push(`${m.toClient} collected it – what ${m.toClient} owes you goes down too.`);
+  if (m.si || money.some(x => x.col === m.id && x.si)) w.push('It is in a client statement already issued – that statement and the client\'s copy will no longer match.');
   if (m.vsi) w.push('It is in a vendor statement already issued – that statement and the vendor\'s copy will no longer match.');
   $('#dzWarn').innerHTML = w.map(s => `<div class="flag" style="display:block; margin:4px 0">${esc(s)}</div>`).join('');
   $('#dzType').value = ''; $('#dzGo').disabled = true; $('#dzType').disabled = !!ce; $('#dzGo').textContent = `Delete this ${what}`;
@@ -7580,24 +7638,31 @@ $('#mnSave').addEventListener('click', () => {
   if (ccOn()) {
     const q = parseFloat($('#mnQty').value) || 0, x = ccCalc(q, $('#mnCcRate').value, $('#mnCcType').value);
     if (!(q > 0)) { $('#mnQty').focus(); return toast(`Enter the ${cur} amount received`); }
-    if (!(x.qty > 0)) { $('#mnCcRate').focus(); return toast('Enter your commission'); }
+    if (!(x.qty > 0) && !($('#mnCcRate').value !== '' && +$('#mnCcRate').value === 0)) { $('#mnCcRate').focus(); return toast('Enter your commission (0 for none)'); }
     if (x.left < 0) { $('#mnCcRate').focus(); return toast('The commission is more than the amount received'); }
     if (!(amount > 0)) { $('#mnRate').focus(); return toast(`Enter the value of 1 ${cur} in ₹ – asked only once`); }
   }
   if (!(amount > 0)) { (fxCur ? $('#mnQty') : $('#mnAmt')).focus(); return toast(fxCur ? `Enter the ${cur} amount and rate` : 'Enter the amount'); }
+  const byV = mnKind === 'in' ? $('#mnBy').value : '', toC = byV.startsWith(COL) ? byV.slice(COL.length) : '', toRate = parseFloat($('#mnToRate').value) || 0;
+  if (toC) {
+    if (coOf(toC) && coOf(toC) !== cur) return toast(`${toC} deals only in ${coOf(toC)} (Settings → Clients) – this receipt is in ${cur}`);
+    if (fxCur && !coOf(toC) && !(toRate > 0)) { $('#mnToRate').focus(); return toast(`Enter ${toC}'s own rate for ${cur}`); }
+    if (mnEdit && cash.some(e => e.moneyId === mnEdit.id)) return toast('This receipt came from your Cash Book, so the money is with you. Delete it there first.');
+  }
   const m = { id: mnEdit?.id || 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), kind: mnKind, party, on, amount, mode, ref: $('#mnRef').value.trim(), note: $('#mnNote').value.trim(), by: mnEdit?.by ?? settings.me, at: mnEdit ? mnEdit.at : new Date().toISOString() };
-  if (mnEdit) { m.at = mnEdit.at; m.editedAt = new Date().toISOString(); m.editedBy = settings.me || ''; ['unverified', 'verifiedAt', 'verifiedBy', 'entryId', 'cb', 'source', 'si', 'sv', 'vsi', 'vsv'].forEach(k => { if (mnEdit[k] !== undefined) m[k] = mnEdit[k]; }); }
+  if (mnEdit) { m.at = mnEdit.at; m.editedAt = new Date().toISOString(); m.editedBy = settings.me || ''; ['unverified', 'verifiedAt', 'verifiedBy', 'entryId', 'cb', 'source', 'si', 'sv', 'vsi', 'vsv', 'toSi'].forEach(k => { if (mnEdit[k] !== undefined) m[k] = mnEdit[k]; }); }
   else { m.at = new Date().toISOString(); if (mnKind === 'in') m.unverified = true; } // a new receipt counts once it is verified in Accounts Receivable
   if (mode === 'USDT') { m.usdt = parseFloat($('#mnQty').value) || 0; m.usdtRate = parseFloat($('#mnRate').value) || 0; if (!ccOn() || !ccSaved(cur)) settings.lastUsdtRate = m.usdtRate; }
   else if (fxCur) { m.cur = cur; m.fxQty = parseFloat($('#mnQty').value) || 0; m.fxRate = parseFloat($('#mnRate').value) || 0; if (!ccOn() || !ccSaved(cur)) (settings.fxRates ||= {})[cur] = m.fxRate; }
   (settings.lastMode ||= {})[mnKind] = mode;
   if (mnKind === 'out') m.dir = $('#mnDir').value;
   else {
-    const by = $('#mnBy').value, inCur = ccOn(), cc = inCur ? { rate: 0, type: 'pct' } : readComm($('#mnCcm'));
+    const by = toC ? '' : byV, inCur = ccOn(), cc = inCur ? { rate: 0, type: 'pct' } : readComm($('#mnCcm'));
     m.collector = by; m.cComm = commCalc(cc, amount); m.cRate = cc;
+    if (toC) { m.toClient = toC; if (fxCur) { m.toRate = coOf(toC) ? ccSaved(cur) || m.fxRate || m.usdtRate : toRate; if (!coOf(toC)) ((settings.toRates ||= {})[toC] ||= {})[cur] = toRate; } }
     if (inCur) { m.cc = { rate: parseFloat($('#mnCcRate').value) || 0, type: $('#mnCcType').value }; ccApply(m); }
-    else ((settings.collRates ||= {})[party] ||= {})[mode] = cc;
-    if (fxCur && !(coOf(party) === cur && settings.rcHow?.[party]?.[cur])) ((settings.rcHow ||= {})[party] ||= {})[cur] = inCur ? { how: 'comm', rate: m.cc.rate, type: m.cc.type } : { how: 'rate' };
+    else if (+cc.rate || !holdsForMe(party)) ((settings.collRates ||= {})[party] ||= {})[mode] = cc; // handing your money over without commission does not change their usual one
+    if (fxCur && !(inCur && !m.cc.rate) && !(coOf(party) === cur && settings.rcHow?.[party]?.[cur])) ((settings.rcHow ||= {})[party] ||= {})[cur] = inCur ? { how: 'comm', rate: m.cc.rate, type: m.cc.type } : { how: 'rate' };
     if (by) {
       const vc = readComm($('#mnVcm'));
       m.vComm = commCalc(vc, amount); m.vRate = vc;
@@ -7617,7 +7682,7 @@ const arQ = () => arTab === 'rec' ? $('#arSearch').value.trim() : ''; // the sea
 function arFiltered() {
   const from = $('#arFrom').value, to = $('#arTo').value, c = $('#arClient').value, md = $('#arMode').value, by = $('#arBy').value, q = srch(arQ()), cu = $('#arCur').value;
   return money.filter(m => m.kind === 'in' && (!from || m.on >= from) && (!to || m.on <= to) && (!c || m.party === c) && (!cu || (fxOf(m)?.cur || 'INR') === cu) &&(!md || (m.mode || 'E-Transfer') === md)
-    && (!by || (by === '-' ? !m.collector : m.collector === by)) && (!$('#arVer').value || ($('#arVer').value === 'no') === !verified(m)) && (!q || q.hit({ t: [m.party, m.mode || 'E-Transfer', moneyMode(m), fxOf(m)?.cur || 'INR', m.ref, m.note, m.by, m.collector ? vendorLabel(m.collector) : 'You', bkName(m.bank)], a: [m.amount, fxOf(m)?.qty], d: [m.on] })))
+    && (!by || (by === '-' ? !m.collector && !m.toClient : by.startsWith(COL) ? m.toClient === by.slice(COL.length) : m.collector === by)) && (!$('#arVer').value || ($('#arVer').value === 'no') === !verified(m)) && (!q || q.hit({ t: [m.party, m.mode || 'E-Transfer', moneyMode(m), fxOf(m)?.cur || 'INR', m.ref, m.note, m.by, colWho(m), bkName(m.bank)], a: [m.amount, fxOf(m)?.qty], d: [m.on] })))
     .sort((a, b) => b.on.localeCompare(a.on) || String(b.at || '').localeCompare(String(a.at || '')));
 }
 function renderReceivable() {
@@ -7632,7 +7697,7 @@ function renderReceivable() {
   const keep = (sel, html) => { const v = $(sel).value; $(sel).innerHTML = html; if ([...$(sel).options].some(o => o.value === v)) $(sel).value = v; };
   keep('#arClient', '<option value="">All clients</option>' + clients.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join(''));
   keep('#arCur', '<option value="">All currencies</option>' + [...new Set(['INR', ...money.filter(m => m.kind === 'in').map(m => fxOf(m)?.cur || 'INR')])].sort((a, b) => (a === 'INR') - (b === 'INR') || a.localeCompare(b)).map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join(''));
-  keep('#arBy','<option value="">Collected by anyone</option><option value="-">You</option>' + settings.vendors.map(v => `<option value="${esc(v.code)}">Vendor ${esc(v.code + ' – ' + v.name)}</option>`).join(''));
+  keep('#arBy','<option value="">Collected by anyone</option><option value="-">You</option>' + settings.vendors.map(v => `<option value="${esc(v.code)}">Vendor ${esc(v.code + ' – ' + v.name)}</option>`).join('') + [...new Set(money.map(m => m.toClient).filter(Boolean))].sort().map(c => `<option value="${esc(COL + c)}">Client ${esc(c)}</option>`).join(''));
   const ms = arLast = arFiltered();
   const tot = a => r2(a.reduce((s, m) => s + m.amount, 0));
   // totals per mode; foreign quantities per currency
@@ -7649,7 +7714,7 @@ function renderReceivable() {
   const now = acBook(E, 'c', () => false, () => true);
   const shown = $('#arClient').value ? [$('#arClient').value] : clients;
   // money held for clients, per currency, and what was paid back in the period
-  const back = money.filter(m => m.kind === 'ret' && (!$('#arFrom').value || m.on >= $('#arFrom').value) && (!$('#arTo').value || m.on <= $('#arTo').value) && (!$('#arClient').value || m.party === $('#arClient').value) && (!$('#arCur').value || (fxOf(m)?.cur || 'INR') === $('#arCur').value)).sort((a, b) => b.on.localeCompare(a.on) || String(b.at).localeCompare(String(a.at)));
+  const back = money.filter(m => m.kind === 'ret' && !m.col && (!$('#arFrom').value || m.on >= $('#arFrom').value) && (!$('#arTo').value || m.on <= $('#arTo').value) && (!$('#arClient').value || m.party === $('#arClient').value) && (!$('#arCur').value || (fxOf(m)?.cur || 'INR') === $('#arCur').value)).sort((a, b) => b.on.localeCompare(a.on) || String(b.at).localeCompare(String(a.at)));
   const rtAmt = m => bkAmt(fxOf(m)?.qty ?? m.amount, fxOf(m)?.cur || 'INR'), sumBy = a => { const o = {}; a.forEach(m => { const f = fxOf(m), k = f?.cur || 'INR'; o[k] = r2((o[k] || 0) + (f ? +f.qty : m.amount)); }); return Object.entries(o).map(([k, v]) => bkAmt(v, k)).join(' · '); };
   const H = {}; shown.forEach(c => rtHeld(c).forEach(x => { H[x.cur] = r2((H[x.cur] || 0) + x.q); }));
   if (Object.keys(H).length) $('#arStats').insertAdjacentHTML('beforeend', `<span title="Held for clients, to return: balance after your commission, today"><i>Held</i> <b>${Object.entries(H).map(([k, v]) => esc(bkAmt(v, k))).join(' · ')}</b></span>`);
@@ -7668,7 +7733,7 @@ function renderReceivable() {
   $('#arRows').innerHTML = ms.map(m => `<tr data-id="${m.id}"${verified(m) ? '' : ' style="background:#fff8e6"'}><td>${dowTag(m.on)}${ymdToDmy(m.on)}</td><td>${esc(m.party)}</td>
     <td><span class="pill done">${esc(m.mode === 'Other currency' ? (m.cur || 'Other') : m.mode || 'E-Transfer')}</span></td>
     <td class="mono">${esc(fxText(m))}${m.cc ? `<div class="note">${esc(ccTxt(m)).replace(' · ', '<br>')}</div>` : ''}</td><td class="num"><b>${fmtINR(m.amount)}</b></td><td class="mono">${esc(m.ref || '')}</td>
-    <td>${m.collector ? esc(vendorLabel(m.collector)) : 'You'}${m.bank ? `<div class="note">${esc(bkName(m.bank))}</div>` : ''}</td>
+    <td>${esc(colWho(m))}${m.bank ? `<div class="note">${esc(bkName(m.bank))}</div>` : ''}</td>
     <td class="note">${[m.cComm ? `+ ${fmtINR(m.cComm)} earned` : '', m.vComm ? `− ${fmtINR(m.vComm)} to vendor` : ''].filter(Boolean).join('<br>')}</td>
     <td>${esc(m.note || '')}</td><td>${esc(m.by || '')}${m.editedAt ? `<div class="note">edited ${esc(fmtDateTime(m.editedAt))}</div>` : ''}</td>
     <td>${verified(m) ? `<span class="pill done">Verified</span>${m.verifiedAt ? `<button class="link mnUnver" title="Back to To verify">undo</button><div class="note">${esc([m.verifiedBy, fmtDateTime(m.verifiedAt)].filter(Boolean).join(' · '))}</div>` : ''}`
@@ -8578,8 +8643,8 @@ function renderSummaryIn() {
   // the same figures in each client's currency (e.g. CAD): each payment at its own rate, else the client's average rate
   const K = cadCache(), inP = d => d >= from && d <= to, Q = { pay: {}, ce: {}, cp: {}, pr: {}, coll: {}, rec: {}, owed: {}, adv: {}, open: {} };
   E.forEach(e => { if (!e.day || !inP(e.day)) return; const k = K(e.client); qAdd(Q.pay, k, eQ(e, k, e.amount)); qAdd(Q.ce, k, eQ(e, k, e.cComm)); qAdd(Q.cp, k, eQ(e, k, e.vComm)); qAdd(Q.pr, k, eQ(e, k, (e.cComm || 0) - (e.vComm || 0) + (e.fx || 0))); });
-  money.forEach(m => { if (m.kind !== 'in' || !verified(m)) return; const k = K(m.party), q = mQ(m, k, m.amount, true); qAdd(Q.rec, k, q);
-    if (m.on && inP(m.on)) { qAdd(Q.coll, k, q); qAdd(Q.ce, k, mQ(m, k, m.cComm)); qAdd(Q.cp, k, mQ(m, k, m.vComm)); qAdd(Q.pr, k, mQ(m, k, (m.cComm || 0) - (m.vComm || 0))); } });
+  money.forEach(m => { if (m.kind !== 'in' || !verified(m)) return; const k = K(m.party), q = mQ(m, k, m.amount, true); if (!m.toClient) qAdd(Q.rec, k, q);
+    if (m.on && inP(m.on)) { if (!m.toClient) qAdd(Q.coll, k, q); qAdd(Q.ce, k, mQ(m, k, m.cComm)); qAdd(Q.cp, k, mQ(m, k, m.vComm)); qAdd(Q.pr, k, mQ(m, k, (m.cComm || 0) - (m.vComm || 0))); } });
   C.forEach(x => clientCurBal(x.p).forEach(b => qAdd(b.q > 0 ? Q.owed : Q.adv, { cur: b.cur }, Math.abs(b.q))));
   open.forEach(r => { const k = K(r.client), left = paidSoFar(r) ? remaining(r) : r.amount; qAdd(Q.open, k, isFxEntry(r) && k && r.cur === k.cur && +r.fxRate ? left / r.fxRate : left / (k?.rate || 1)); });
   const expQ = o => qText(o) || '';
@@ -8589,7 +8654,7 @@ function renderSummaryIn() {
     kpi('Comm payable', fmtINR(cur.vendorCost), `commission to vendors · ${chg(cur.vendorCost, prev.vendorCost)}`, '', Q.cp) +
     kpi('Payouts done', fmtINR(cur.payouts), `${cur.n} payments · ${chg(cur.payouts, prev.payouts)}`, '', Q.pay) +
     kpi('Received from clients', fmtINR(cur.coll), `${cur.nColl} verified receipts · ${chg(cur.coll, prev.coll)}`, '', Q.coll) +
-    (() => { const ins = money.filter(m => m.kind === 'in'), v = ins.filter(verified), w = ins.filter(m => !verified(m)), wt = w.reduce((s, m) => s + m.amount, 0);
+    (() => { const ins = money.filter(m => m.kind === 'in' && !m.toClient), v = ins.filter(verified), w = ins.filter(m => !verified(m)), wt = w.reduce((s, m) => s + m.amount, 0);
       return kpi('Total received', fmtINR(v.reduce((s, m) => s + m.amount, 0)), `${v.length} verified receipt${v.length === 1 ? '' : 's'} from clients, to date` + (w.length ? ` · + ${fmtINR(wt)} in ${w.length} to verify` : ''), '', Q.rec); })() +
     kpi('Clients owe you now', fmtINR(owed), adv ? `${fmtINR(adv)} held as advance${qText(Q.adv) ? ` (${esc(qText(Q.adv))})` : ''}` : 'all clients, today', owed > 0.005 ? 'var(--warn)' : '', Q.owed) +
     kpi('You owe vendors now', fmtINR(youOwe), vOwe ? `vendors owe you ${fmtINR(vOwe)}` : 'all vendors, today') +
@@ -8641,7 +8706,7 @@ function renderSummaryIn() {
   $('#exVendors').innerHTML = vRows.map(x => `<tr data-ex="vendor:${esc(x.v)}" style="cursor:pointer"><td><b>${esc(vendorLabel(x.v))}</b></td><td class="num">${fmtINR(x.pl.payouts)} <span class="note">(${x.pl.n})</span></td><td class="num">${fmtINR(x.pl.vendorCost)}</td>
     <td class="num" style="color:${x.pl.profit < 0 ? 'var(--bad)' : 'var(--ok)'}">${fmtINR(x.pl.profit)}</td><td class="num"><b>${fmtINR(Math.abs(x.owe))}</b><div class="note">${x.owe > 0.005 ? 'you owe' : x.owe < -0.005 ? 'vendor owes you' : 'settled'}</div></td></tr>`).join('');
   $('#exVendorsEmpty').style.display = vRows.length ? 'none' : 'block';
-  const recAll = r2(money.filter(m => m.kind === 'in' && verified(m)).reduce((s, m) => s + m.amount, 0));
+  const recAll = r2(money.filter(m => m.kind === 'in' && verified(m) && !m.toClient).reduce((s, m) => s + m.amount, 0));
   exLast = { from, to, pf, pt, cur, prev, owed, adv, youOwe, vOwe, openAmt, recAll, nOpen: open.length, alerts: A.map(([t, s]) => `${t} – ${s}`),
     Q: Object.fromEntries(Object.entries(Q).map(([k, o]) => [k, expQ(o)])), rates: cRows.filter(x => x.rates.length).map(x => ({ c: x.c, rates: x.rates })) };
 }
@@ -8703,7 +8768,7 @@ function nxCalc(c, from = '', to = '') {
   // money and commission (confirmed payments only – with UTR / remarks – and verified receipts)
   const E0 = acctEntries().filter(e => e.client === c), E = per ? E0.filter(e => inP(e.day)) : E0, sumE = f => r2(E.reduce((s, e) => s + (f(e) || 0), 0));
   const ins = money.filter(m => m.kind === 'in' && m.party === c && (!per || inP(m.on))), insV = ins.filter(verified), unver = ins.filter(m => !verified(m));
-  const rets = money.filter(m => m.kind === 'ret' && m.party === c && (!per || inP(m.on))), retAmt = r2(rets.reduce((s, m) => s + m.amount, 0));
+  const rets = money.filter(m => m.kind === 'ret' && m.party === c && (!per || inP(m.on))), retAmt = r2(rets.reduce((s, m) => s + m.amount, 0)), heldAmt = r2(rets.reduce((s, m) => s + (m.col ? m.amount : 0), 0));
   const got = r2(insV.reduce((s, m) => s + m.amount, 0) - retAmt);
   const confirmed = sumE(e => e.amount), commE = r2(sumE(e => e.cComm) + insV.reduce((s, m) => s + (m.cComm || 0), 0));
   const commP = r2(sumE(e => e.vComm) + insV.reduce((s, m) => s + (m.vComm || 0), 0)), fx = sumE(e => e.fx), margin = r2(commE - commP + fx);
@@ -8756,7 +8821,7 @@ function nxCalc(c, from = '', to = '') {
   vendors.filter(x => x.pend && !x.phone).forEach(x => O.push({ t: `${vendorLabel(x.v)} has no WhatsApp number.`, s: 'Add one in Settings → Vendors so pending-work reminders can be sent.', internal: true }));
   if (margin < -0.005) O.push({ t: `Loss of ${fmtINR(-margin)} on ${c}.`, s: 'Vendor commission is higher than the commission earned – check the rates.', internal: true });
   const next = bal < -0.005 ? `Settle or carry forward ${c}'s advance` : bal > 0.005 ? `Collect ${fmtINR(bal)} from ${c}` : toX > 0.005 ? `Transfer the remaining ${fmtINR(toX)}` : '';
-  return { c, today, tDmy, ret: retAmt, main, k, rs: rst, Q, xfer: r2(xfer), xferF, full, partN, open, toX, toXF, total, totalF, canc, twice, todayEv, confirmed, nPay: eCount(E), got, commE, commP, fx, margin, bal, pendComm, pendCommF, after,
+  return { c, today, tDmy, ret: r2(retAmt - heldAmt), held: heldAmt, main, k, rs: rst, Q, xfer: r2(xfer), xferF, full, partN, open, toX, toXF, total, totalF, canc, twice, todayEv, confirmed, nPay: eCount(E), got, commE, commP, fx, margin, bal, pendComm, pendCommF, after,
     unver, months, vendors, noVendor, O, next, from, to, per, nWork: work.length, opening, hasToday: inP(today), isNow: !to || to >= today };
 }
 // the report as sections (used by the screen and by PDF / Excel / CSV); client copy = nothing about vendors or margin
@@ -8773,7 +8838,7 @@ function nxSections(x, copy) {
   const afterRows = !x.isNow ? [] : [[`Work pending (${x.open.length} entr${x.open.length === 1 ? 'y' : 'ies'})`, n(x.toX), ...qf(x.toXF)],
     ...(x.pendComm > 0.005 ? [['Commission on pending work', n(x.pendComm), ...qf(x.pendCommF)]] : []),
     [afterLbl, n(Math.abs(x.after)), ...qf(Q ? Math.abs(Q.after) : null)]];
-  const key = [[`Total work received from ${x.c}`, n(x.total), ...qf(x.totalF)], ['Confirmed payouts', n(x.confirmed), ...qf(Q?.confirmed)], ['Still to transfer' + asT, n(x.toX), ...qf(x.toXF)], [`Received from ${x.c}${x.ret ? ', less paid back' : ''}`, n(x.got), ...qf(Q?.got)], [`Commission earned from ${x.c}`, n(x.commE), ...qf(Q?.commE)],
+  const key = [[`Total work received from ${x.c}`, n(x.total), ...qf(x.totalF)], ['Confirmed payouts', n(x.confirmed), ...qf(Q?.confirmed)], ['Still to transfer' + asT, n(x.toX), ...qf(x.toXF)], [`Received from ${x.c}${x.ret ? ', less paid back' : ''}${x.held ? `, less received for ${x.c} from others` : ''}`, n(x.got), ...qf(Q?.got)], [`Commission earned from ${x.c}`, n(x.commE), ...qf(Q?.commE)],
     ...(I ? [['Comm payable to vendors', n(x.commP), ...qf(Q?.commP)], ...(Math.abs(x.fx) > 0.005 ? [['Exchange / rate difference', n(x.fx), ...qf(Q?.fx)]] : []), ['Net margin', n(x.margin), ...qf(Q?.margin)]] : []),
     ...rateRows, ...(x.from ? [[opLbl, n(Math.abs(x.opening)), ...qf(Q ? Math.abs(Q.opening) : null)]] : []),
     [(x.bal < -0.005 ? `Advance held for ${x.c}` : x.bal > 0.005 ? `Balance due from ${x.c}` : `${x.c} balance`) + onTo, n(Math.abs(x.bal)), ...qf(Q ? Math.abs(Q.bal) : null)],
@@ -8793,7 +8858,7 @@ function nxSections(x, copy) {
     ...(Q ? [qn(mS(m => m.qa)), qn(mS(m => m.qE)), ...(I ? [qn(mS(m => m.qP))] : [])] : [])];
   const qneg = v => Q ? [`(${pdfNum(r2(v))})`] : [];
   const bl = [...(x.from ? [[opLbl, x.opening > 0.005 ? neg(x.opening) : x.opening < -0.005 ? n(-x.opening) : '0.00', ...(Q ? [Q.opening > 0.005 ? `(${pdfNum(r2(Q.opening))})` : Q.opening < -0.005 ? pdfNum(r2(-Q.opening)) : '0.00'] : [])]] : []),
-    [`Received from ${x.c}${x.ret ? ', less paid back' : ''}`, n(x.got), ...qf(Q?.got)], ['Less: confirmed payouts', neg(x.confirmed), ...qneg(Q?.confirmed)], [`Less: commission charged to ${x.c}`, neg(x.commE), ...qneg(Q?.commE)],
+    [`Received from ${x.c}${x.ret ? ', less paid back' : ''}${x.held ? `, less received for ${x.c} from others` : ''}`, n(x.got), ...qf(Q?.got)], ['Less: confirmed payouts', neg(x.confirmed), ...qneg(Q?.confirmed)], [`Less: commission charged to ${x.c}`, neg(x.commE), ...qneg(Q?.commE)],
     [(x.bal < -0.005 ? `Advance held (payable to ${x.c})` : x.bal > 0.005 ? `Balance due (receivable from ${x.c})` : `${x.c} balance – settled`) + onTo, x.bal < -0.005 ? n(-x.bal) : x.bal > 0.005 ? neg(x.bal) : '0.00',
       ...(Q ? [x.bal < -0.005 ? pdfNum(r2(-Q.bal)) : x.bal > 0.005 ? `(${pdfNum(r2(Q.bal))})` : '0.00'] : [])],
     // this table shows what the client owes in brackets: the pending work and its commission add to it
@@ -9218,7 +9283,7 @@ function bkUnits(b, cur, qty, inr) { return b.cur === cur ? +qty || 0 : b.cur ==
 function bkLegs() {
   const L = [], linked = new Map(); cash.forEach(e => { if (e.moneyId) linked.set(e.moneyId, e); });
   money.forEach(m => {
-    if (m.kind === 'in' && m.collector) return; // a vendor holds it
+    if (m.col || (m.kind === 'in' && (m.collector || m.toClient))) return; // a vendor or another client holds it
     const e = linked.get(m.id); if (!m.bank && (e ? e.acct === 'cash' : m.mode === 'Cash')) return; // cash in hand
     const f = fxOf(m), inn = m.kind === 'in' || m.dir === 'from';
     L.push({ src: 'm', id: m.id, leg: 'bank', on: m.on, at: m.at || '', type: m.kind === 'in' ? 'Received' : m.kind === 'ret' ? 'Paid back' : m.dir === 'from' ? 'From vendor' : 'Paid to vendor', party: m.kind === 'out' ? vendorLabel(m.party) : m.party, ref: [m.ref, m.note, ccTxt(m)].filter(Boolean).join(' · '),
@@ -9383,10 +9448,11 @@ function rtHeld(c, skip) {
 function rtHeldTxt(c, cur) { const b = clientCurBal(c).find(x => x.cur === cur), q = r2(-(b?.q || 0)); return Math.abs(q) < 0.005 ? 'Settled' : q > 0 ? `${bkAmt(q, cur)} to return` : `${bkAmt(-q, cur)} due from ${c}`; }
 // the ₹ value of what was paid back = the average value of the client's balance at that moment, so that the ₹ account settles together with the currency
 function rtValue() {
-  const R = money.filter(m => m.kind === 'ret' && fxOf(m)); if (!R.length) return; const E = acctEntries();
+  const R = money.filter(m => m.kind === 'ret' && !m.col && fxOf(m)); if (!R.length) return; const E = acctEntries();
   new Set(R.map(m => m.party + '\n' + fxOf(m).cur)).forEach(key => { const [p, K] = key.split('\n'), L = [];
     money.forEach(m => { const f = fxOf(m); if (m.party !== p || f?.cur !== K) return;
-      if (m.kind === 'ret') L.push({ on: m.on, o: 2, at: m.at, m }); else if (m.kind === 'in' && verified(m)) L.push({ on: m.on, o: 0, at: m.at, q: f.qty - (m.cComm || 0) / (f.rate || 1), v: m.amount - (m.cComm || 0) }); });
+      if (m.col) L.push({ on: m.on, o: 1, at: m.at, q: -f.qty, v: -m.amount }); // they owe it, at their own rate
+      else if (m.kind === 'ret') L.push({ on: m.on, o: 2, at: m.at, m }); else if (m.kind === 'in' && verified(m)) L.push({ on: m.on, o: 0, at: m.at, q: f.qty - (m.cComm || 0) / (f.rate || 1), v: m.amount - (m.cComm || 0) }); });
     E.forEach(e => { if (e.client === p && e.cur === K && e.rate) L.push({ on: e.day, o: 1, at: e.ev.on, q: -(e.cad + e.cadComm), v: -(e.amount + (e.cComm || 0)) }); });
     let q = 0, v = 0;
     L.sort((a, b) => a.on.localeCompare(b.on) || a.o - b.o || String(a.at).localeCompare(String(b.at))).forEach(x => {
@@ -9669,11 +9735,11 @@ const ivPend = x => x.status === 'pending';
 function invTx(add) {
   const t = [];
   money.forEach(m => {
-    if (m.kind !== 'in' || !verified(m)) return;
+    if (m.kind !== 'in' || !verified(m) || m.toClient) return; // another client holds it: it comes in when they pay you
     const f = fxOf(m); if (!f || !(+f.qty > 0)) return;
     t.push({ id: 'm:' + m.id, auto: true, type: 'in', on: m.on, party: m.party || '', cur: f.cur, qty: +f.qty, rate: +f.rate || r2(m.amount / f.qty), ref: [m.ref, m.note].filter(Boolean).join(' · ') });
   });
-  money.forEach(m => { const f = m.kind === 'ret' && fxOf(m); if (f) t.push({ id: 'm:' + m.id, auto: true, back: true, type: 'back', on: m.on, party: m.party, cur: f.cur, qty: +f.qty, rate: +f.rate || 0, at: m.at, ref: [m.ref, m.note].filter(Boolean).join(' · ') }); }); // collected by a client
+  money.forEach(m => { const f = m.kind === 'ret' && !m.col && fxOf(m); if (f) t.push({ id: 'm:' + m.id, auto: true, back: true, type: 'back', on: m.on, party: m.party, cur: f.cur, qty: +f.qty, rate: +f.rate || 0, at: m.at, ref: [m.ref, m.note].filter(Boolean).join(' · ') }); }); // collected by a client
   (settings.inv || []).forEach(x => t.push({ ...x })); if (add) t.push({ ...add });
   const ord = x => x.type === 'sell' || x.back ? 2 : x.type === 'swap' ? 1 : 0;
   return t.sort((a, b) => a.on.localeCompare(b.on) || ord(a) - ord(b) || String(a.at || '').localeCompare(String(b.at || '')));

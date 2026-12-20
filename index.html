@@ -932,7 +932,7 @@
       <div class="toolbar arBar oneLine">
         <div class="seg" id="csSide"><button data-s="c">Client</button><button data-s="v">Vendor</button></div>
         <select id="csClient"></select>
-        <select id="csFmt" title="Statement format – remembered for each client" aria-label="Statement format" autocomplete="off"><option value="1">Detailed – ₹ and currency</option><option value="2">Simple – currency only</option></select>
+        <select id="csFmt" title="Statement format – remembered for each client" aria-label="Statement format" autocomplete="off"><option value="1">Full statement – ₹ and currency</option><option value="2">Ledger – currency only</option></select>
         <select id="csBy" title="Which date the work is placed on in the statement – remembered for each client" aria-label="Date type" autocomplete="off"><option value="">Work completed on</option><option value="recv">Work received on</option></select>
         <select id="csPer" title="Period" autocomplete="off"><option value="since">Since last statement</option><option value="today">Daily (today)</option><option value="yesterday">Yesterday</option><option value="month">Monthly (this month)</option><option value="lastmonth">Last month</option><option value="all">All dates</option><option value="custom">Choose dates…</option></select>
         <label class="note csDate">From <input type="date" max="2099-12-31" id="csFrom"></label>
@@ -6188,8 +6188,8 @@ const lineChg = (l, rs, br) => !(l.chg || l.pay) ? '' : (l.amt !== undefined ? r
   : rs(l.chg || l.pay) + (l.qc && (l.chgQ || l.payQ) ? `${br}${fmtQ(l.qc, l.chgQ || l.payQ)}` : ''));
 // ---------- a client who deals in one currency only (Settings → Clients): the statement in that currency, no ₹ and no rate ----------
 function coOf(c) { return (c && settings.onlyCur?.[c]) || ''; }
-// the statement's format, chosen on the Statements tab for each client: '1' Detailed = ₹ with the currency beside it (cards, pending work), '2' Simple = only in the client's currency.
-// Not chosen: Simple for a client who deals only in one currency (Settings → Clients), else Detailed
+// the statement's format, chosen on the Statements tab for each client: '1' Full statement = ₹ with the currency beside it (cards, pending work), '2' Ledger = only in the client's currency.
+// Not chosen: Ledger for a client who deals only in one currency (Settings → Clients), else Full statement
 const stFmt = c => settings.stFmt?.[c] || (coOf(c) ? '2' : '1');
 function stCoK(c) { return stFmt(c) === '2' ? coOf(c) || clientMainCur(c) : ''; }
 function coStmt(st) { // balance: + = held for the client, − = due from the client
@@ -6279,7 +6279,7 @@ function renderStatement() {
   $('#csHint').textContent = vs ? 'A statement for the vendor: the work they did with their commission on each entry, money paid to them, what they collected for you, and the balance. Client names, client rates, your commission and margin are never shown. Leave From and To blank for all dates. “Work completed on” puts each entry on the day it was done; “Work received on” on the day the work came in (only work that is done counts; work done later comes into a later statement). The choice is remembered for each vendor.'
     : 'A simple statement for the client: what you paid out for them with your commission on each entry, what they paid you, and what is due. Vendor names and vendor rates are never shown. Leave From and To blank for all dates. “Work completed on” puts each entry on the day it was done; “Work received on” on the day the work came in (only work that is done counts; the rest is listed as pending and comes into a later statement). The choice is remembered for each client.';
   const c = $('#csClient').value, st = csCurrent();
-  { const K = !vs && c ? coOf(c) || clientMainCur(c) : ''; $('#csFmt').style.display = K ? '' : 'none'; if (K) { $('#csFmt').value = stFmt(c); $('#csFmt').options[1].text = `Simple – ${K} only`; $('#csFmt').options[0].text = `Detailed – ₹ and ${K}`; } }
+  { const K = !vs && c ? coOf(c) || clientMainCur(c) : ''; $('#csFmt').style.display = K ? '' : 'none'; if (K) { $('#csFmt').value = stFmt(c); $('#csFmt').options[1].text = `Ledger – ${K} only`; $('#csFmt').options[0].text = `Full statement – ₹ and ${K}`; } }
   $('#csBy').style.display = c ? '' : 'none'; $('#csBy').value = st?.view ? st.by : stBy(c, vs); $('#csBy').disabled = !!st?.view;
   $('#csView').innerHTML = st ? statementHtml(st) : '';
   renderCurReport();

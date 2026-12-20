@@ -999,7 +999,7 @@
     <div class="toolbar arBar oneLine" id="arFilters">
       <select id="arClient"></select>
       <select id="arCur" title="Currency"></select>
-      <select id="arMode" class="arF"><option value="">All modes</option><option>E-Transfer</option><option>Cash</option><option>Cheque</option><option>USDT</option><option>Other currency</option></select>
+      <select id="arMode" class="arF"><option value="">All modes</option><option>E-Transfer</option><option>Wire</option><option>Cash</option><option>Cheque</option><option>USDT</option><option>Other currency</option></select>
       <select id="arBy" class="arF"></select>
       <select id="arVer" class="arF" title="Verification"><option value="">Verified + to verify</option><option value="no">To verify</option><option value="yes">Verified</option></select>
       <button id="arVerAll" class="ok" title="Verify every receipt shown that is still waiting">Verify all shown</button>
@@ -1541,7 +1541,7 @@
     <select id="mnDir"><option value="to">Paid to vendor</option><option value="from">Received from vendor (collection handed over)</option></select></div>
   <div class="grid2" style="grid-template-columns:1fr 1fr; gap:0 12px">
     <div><label class="f">Date</label><div class="dateD"><span class="dow"></span><input id="mnOn" type="date" max="2099-12-31"></div></div>
-    <div><label class="f">Mode</label><select id="mnMode"><option>E-Transfer</option><option>Cash</option><option>USDT</option><option>Cheque</option><option>Other currency</option></select></div>
+    <div><label class="f">Mode</label><select id="mnMode"><option>E-Transfer</option><option id="mnModeWire">Wire</option><option>Cash</option><option>USDT</option><option>Cheque</option><option>Other currency</option></select></div>
   </div>
   <!-- who has the money now: your bank (or you, for cash), another client, or a vendor -->
   <div id="mnWhoWrap"><label class="f">Received by</label>
@@ -1683,7 +1683,7 @@
     <div id="neRcDone" class="note" style="display:none"></div>
     <div id="neRcBox" class="neGrid" style="display:none">
       <div><label class="f">Received on</label><input id="neRcDate" type="date" max="2099-12-31"></div>
-      <div><label class="f">Mode</label><select id="neRcMode"><option>E-Transfer</option><option>Cash</option><option>Cheque</option><option>USDT</option><option>Other currency</option></select></div>
+      <div><label class="f">Mode</label><select id="neRcMode"><option>E-Transfer</option><option>Wire</option><option>Cash</option><option>Cheque</option><option>USDT</option><option>Other currency</option></select></div>
       <div class="neRcFx"><label class="f" id="neRcCurLbl">Currency</label><input id="neRcCur" list="neCurList" maxlength="6" style="text-transform:uppercase" autocomplete="off"></div>
       <div class="neRcFx"><label class="f" id="neRcQtyLbl">Amount in currency</label><input id="neRcQty" type="number" step="0.000001" min="0"></div>
       <div class="neRcFx"><label class="f" id="neRcRateLbl">Rate ₹</label><input id="neRcRate" type="number" step="0.0001" min="0"></div>
@@ -6716,7 +6716,7 @@ const FORMATS = {
       ['Collected by', 'Vendor code or name, or the name of another client, if they collected it; empty = you', ''], ['Note', 'Anything else (optional)', ''], ['Received in bank', 'Name or last 4 digits of your account in Settings → My bank accounts; empty = your default account for that currency', '']],
     how: 'Upload it in Accounts Receivable with "Upload receipts…". Commission on collections is taken from the last rate you used for that client and mode.' },
 };
-function AR_MODES_TEXT() { return 'E-Transfer, Cash, Cheque, USDT or Other currency'; }
+function AR_MODES_TEXT() { return 'E-Transfer, Wire, Cash, Cheque, USDT or Other currency'; }
 function downloadFormat(kind) {
   if (typeof XLSX === 'undefined') return toast('The Excel tool could not load – check the internet connection and reload');
   const f = FORMATS[kind], ws = XLSX.utils.aoa_to_sheet([f.head]);
@@ -6983,6 +6983,7 @@ function rcMode(t, cur) {
   const n = norm(t);
   if (n === 'usdt' || cur === 'USDT') return 'USDT';
   if (/^(etransfer|interac|emt|transfer|bank|banktransfer)$/.test(n)) return 'E-Transfer';
+  if (/^(wire|wiretransfer|swift)$/.test(n)) return 'Wire';
   if (n === 'cash') return 'Cash'; if (n === 'cheque' || n === 'check') return 'Cheque';
   if (/^(othercurrency|other|fx|currency)$/.test(n)) return 'Other currency';
   return n ? '' : 'E-Transfer';
@@ -7529,7 +7530,7 @@ function renderAccounts() {
     <td class="note">${[m.cComm ? `+ ${fmtINR(m.cComm)} earned` : '', m.vComm ? `− ${fmtINR(m.vComm)} to vendor` : ''].filter(Boolean).join('<br>')}</td>
     <td>${esc(m.note || '')}</td><td>${esc(m.by || '')}</td></tr>`).join('');
   // collections by mode in the period
-  const ins = ms.filter(m => m.kind === 'in'), modes = ['E-Transfer', 'Cash', 'USDT', 'Cheque', 'Other currency'];
+  const ins = ms.filter(m => m.kind === 'in'), modes = ['E-Transfer', 'Wire', 'Cash', 'USDT', 'Cheque', 'Other currency'];
   $('#acModes').innerHTML = ins.length ? '<b>Collected in this period:</b> ' + modes.map(md => {
     const a = ins.filter(m => (m.mode || 'E-Transfer') === md); if (!a.length) return '';
     const q = a.reduce((s, m) => s + (m.usdt || 0), 0);
@@ -7551,7 +7552,8 @@ function openMoney(kind, edit) {
   $('#mnParty').classList.toggle('vTint', kind !== 'in'); $('#mnParty').innerHTML = '<option value="">Choose…</option>' + parties.map(([v, l]) => `<option value="${esc(v)}">${esc(l)}</option>`).join('');
   keepTyped = false; keepStart(kind, ''); $('#mnAmt').value = ''; $('#mnRef').value = ''; $('#mnNote').value = ''; $('#mnBal').textContent = '';
   $('#mnQty').value = ''; $('#mnRate').value = settings.lastUsdtRate || '';
-  $('#mnMode').value = settings.lastMode?.[kind] || 'E-Transfer';
+  $('#mnModeWire').hidden = $('#mnModeWire').disabled = kind !== 'in'; // Wire is a client-receipt mode only
+  $('#mnMode').value = settings.lastMode?.[kind] || 'E-Transfer'; if (!$('#mnMode').value) $('#mnMode').value = 'E-Transfer';
   $('#mnDir').value = 'to';
   bkSet('#mnBank', edit?.bank, !edit); ccFill(edit?.cc);
   $('#mnDirWrap').style.display = kind === 'out' ? '' : 'none';
@@ -7692,7 +7694,7 @@ function mnSync(prefill) { // prefill: true = the last commissions used, 'v' = t
     const a = parseFloat($('#mnAmt').value) || 0;
     $('#mnAmtNote').innerHTML = a ? `Amount ₹ <b>${fmtINR(a)}</b> (kept)` + (p > 0 && p < 100 ? ` · commission ${fmtNum(p)}% = <b>${fmtINR(commCalc({ rate: p, type: 'pct' }, a))}</b>` : '') : 'Enter the amount received – the rate is the commission % (0.5 = 0.5%)';
   } else $('#mnAmtNote').textContent = '';
-  $('#mnRefLbl').textContent = { 'E-Transfer': 'UTR / transaction ref (optional)', Cash: 'Receipt no. (optional)', USDT: 'Wallet / TxID (optional)', Cheque: 'Cheque no. and bank (optional)', 'Other currency': 'Transfer ref / exchange (optional)' }[mode];
+  $('#mnRefLbl').textContent = { 'E-Transfer': 'UTR / transaction ref (optional)', Wire: 'Wire ref / SWIFT (optional)', Cash: 'Receipt no. (optional)', USDT: 'Wallet / TxID (optional)', Cheque: 'Cheque no. and bank (optional)', 'Other currency': 'Transfer ref / exchange (optional)' }[mode];
   { const d = $('#mnBank').dataset, out = !inK && $('#mnDir').value !== 'from', amt = parseFloat($('#mnAmt').value) || 0; $('#mnBankLbl').textContent = out ? 'Paid from bank' : inK && mode === 'USDT' ? 'Received in wallet' : 'Received in bank';
     bkSync('#mnBank', { show: !(inK && mnWho !== 'bank') && (mode !== 'Cash' || (!d.auto && !!d.val)), cur, qty: fx ? parseFloat($('#mnQty').value) || 0 : amt, inr: amt, sign: out ? -1 : 1, skip: mnEdit?.id, later: inK && !(mnEdit && verified(mnEdit)) ? 'once verified' : '' }); }
   if (!inK) return;
@@ -7867,7 +7869,7 @@ $('#mnSave').addEventListener('click', () => {
   toast(`${mnKind === 'in' ? 'Receipt' : m.dir === 'from' ? 'Money from vendor' : 'Payment'} of ${fmtINR(amount)} (${moneyMode(m).split(' · ')[0]}) ${mnEdit ? 'updated' : 'saved'}` + (m.cComm ? ` · comm earned ${fmtINR(m.cComm)}` : '') + (m.vComm ? ` · vendor comm ${fmtINR(m.vComm)}` : ''));
 });
 // ---------- Accounts Receivable tab: every receipt from clients ----------
-const AR_MODES = ['E-Transfer', 'Cash', 'Cheque', 'USDT', 'Other currency'];
+const AR_MODES = ['E-Transfer', 'Wire', 'Cash', 'Cheque', 'USDT', 'Other currency'];
 let arLast = [], arHeld = null; // arHeld: the dates chosen before a search – a search looks at all dates
 const arQ = () => arTab === 'rec' ? $('#arSearch').value.trim() : ''; // the search is for the receipts
 function arFiltered(from = $('#arFrom').value, to = $('#arTo').value) {
@@ -8174,7 +8176,7 @@ function neRcSync(prefill) {
     $('#neRcAmt').value = same ? neEntryAmt() || '' : q && rt ? r2(q * rt) : '';
   }
   $('#neRcAmtNote').textContent = fx ? `= ${rcur} × rate` : '';
-  $('#neRcRefLbl').textContent = { 'E-Transfer': 'UTR / transaction ref (optional)', Cash: 'Receipt no. (optional)', USDT: 'Wallet / TxID (optional)', Cheque: 'Cheque no. and bank (optional)', 'Other currency': 'Transfer ref / exchange (optional)' }[mode];
+  $('#neRcRefLbl').textContent = { 'E-Transfer': 'UTR / transaction ref (optional)', Wire: 'Wire ref / SWIFT (optional)', Cash: 'Receipt no. (optional)', USDT: 'Wallet / TxID (optional)', Cheque: 'Cheque no. and bank (optional)', 'Other currency': 'Transfer ref / exchange (optional)' }[mode];
   if (!on) return;
   { const amt = parseFloat($('#neRcAmt').value) || 0; bkSync('#neRcBank', { show: mode !== 'Cash', cur: fx ? rcur : 'INR', qty: fx ? parseFloat($('#neRcQty').value) || 0 : amt, inr: amt, sign: 1, later: 'once verified' }); }
   const c = $('#neClient').value, amt = parseFloat($('#neRcAmt').value) || 0, cAmt = commCalc(collRate('collRates', c, mode), amt);

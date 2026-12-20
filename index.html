@@ -1728,6 +1728,11 @@
       <div class="neRcFx"><label class="f" id="neRcRateLbl">Rate ₹</label><input id="neRcRate" type="number" step="0.0001" min="0"></div>
       <div><label class="f">Amount ₹ <span class="note" id="neRcAmtNote"></span></label><input id="neRcAmt" type="number" step="0.01" min="0"></div>
       <div style="grid-column:span 2"><label class="f" id="neRcRefLbl">Reference (optional)</label><input id="neRcRef" autocomplete="off"></div>
+      <!-- who has the money now, as in a receipt from Accounts Receivable: your bank (or you, for cash), another client, or a vendor -->
+      <div style="grid-column:1 / -1"><label class="f">Received by</label>
+        <div id="neRcWho" role="group" aria-label="Received by" style="display:flex; gap:8px"><button type="button" data-w="bank" style="flex:1">Bank</button><button type="button" data-w="client" style="flex:1">Client</button><button type="button" data-w="vendor" style="flex:1">Vendor</button></div></div>
+      <div id="neRcByWrap" style="grid-column:1 / -1; display:none"><label class="f" id="neRcByLbl" for="neRcBy"></label><select id="neRcBy" style="width:100%"></select></div>
+      <div id="neRcToWrap" style="grid-column:1 / -1; display:none"><label class="f" id="neRcToLbl" for="neRcToRate"></label><input id="neRcToRate" type="number" step="0.0001" min="0"></div>
       <div id="neRcBankWrap" style="grid-column:1 / -1"><label class="f">Received in bank</label><select id="neRcBank" class="bkSel" style="width:100%"></select><div class="bkInfo" id="neRcBankInfo"></div></div>
       <div class="note" id="neRcSum" style="grid-column:1 / -1"></div>
     </div>
@@ -8307,7 +8312,7 @@ function neSectInit(r) {
   $('#nePdComp').innerHTML = '<option value="">Choose company…</option>' + settings.companies.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
   $('#nePdComp').value = settings.companies.includes(settings.lastCompany) ? settings.lastCompany : '';
   ['#nePdRef', '#nePdNote', '#nePdRate', '#neRcRef', '#neRcQty', '#neRcAmt', '#neRcCur', '#neRcRate'].forEach(s => $(s).value = '');
-  $('#neRcOn').checked = false; $('#neRcDate').value = todayISO(); neRcFollow = true; bkSet('#neRcBank', '', true);
+  $('#neRcOn').checked = false; $('#neRcDate').value = todayISO(); neRcFollow = true; bkSet('#neRcBank', '', true); neRcByFill('bank', '');
   const got = r && money.filter(m => m.kind === 'in' && m.entryId === r.id);
   $('#neRcDone').style.display = got?.length ? '' : 'none';
   $('#neRcDone').innerHTML = got?.length ? 'Receipt already saved: ' + got.map(m => `<b>${fmtINR(m.amount)}</b> · ${esc(moneyMode(m))} · ${ymdToDmy(m.on)}`).join('; ') + ' – change it in Accounts Receivable. Tick to add another.' : '';
@@ -8332,6 +8337,25 @@ function nePdSync() {
     (ok ? '<span style="color:var(--ok)">It goes straight to Accounts Payable.</span>' : '<span class="flag" style="margin:0">Add the UTR or payment remarks – without them it shows in Accounts Payable as “No UTR” and is not counted yet.</span>') +
     (!vend && settings.vendors.length ? ' <span class="note">(no vendor chosen)</span>' : '');
 }
+// "Client paid" in the entry window: who received the money – your bank, another client or a vendor (as in + Receipt from client)
+let neRcWhoV = 'bank';
+function neRcByFill(who, val = $('#neRcBy').value) {
+  neRcWhoV = who; const el = $('#neRcBy'), payer = $('#neClient').value;
+  const L = who === 'client' ? csClients().filter(c => c && c !== payer).map(c => [COL + c, c]) : who === 'vendor' ? settings.vendors.map(v => [v.code, vendorLabel(v.code)]) : [];
+  el.innerHTML = '<option value="">Choose…</option>' + L.map(([v, t]) => `<option value="${esc(v)}">${esc(t)}</option>`).join('');
+  el.value = L.some(([v]) => v === val) ? val : ''; el.dataset.k = who + '|' + payer; el.classList.toggle('vTint', who === 'vendor');
+  $('#neRcByWrap').style.display = who === 'bank' ? 'none' : ''; $('#neRcByLbl').textContent = who === 'vendor' ? 'Vendor who received it' : 'Client who received it';
+  document.querySelectorAll('#neRcWho button').forEach(b => { const me = b.dataset.w === who; b.classList.toggle('primary', me); b.setAttribute('aria-pressed', me); });
+}
+function neRcBySync(rcur, fx) {
+  if ($('#neRcBy').dataset.k !== neRcWhoV + '|' + $('#neClient').value) neRcByFill(neRcWhoV); // the paying client changed
+  const mode = $('#neRcMode').value; $('#neRcWho [data-w="bank"]').textContent = mode === 'Cash' ? 'Me (cash)' : mode === 'USDT' ? 'My wallet' : 'Bank';
+  const v = $('#neRcBy').value, toC = neRcWhoV === 'client' && v.startsWith(COL) ? v.slice(COL.length) : '', on = !!toC && fx && !coOf(toC), d = $('#neRcToRate').dataset, k = toC + '|' + rcur;
+  $('#neRcToWrap').style.display = on ? '' : 'none'; $('#neRcToLbl').textContent = `${toC}'s rate: ₹ per ${rcur} (their own, for their account)`;
+  if (on && d.k !== k) $('#neRcToRate').value = colRate(toC, rcur) || ''; d.k = on ? k : '';
+}
+$('#neRcWho').addEventListener('click', e => { const w = e.target.dataset.w; if (!w || w === neRcWhoV) return; neRcByFill(w, ''); neRcSync(false); if (w !== 'bank') $('#neRcBy').focus(); });
+['#neRcBy', '#neRcToRate'].forEach(s => $(s).addEventListener('change', () => neRcSync(false)));
 function neRcSync(prefill) {
   const on = $('#neRcOn').checked;
   $('#neRcBox').style.display = on ? '' : 'none';
@@ -8363,9 +8387,10 @@ function neRcSync(prefill) {
   $('#neRcAmtNote').textContent = fx ? `= ${rcur} × rate` : '';
   $('#neRcRefLbl').textContent = { 'E-Transfer': 'UTR / transaction ref (optional)', Wire: 'Wire ref / SWIFT (optional)', Cash: 'Receipt no. (optional)', USDT: 'Wallet / TxID (optional)', Cheque: 'Cheque no. and bank (optional)', 'Other currency': 'Transfer ref / exchange (optional)' }[mode];
   if (!on) return;
-  { const amt = parseFloat($('#neRcAmt').value) || 0; bkSync('#neRcBank', { show: mode !== 'Cash', cur: fx ? rcur : 'INR', qty: fx ? parseFloat($('#neRcQty').value) || 0 : amt, inr: amt, sign: 1, later: 'once verified' }); }
+  { const amt = parseFloat($('#neRcAmt').value) || 0; neRcBySync(rcur, fx); bkSync('#neRcBank', { show: neRcWhoV === 'bank' && mode !== 'Cash', cur: fx ? rcur : 'INR', qty: fx ? parseFloat($('#neRcQty').value) || 0 : amt, inr: amt, sign: 1, later: 'once verified' }); }
   const c = $('#neClient').value, amt = parseFloat($('#neRcAmt').value) || 0, cAmt = commCalc(collRate('collRates', c, mode), amt);
-  $('#neRcSum').innerHTML = amt ? `<span style="color:var(--ok)">${esc(c || 'Client')} is credited <b>${fmtINR(amt)}</b> in Accounts Receivable</span>${cAmt ? ` and charged ${fmtINR(cAmt)} collection commission (your last rate for ${esc(mode)})` : ''}.` : 'Enter the amount received.';
+  const byT = neRcWhoV === 'bank' ? '' : (v => !v ? ` · choose the ${neRcWhoV} who received it` : neRcWhoV === 'vendor' ? ` · received by vendor ${vendorLabel(v)}, who now holds it for you` : ` · received by ${v.slice(COL.length)}, whose account is charged the same`)($('#neRcBy').value);
+  $('#neRcSum').innerHTML = amt ? `<span style="color:var(--ok)">${esc(c || 'Client')} is credited <b>${fmtINR(amt)}</b> in Accounts Receivable</span>${cAmt ? ` and charged ${fmtINR(cAmt)} collection commission (your last rate for ${esc(mode)})` : ''}${esc(byT)}.` : 'Enter the amount received.';
 }
 $('#nePdOn').addEventListener('change', nePdSync);
 ['#nePdVia', '#nePdComp'].forEach(s => $(s).addEventListener('change', nePdSync));
@@ -8397,7 +8422,16 @@ function neSectRead(client) {
     const m = { id: 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), kind: 'in', unverified: true, party: client, on: d, amount, mode, ref: $('#neRcRef').value.trim(), note: '', by: settings.me || '', at: new Date().toISOString(), collector: '' };
     if (mode === 'USDT') { m.usdt = parseFloat($('#neRcQty').value) || 0; m.usdtRate = parseFloat($('#neRcRate').value) || 0; }
     if (mode === 'Other currency') { m.cur = cur; m.fxQty = parseFloat($('#neRcQty').value) || 0; m.fxRate = parseFloat($('#neRcRate').value) || 0; }
-    { const bk = bkVal('#neRcBank'); if (bk) m.bank = bk; }
+    if (neRcWhoV !== 'bank') {
+      const byV = $('#neRcBy').value, toC = byV.startsWith(COL) ? byV.slice(COL.length) : '', fxCur = isFx(mode) ? (mode === 'USDT' ? 'USDT' : cur) : '', toRate = parseFloat($('#neRcToRate').value) || 0;
+      if (!byV) { $('#neRcBy').focus(); toast(`Choose the ${neRcWhoV} who received the money`); return false; }
+      if (toC) {
+        if (toC === client) { $('#neRcBy').focus(); toast('Choose another client – this one is paying'); return false; }
+        if (coOf(toC) && coOf(toC) !== (fxCur || 'INR')) { $('#neRcBy').focus(); toast(`${toC} deals only in ${coOf(toC)} (Settings → Clients) – this receipt is in ${fxCur || 'INR'}`); return false; }
+        if (fxCur && !coOf(toC) && !(toRate > 0)) { $('#neRcToRate').focus(); toast(`Enter ${toC}'s own rate for ${fxCur}`); return false; }
+        m.toClient = toC; if (fxCur) { m.toRate = coOf(toC) ? ccSaved(fxCur) || m.fxRate || m.usdtRate : toRate; if (!coOf(toC)) ((settings.toRates ||= {})[toC] ||= {})[fxCur] = toRate; }
+      } else { m.collector = byV; const vc = collRate('vendorCollRates', byV, mode); m.vRate = vc || { rate: 0, type: 'pct' }; m.vComm = commCalc(vc, amount); }
+    } else { const bk = bkVal('#neRcBank'); if (bk) m.bank = bk; }
     const cc = collRate('collRates', client, mode); m.cRate = cc || { rate: 0, type: 'pct' }; m.cComm = commCalc(cc, amount);
     out.rc = m;
   }

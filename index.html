@@ -925,6 +925,7 @@
       <div class="toolbar arBar oneLine">
         <div class="seg" id="csSide"><button data-s="c">Client</button><button data-s="v">Vendor</button></div>
         <select id="csClient"></select>
+        <select id="csFmt" title="Statement format – remembered for each client" aria-label="Statement format" autocomplete="off"><option value="1">Format 1 – ₹ and currency</option><option value="2">Format 2 – currency only</option></select>
         <select id="csBy" title="Which date the work is placed on in the statement – remembered for each client" aria-label="Date type" autocomplete="off"><option value="">Work completed on</option><option value="recv">Work received on</option></select>
         <select id="csPer" title="Period" autocomplete="off"><option value="since">Since last statement</option><option value="today">Daily (today)</option><option value="yesterday">Yesterday</option><option value="month">Monthly (this month)</option><option value="lastmonth">Last month</option><option value="all">All dates</option><option value="custom">Choose dates…</option></select>
         <label class="note csDate">From <input type="date" max="2099-12-31" id="csFrom"></label>
@@ -6151,8 +6152,12 @@ const lineChg = (l, rs, br) => !(l.chg || l.pay) ? '' : (l.amt !== undefined ? r
   : rs(l.chg || l.pay) + (l.qc && (l.chgQ || l.payQ) ? `${br}${fmtQ(l.qc, l.chgQ || l.payQ)}` : ''));
 // ---------- a client who deals in one currency only (Settings → Clients): the statement in that currency, no ₹ and no rate ----------
 function coOf(c) { return (c && settings.onlyCur?.[c]) || ''; }
+// the statement's format, chosen on the Statements tab for each client: '1' = ₹ with the currency beside it (cards, pending work), '2' = only in the client's currency.
+// Not chosen: format 2 for a client who deals only in one currency (Settings → Clients), else format 1
+const stFmt = c => settings.stFmt?.[c] || (coOf(c) ? '2' : '1');
+function stCoK(c) { return stFmt(c) === '2' ? coOf(c) || clientMainCur(c) : ''; }
 function coStmt(st) { // balance: + = held for the client, − = due from the client
-  const K = coOf(st.c), x = (st.curs || []).find(k => k.cur === K) || { openQ: 0 }, fxT = new RegExp(`^[\\d,.]+ ${K}( @.*)?$|^rate `); let b = -x.openQ;
+  const K = stCoK(st.c), x = (st.curs || []).find(k => k.cur === K) || { openQ: 0 }, fxT = new RegExp(`^[\\d,.]+ ${K}( @.*)?$|^rate `); let b = -x.openQ;
   const rows = st.lines.filter(l => l.qc === K).map(l => { const inn = r2(l.payQ || 0), out = r2(l.chgQ || 0); b = r2(b + inn - out);
     return { day: l.day, note: l.note, sub: String(l.sub || '').split(' · ').filter(t => t && !fxT.test(t)).join(' · '), inn, out, bal: b }; });
   const S = k => r2(rows.reduce((s, r) => s + r[k], 0)); return { K, open: r2(-x.openQ), rows, inn: S('inn'), out: S('out'), close: r2(b), other: st.lines.filter(l => l.qc !== K && !l.adj).length };
@@ -6182,7 +6187,7 @@ function coMessage(st, full) {
     ...(full && x.rows.length ? ['', ...x.rows.map(l => `${ymdToDmy(l.day)} · ${[l.note, l.sub].filter(Boolean).join(' · ')} · ${l.inn ? 'in ' + pdfNum(l.inn) : 'out ' + pdfNum(l.out)} · balance ${pdfNum(l.bal)}`)] : []), '', 'Thank you.'].join('\n');
 }
 function statementHtml(st) {
-  if (st.side === 'c' && coOf(st.c)) return coHtml(st);
+  if (st.side === 'c' && stCoK(st.c)) return coHtml(st);
   const L = stL(st), ph = L.phone, cls = v => v < -0.005 ? 'adv-t' : 'due';
   const C = st.curs || [], W = st.work || { n: 0, amt: 0, curs: [] };
   const kq = k => C.filter(x => Math.abs(x[k]) > 0.005).map(x => `<div class="q">${fmtQ(x.cur, x[k])}</div>`).join('');
@@ -6238,6 +6243,7 @@ function renderStatement() {
   $('#csHint').textContent = vs ? 'A statement for the vendor: the work they did with their commission on each entry, money paid to them, what they collected for you, and the balance. Client names, client rates, your commission and margin are never shown. Leave From and To blank for all dates. “Work completed on” puts each entry on the day it was done; “Work received on” on the day the work came in (only work that is done counts; work done later comes into a later statement). The choice is remembered for each vendor.'
     : 'A simple statement for the client: what you paid out for them with your commission on each entry, what they paid you, and what is due. Vendor names and vendor rates are never shown. Leave From and To blank for all dates. “Work completed on” puts each entry on the day it was done; “Work received on” on the day the work came in (only work that is done counts; the rest is listed as pending and comes into a later statement). The choice is remembered for each client.';
   const c = $('#csClient').value, st = csCurrent();
+  { const K = !vs && c ? coOf(c) || clientMainCur(c) : ''; $('#csFmt').style.display = K ? '' : 'none'; if (K) { $('#csFmt').value = stFmt(c); $('#csFmt').options[1].text = `Format 2 – ${K} only`; $('#csFmt').options[0].text = `Format 1 – ₹ and ${K}`; } }
   $('#csBy').style.display = c ? '' : 'none'; $('#csBy').value = st?.view ? st.by : stBy(c, vs); $('#csBy').disabled = !!st?.view;
   $('#csView').innerHTML = st ? statementHtml(st) : '';
   renderCurReport();
@@ -6826,7 +6832,7 @@ function pdfPages(doc, lbl = '') {
 }
 const stPageLbl = st => `${(st.side === 'v' && st.who) || st.c} · ${st.side === 'v' ? 'Vendor statement' : 'Statement'}${st.no ? ' ' + st.no : ''}`;
 function statementPdf(st) {
-  if (st.side === 'c' && coOf(st.c)) return exportAs('pdf', coSpec(st));
+  if (st.side === 'c' && stCoK(st.c)) return exportAs('pdf', coSpec(st));
   if (!(window.jspdf?.jsPDF && window.jspdf.jsPDF.API?.autoTable)) { // PDF tool not loaded: print page – choose "Save as PDF"
     const w = window.open('', '_blank'); if (!w) return toast('Allow pop-ups to make the PDF');
     w.document.write(`<!DOCTYPE html><title>${esc(csName(st))}</title><style>body{font:13px Arial;margin:20px}${[...document.styleSheets].flatMap(s => { try { return [...s.cssRules].map(r => r.cssText).filter(t => t.startsWith('.cs')); } catch { return []; } }).join('\n')}</style>${statementHtml(st)}<script>print()<\/script>`);
@@ -6897,7 +6903,7 @@ function statementPdf(st) {
   pdfPages(doc, stPageLbl(st)); saveFile(csName(st) + '.pdf', doc.output('blob'));
 }
 function statementXlsx(st, kind = 'xlsx') {
-  if (st.side === 'c' && coOf(st.c)) return exportAs(kind, coSpec(st));
+  if (st.side === 'c' && stCoK(st.c)) return exportAs(kind, coSpec(st));
   if (kind === 'xlsx' && typeof XLSX === 'undefined') return toast('The Excel tool could not load – check the internet connection and reload');
   const C = st.curs || [], any = C.length > 0, q = v => v ? r2(v) : '';
   const qAll = k => C.flatMap(x => [`${x.cur} ${r2(Math.abs(x[k]))}`, dueTxt(x[k])]);
@@ -6930,7 +6936,7 @@ function statementXlsx(st, kind = 'xlsx') {
   const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Statement'); saveXlsx(wb, csName(st) + '.xlsx');
 }
 function statementMessage(st, full) {
-  if (st.side === 'c' && coOf(st.c)) return coMessage(st, full);
+  if (st.side === 'c' && stCoK(st.c)) return coMessage(st, full);
   const SL = stL(st), Wk = st.work || { n: 0, amt: 0, curs: [] };
   const out = [`*${SL.title} – ${st.who || st.c}*`, csPeriodTxt(st), '',
     '*Total work*', ...Wk.curs.map(c => `  ${workCurTxt(Wk, c)} · ${Wk.by[c].n} entr${Wk.by[c].n === 1 ? 'y' : 'ies'}`), `*Total entries: ${Wk.n} · ${fmtINR(Wk.amt)}*`, '',
@@ -6962,6 +6968,7 @@ $('#csSide').addEventListener('click', e => { if (e.target.dataset.s) { siOpen =
 $('#csBy').addEventListener('change', e => { const c = $('#csClient').value, K = csSideNow() === 'v' ? 'vStBy' : 'stBy'; siOpen = null; if (e.target.value) (settings[K] ||= {})[c] = 'recv'; else delete settings[K]?.[c]; save(); renderStatement(); });
 $('#csPer').addEventListener('change', e => { siOpen = null; settings.csPeriod = e.target.value; save(); renderStatement(); });
 ['#csFrom', '#csTo'].forEach(s => $(s).addEventListener('change', () => { siOpen = null; settings.csPeriod = 'custom'; save(); renderStatement(); }));
+$('#csFmt').addEventListener('change', e => { const c = $('#csClient').value; if (c) { (settings.stFmt ||= {})[c] = e.target.value; save(); renderStatement(); } });
 $('#csClient').addEventListener('change', e => { siOpen = null; peAll = false; peTick.clear(); if (csSideNow() === 'v') settings.csLastV = e.target.value; else settings.csLast = e.target.value; save(); renderStatement(); });
 $('#csPdf').addEventListener('click', () => { const st = csCurrent(); if (st) { statementPdf(st); siAsk([st], 'PDF'); } });
 $('#csXlsx').addEventListener('click', () => { const st = csCurrent(); if (st) { statementXlsx(st); siAsk([st], 'Excel'); } });

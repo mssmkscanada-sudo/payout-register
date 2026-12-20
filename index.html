@@ -212,6 +212,8 @@
   .neSect { margin-top: 10px; padding: 8px 10px; border: 1px solid #e3e6ea; border-radius: 8px; background: #fafbfc; }
   .neTick { display: flex; gap: 6px; align-items: center; cursor: pointer; font-size: 14px; }
   .neTick input { width: auto; margin: 0; }
+  .nePmRow { display: grid; grid-template-columns: 1.3fr 1fr 1fr 1fr; gap: 0 10px; padding: 6px 0; border-bottom: 1px dashed #dfe3e8; }
+  .nePmRow .pmTop { display: flex; justify-content: flex-end; align-items: center; gap: 6px; }
   .neGrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0 12px; margin-top: 4px; }
   .cs .pay { color: #1e8e3e; } .cs .cr { color: #e4572e; }
   .cs td .sub { color: #777; font-size: 12px; }
@@ -1680,6 +1682,12 @@
     <div><label class="f">Priority</label><select id="nePrio"><option value="">Normal</option><option>URGENT</option><option>HIGH</option></select></div>
     <div id="neVendWrap"><label class="f">Vendor <span class="note" id="neVendNote">(optional)</span></label><select id="neVendor"></select></div>
     <div><label class="f">Remarks (optional)</label><input id="neRem"></div>
+  </div>
+  <!-- Edit only: the payments already saved on the entry – fix a Done that was really part paid, or a wrong amount, date, vendor, UTR… -->
+  <div id="nePmWrap" class="neSect" style="display:none">
+    <div><b>Payments made</b> <span class="note">– correct each payment here. If they add up to less than the amount, the entry becomes <b>Part paid</b> and the rest goes back to the Day Book.</span></div>
+    <div id="nePmRows"></div>
+    <div style="display:flex; gap:10px; align-items:center; margin-top:6px; flex-wrap:wrap"><button type="button" id="nePmAdd">+ Add a part</button><span class="note" id="nePmSum"></span></div>
   </div>
   <!-- already paid: saved as Done → Accounts Payable (with a UTR / remarks, or cash) -->
   <div id="nePdWrap" class="neSect">
@@ -8206,7 +8214,7 @@ function openEditEntry(r) {
   neVendorOpts(r.vendor || '');
   $('#neVendor').disabled = !isOpen(r);
   $('#neVendNote').textContent = !isOpen(r) ? '(paid – cannot change)' : r.vendor ? '(change to reassign)' : '(optional)';
-  neSectInit(r);
+  nePmInit(r); neSectInit(r);
   nePaySync(); neFxSync(offer);
   $('#neDlg').showModal();
   $('#neName').focus();
@@ -8220,7 +8228,7 @@ function openNewEntry(o) { // o.pe: from Pending entries in Reports, with the cl
   neVendorOpts(o?.pe ? o.vendor : ''); $('#neVendor').disabled = false;
   $('#nePay').value = 'bank';
   $('#neCur').value = defCur() !== 'INR' && chargeBy($('#neClient').value) !== 'comm' ? defCur() : ''; $('#neRate').value = ''; $('#neVRate').value = ''; neFxFrom = 'inr'; // commission client → INR
-  neSectInit(null);
+  nePmInit(null); neSectInit(null);
   neClear(); nePaySync(); $('#neCount').textContent = '';
   $('#neDlg').showModal();
   ($('#neClient').value ? $('#neName') : $('#neClient')).focus();
@@ -8247,7 +8255,7 @@ function nextSno() {
 // ---------- Entry window: "Already paid" (→ Accounts Payable) and "Client paid" (→ Accounts Receivable) ----------
 let neRcFollow = true; // the receipt follows the entry's amount / currency until its own boxes are typed in
 function neSectInit(r) {
-  const open = !r || isOpen(r);
+  const open = (!r || isOpen(r)) && !nePmShow(r); // payments already made: the Payments made section above does it
   $('#nePdWrap').style.display = open ? '' : 'none';
   $('#nePdOn').checked = false; $('#nePdDate').value = todayISO(); $('#nePdVia').value = r ? payModeOf(r) : $('#nePay').value || 'bank';
   $('#nePdComp').innerHTML = '<option value="">Choose company…</option>' + settings.companies.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
@@ -8760,6 +8768,103 @@ function neDays() {
 // typed, picked from the calendar, or set by the form itself (opening, ticking a section)
 ['input', 'change', 'click', 'keyup'].forEach(ev => $('#neDlg').addEventListener(ev, () => setTimeout(neDays, 0)));
 new MutationObserver(() => { if ($('#neDlg').open) setTimeout(neDays, 0); else neSugHide(); }).observe($('#neDlg'), { attributes: true, attributeFilter: ['open'] });
+// ---------- Edit entry: the payments already saved (Done / Part paid) ----------
+// every payment can be corrected; the last one is Done only when they add up to the whole amount, else all are Part paid (the rest goes back to the Day Book)
+let nePmOrig = [], nePmStart = [], nePmStartTxt = ''; // the payment events as saved, their lines, and those lines as text (to see a change)
+const nePmShow = r => !!r && ['done', 'part'].includes(statusOf(r)) && payEvents(r).length > 0;
+function nePmInit(r) {
+  const on = nePmShow(r);
+  $('#nePmWrap').style.display = on ? '' : 'none';
+  $('#nePmRows').innerHTML = ''; nePmOrig = on ? payEvents(r) : [];
+  let before = 0;
+  nePmOrig.forEach((ev, i) => {
+    const amount = ev.amount ?? r2(r.amount - before); before = r2(before + amount); // an old Done without an amount: what was left
+    nePmRow(r, { i, on: dayKey(ev.on), amount, rate: ev.rate ?? '', vendor: ev.vendor ?? r.vendor ?? '', company: ev.company || '', mode: ev.mode || payModeOf(r), ref: ev.ref || '', note: ev.note || '' });
+  });
+  nePmStart = nePmLines(); nePmStartTxt = JSON.stringify(nePmStart);
+  nePmSum();
+}
+function nePmRow(r, v) {
+  const opts = (list, cur, first) => first + [...new Set([...list.map(x => x[0]), cur].filter(Boolean))].map(k => { const x = list.find(y => y[0] === k); return `<option value="${esc(k)}"${k === cur ? ' selected' : ''}>${esc(x ? x[1] : k)}</option>`; }).join('');
+  const c = payCur(r), d = document.createElement('div');
+  d.className = 'nePmRow'; d.dataset.i = v.i ?? '';
+  d.innerHTML = `<div><label class="f">Paid on</label><div class="dateD"><span class="dow"></span><input type="date" max="2099-12-31" class="pmOn" value="${esc(v.on)}"></div></div>
+    <div><label class="f">Amount ₹</label><input type="number" step="0.01" min="0" class="pmAmt" value="${v.amount}"></div>
+    <div>${c ? `<label class="f">Rate ₹ per ${esc(c)}</label><input type="number" step="0.0001" min="0" class="pmRate" value="${v.rate}">` : ''}</div>
+    <div class="pmTop"><span class="pill pmSt"></span><button type="button" class="danger pmDel" title="Remove this payment">✕</button></div>
+    <div><label class="f">Vendor</label><select class="pmVen">${opts(settings.vendors.map(x => [x.code, x.code + ' – ' + (x.name || '')]), v.vendor, '<option value="">(none / own)</option>')}</select></div>
+    <div><label class="f">Company</label><select class="pmComp">${opts(settings.companies.map(x => [x, x]), v.company, '<option value="">Company…</option>')}</select></div>
+    <div><label class="f">Paid by</label><select class="pmPay">${Object.entries(PAYMODES).map(([k, l]) => `<option value="${k}"${k === v.mode ? ' selected' : ''}>${l}</option>`).join('')}</select></div>
+    <div><label class="f">UTR / reference</label><input class="pmRef mono" autocomplete="off" value="${esc(v.ref)}"></div>
+    <div style="grid-column:1 / -1"><label class="f">Payment remarks</label><input class="pmNote" value="${esc(v.note)}"></div>`;
+  $('#nePmRows').appendChild(d); dowSync();
+  return d;
+}
+function nePmLines() {
+  return [...document.querySelectorAll('#nePmRows .nePmRow')].map(d => ({ i: d.dataset.i, on: d.querySelector('.pmOn').value, amount: r2(parseFloat(d.querySelector('.pmAmt').value) || 0),
+    rate: parseFloat(d.querySelector('.pmRate')?.value) || 0, vendor: d.querySelector('.pmVen').value, company: d.querySelector('.pmComp').value,
+    mode: d.querySelector('.pmPay').value, ref: d.querySelector('.pmRef').value.trim(), note: d.querySelector('.pmNote').value.trim() }));
+}
+const nePmTotal = () => r2(nePmLines().reduce((s, l) => s + l.amount, 0));
+function nePmSum() {
+  if (!neEdit || $('#nePmWrap').style.display === 'none') return;
+  const amt = isOpen(neEdit) ? neEntryAmt() || neEdit.amount : neEdit.amount, tot = nePmTotal(), left = r2(amt - tot);
+  // the last payment by date is Done when nothing is left; the others are parts
+  const rows = [...document.querySelectorAll('#nePmRows .nePmRow')], last = [...rows].sort((a, b) => a.querySelector('.pmOn').value.localeCompare(b.querySelector('.pmOn').value)).pop();
+  rows.forEach(d => { const done = left === 0 && d === last, p = d.querySelector('.pmSt'); p.textContent = done ? 'Done' : 'Part paid'; p.className = 'pill pmSt ' + (done ? 'done' : 'returned'); });
+  $('#nePmSum').innerHTML = !rows.length ? '<span class="flag" style="margin:0">No payments – the entry goes back to the Day Book as not paid</span>'
+    : `Paid <b>${fmtINR(tot)}</b> of ${fmtINR(amt)} · ` + (left < 0 ? `<span class="flag" style="margin:0">${fmtINR(-left)} more than the amount</span>`
+    : left === 0 ? '<span style="color:var(--ok)"><b>fully paid – Done</b> (Accounts Payable)</span>'
+    : `<b style="color:var(--bad)">${fmtINR(left)} still to pay</b> – <b>Part paid</b>, the rest goes back to the Day Book`);
+}
+$('#nePmRows').addEventListener('input', nePmSum);
+$('#nePmRows').addEventListener('change', nePmSum);
+$('#nePmRows').addEventListener('click', e => { if (e.target.classList.contains('pmDel')) { e.target.closest('.nePmRow').remove(); nePmSum(); } });
+$('#neAmt').addEventListener('input', nePmSum);
+$('#nePmAdd').addEventListener('click', () => {
+  const r = neEdit; if (!r) return;
+  const ls = nePmLines(), last = ls[ls.length - 1], amt = isOpen(r) ? neEntryAmt() || r.amount : r.amount;
+  const d = nePmRow(r, { on: todayISO(), amount: Math.max(0, r2(amt - nePmTotal())) || '', rate: last?.rate || payRateFor(r), vendor: last?.vendor ?? r.vendor ?? '',
+    company: last?.company || (settings.companies.includes(settings.lastCompany) ? settings.lastCompany : ''), mode: last?.mode || payModeOf(r), ref: '', note: '' });
+  nePmSum(); d.querySelector('.pmAmt').focus();
+});
+// read the payments: null = not changed, false = something is wrong (a message was shown), else the lines
+function nePmRead(r, amount) {
+  if (!nePmShow(r)) return null;
+  const lines = nePmLines(); if (JSON.stringify(lines) === nePmStartTxt) return null;
+  const bad = (sel, d, msg) => { d?.querySelector(sel)?.focus(); toast(msg); return false; }, rows = [...document.querySelectorAll('#nePmRows .nePmRow')];
+  for (const [k, l] of lines.entries()) {
+    if (!l.on) return bad('.pmOn', rows[k], 'Choose the date of every payment');
+    if (l.on > todayISO()) return bad('.pmOn', rows[k], 'A payment date is in the future – please check');
+    if (l.on < receivedDay(r)) return bad('.pmOn', rows[k], 'A payment is dated before the work was received – please check');
+    if (!(l.amount > 0)) return bad('.pmAmt', rows[k], 'Enter the amount of every payment (✕ removes one)');
+    if (settings.companies.length && !l.company) return bad('.pmComp', rows[k], 'Choose the company of every payment');
+  }
+  const tot = r2(lines.reduce((s, l) => s + l.amount, 0));
+  if (tot > amount) return bad('', null, `The payments add up to ${fmtINR(tot)} – more than the amount ${fmtINR(amount)}`);
+  if (!lines.length && !confirm('Remove every payment? The entry goes back to the Day Book as not paid.')) return false;
+  return lines;
+}
+const nePmText = ls => ls.length ? ls.map(l => `${fmtINR(l.amount)} on ${ymdToDmy(l.on)}${l.vendor ? ' ' + l.vendor : ''}${l.ref ? ' UTR ' + l.ref : ''}${l.note ? ' (' + l.note + ')' : ''}`).join('; ') : 'none';
+// put the corrected payments in place of the old ones (steps before the last return stay); returns words for the message
+function nePmApply(r, lines) {
+  const was = statusOf(r), h = r.history || [], keep = h.slice(0, h.map(x => x.status).lastIndexOf('returned') + 1);
+  const ls = [...lines].sort((a, b) => a.on.localeCompare(b.on)), full = r2(ls.reduce((s, l) => s + l.amount, 0)) === r2(r.amount);
+  const evs = ls.map((l, k) => {
+    const o = l.i !== '' ? nePmOrig[+l.i] : null, s0 = l.i !== '' ? nePmStart.find(x => x.i === l.i) : null;
+    const ev = o ? { ...o } : { by: settings.me || '' };
+    // commission is worked out again only when the amount, vendor or date changed
+    if (!s0 || s0.amount !== l.amount || s0.vendor !== l.vendor || s0.on !== l.on) { delete ev.cComm; delete ev.vComm; Object.assign(ev, commFor(r, l.amount, l.vendor, l.on)); }
+    Object.assign(ev, { status: full && k === ls.length - 1 ? 'done' : 'part', on: s0 && s0.on === l.on ? o.on : dateToISO(l.on), amount: l.amount, company: l.company, mode: l.mode, ref: l.ref, note: l.note, vendor: l.vendor });
+    if (payCur(r) && (!s0 || s0.rate !== l.rate)) { if (l.rate > 0) setPayRate(ev, r, l.rate); else { delete ev.rate; delete ev.cur; } }
+    return ev;
+  });
+  r.history = [...keep, ...evs]; derive(r);
+  const lc = ls[ls.length - 1]?.company; if (lc) settings.lastCompany = lc;
+  (r.edits ||= []).push({ on: new Date().toISOString(), by: settings.me || '', changes: [{ f: 'payments', from: nePmText(nePmStart), to: nePmText(ls) }], from: 'Edit entry' });
+  const now = statusOf(r);
+  return now === was ? 'payments corrected' : now === 'part' ? `now Part paid – ${fmtINR(remaining(r))} back in the Day Book` : now === 'done' ? 'now Done – fully paid' : 'no payments left – back in the Day Book';
+}
 function neSave(more) {
   const c = $('#neClient').value, ymd = $('#neRecv').value, name = $('#neName').value.trim();
   const acct = $('#neAcct').value.replace(/[\s-]/g, ''), ifsc = $('#neIfsc').value.trim().toUpperCase().replace(/\s/g, '');
@@ -8809,12 +8914,13 @@ function neSave(more) {
 }
 // save an edit: only changed fields, each kept in the entry's edit log (old → new)
 const EDIT_LABELS = { charge: 'Charged by', date: 'Date', client: 'Client', workReceivedOn: 'Work received', sno: 'S.No', orderNumber: 'Order No.', name: 'Name', payMode: 'Pay by', accountNumber: 'Account No.',
-  ifsc: 'IFSC', bankName: 'Bank name', upi: 'UPI ID', cur: 'Currency', fxAmt: 'Foreign amount', fxRate: 'Client rate', vRate: 'Vendor rate', amount: 'Amount', priority: 'Priority', remarks: 'Remarks' };
+  ifsc: 'IFSC', bankName: 'Bank name', upi: 'UPI ID', cur: 'Currency', fxAmt: 'Foreign amount', fxRate: 'Client rate', vRate: 'Vendor rate', amount: 'Amount', priority: 'Priority', remarks: 'Remarks', payments: 'Payments' };
 function neSaveEdit(sect, nv, inrPct = null) { // inrPct: INR chosen → commission % typed (0 = none, the client's own applies); null = another currency
   const r = neEdit, vendNew = $('#neVendor').value, vend = isOpen(r) && vendNew !== (r.vendor || '') ? (vendNew || '-') : ''; // '-' = vendor removed
   if (!isOpen(r)) { nv.client = r.client; nv.workReceivedOn = r.workReceivedOn; nv.amount = r.amount; }
+  const pm = nePmRead(r, nv.amount); if (pm === false) return;
   const show = (k, v) => k === 'payMode' ? PAYMODES[v || 'bank'] : k === 'amount' ? fmtINR(v) : k === 'bankName' && !v ? '(from IFSC)' : k === 'cur' && !v ? 'INR' : String(v ?? '');
-  const changes = Object.keys(EDIT_LABELS).filter(k => k !== 'charge' && String((k === 'payMode' ? payModeOf(r) : r[k]) ?? '') !== String(nv[k] ?? ''))
+  const changes = Object.keys(EDIT_LABELS).filter(k => !['charge', 'payments'].includes(k) && String((k === 'payMode' ? payModeOf(r) : r[k]) ?? '') !== String(nv[k] ?? ''))
     .map(k => ({ f: k, from: k === 'payMode' ? payModeOf(r) : r[k] ?? '', to: nv[k] }));
   // how the entry is charged: INR + % = commission; a currency rate = charged by the rate (open entries only)
   const oldCh = r.entCharge === 'comm' ? `commission ${commText(r.entComm)}` : r.entCharge === 'rate' ? 'rate' : 'client setting';
@@ -8826,7 +8932,7 @@ function neSaveEdit(sect, nv, inrPct = null) { // inrPct: INR chosen → commiss
   }
   const newCh = newCharge === 'comm' ? `commission ${commText(newComm)}` : newCharge === 'rate' ? 'rate' : 'client setting';
   const chargeChanged = newCh !== oldCh;
-  if (!changes.length && !chargeChanged && !sect.pd && !sect.rc && !vend) { $('#neDlg').close(); return toast('Nothing changed'); }
+  if (!changes.length && !chargeChanged && !sect.pd && !sect.rc && !vend && !pm) { $('#neDlg').close(); return toast('Nothing changed'); }
   if (chargeChanged) {
     if (newCharge) r.entCharge = newCharge; else delete r.entCharge;
     if (newComm) r.entComm = newComm; else delete r.entComm;
@@ -8843,9 +8949,10 @@ function neSaveEdit(sect, nv, inrPct = null) { // inrPct: INR chosen → commiss
   if (!r.cur) { delete r.cur; delete r.fxAmt; delete r.fxRate; delete r.vRate; }
   if (changes.length) (r.edits ||= []).push({ on: new Date().toISOString(), by: settings.me || '', changes: changes.map(x => ({ ...x, from: show(x.f, x.from), to: show(x.f, x.to) })) });
   if (vend) assignVendor([r], vend === '-' ? '' : vend, todayISO());
+  const pmSaid = pm ? nePmApply(r, pm) : '';
   const said = neSectApply(r, sect);
   buildBanks(); save(); $('#neDlg').close(); renderAll();
-  toast(['Saved', changes.length && `${changes.map(x => EDIT_LABELS[x.f]).join(', ')} changed`, vend && (vend === '-' ? 'vendor removed' : 'vendor ' + vendorLabel(vend)), ...said].filter(Boolean).join(' – '));
+  toast(['Saved', changes.length && `${changes.map(x => EDIT_LABELS[x.f]).join(', ')} changed`, vend && (vend === '-' ? 'vendor removed' : 'vendor ' + vendorLabel(vend)), pmSaid, ...said].filter(Boolean).join(' – '));
 }
 $('#addEntryBtn').addEventListener('click', openNewEntry);
 $('#neSave').addEventListener('click', () => neSave(false));

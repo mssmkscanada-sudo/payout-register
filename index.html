@@ -221,7 +221,7 @@
   .cs td.bal { white-space: nowrap; }
   #peWarn { max-width: 900px; background: var(--warnbg); color: var(--warn); border-radius: 8px; padding: 8px 14px; margin-bottom: 10px; font-size: 13.5px; } #peWarn button { color: var(--warn); font-weight: 600; font-size: 13.5px; text-decoration: underline; }
   #csView tr.peGo { cursor: pointer; } #csView tr.peGo:is(:hover, :focus-visible) td { background: #fff4d6 !important; } #csPend tr.peHi td { background: #fff1c2; }
-  #rcOut { max-width: 1240px; } #rcOut h3 { margin: 16px 0 6px; font-size: 15px; } #rcOut h3 .note { font-weight: 400; } #rcOut .tablewrap { margin-bottom: 8px; } #rcOut td button { padding: 3px 10px; font-size: 12px; white-space: nowrap; } #rcOut .rcBal { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin: 4px 0 10px; } #rcOut .rcBal div { border: 1px solid #dde1e5; border-radius: 8px; padding: 8px 12px; background: #fff; } #rcOut .rcBal i { display: block; font-style: normal; font-size: 12px; color: var(--muted); } #rcOut .rcBal b { font-size: 16px; } #rcOut .rcBal .k { background: #f5f9ff; border-color: #cfe2ff; } #rcOut .rcWarn { background: #fff8e6; border: 1px solid #f1d28a; border-radius: 8px; padding: 8px 12px; margin-bottom: 8px; }
+  #rcOut { max-width: 1240px; } #rcOut h3 { margin: 16px 0 6px; font-size: 15px; } #rcOut h3 .note { font-weight: 400; } #rcOut .tablewrap { margin-bottom: 8px; } #rcOut td button { padding: 3px 10px; font-size: 12px; white-space: nowrap; } #rcOut .rcBal { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin: 4px 0 10px; } #rcOut .rcBal > div { border: 1px solid #dde1e5; border-radius: 8px; padding: 8px 12px; background: #fff; } #rcOut .rcBal i { display: block; font-style: normal; font-size: 12px; color: var(--muted); } #rcOut .rcBal b { font-size: 16px; } #rcOut .rcBal > .k { background: #f5f9ff; border-color: #cfe2ff; } #rcOut .rcWarn { background: #fff8e6; border: 1px solid #f1d28a; border-radius: 8px; padding: 8px 12px; margin-bottom: 8px; }
   #csPend { max-width: 1180px; } #csPend .tablewrap { margin-bottom: 12px; } #csPend h3 { margin: 12px 0 6px; font-size: 14px; } #csPend h3 button { margin-left: 8px; } #csPend :is(td, h3) button { padding: 3px 10px; font-size: 12px; white-space: nowrap; } #csPend .peBal { border: 1px solid #cfe2ff; background: #f5f9ff; border-radius: 8px; padding: 10px 14px; margin-bottom: 10px; font-size: 14px; } #csPend .peOut { margin-bottom: 10px; } #csPend input[type="checkbox"] { width: 16px; height: 16px; }
   #csLog .box { max-width: 900px; border: 1px solid #cfe2ff; background: #f5f9ff; border-radius: 8px; padding: 10px 14px; margin-bottom: 12px; font-size: 14px; }
   #csLog .warn { color: var(--bad); font-weight: 600; margin-top: 4px; }
@@ -932,6 +932,7 @@
       <div class="toolbar arBar oneLine">
         <div class="seg" id="csSide"><button data-s="c">Client</button><button data-s="v">Vendor</button></div>
         <select id="csClient"></select>
+        <select id="csFmt" title="Statement format – remembered for each client" aria-label="Statement format" autocomplete="off"><option value="1">Full statement – ₹ and currency</option><option value="2">Ledger – currency only</option></select>
         <select id="csBy" title="Which date the work is placed on in the statement – remembered for each client" aria-label="Date type" autocomplete="off"><option value="">Work completed on</option><option value="recv">Work received on</option></select>
         <select id="csPer" title="Period" autocomplete="off"><option value="since">Since last statement</option><option value="today">Daily (today)</option><option value="yesterday">Yesterday</option><option value="month">Monthly (this month)</option><option value="lastmonth">Last month</option><option value="all">All dates</option><option value="custom">Choose dates…</option></select>
         <label class="note csDate">From <input type="date" max="2099-12-31" id="csFrom"></label>
@@ -5504,7 +5505,12 @@ function rcData(c, k) {
   const rets = money.filter(m => m.kind === 'ret' && m.party === c && inM(m.on)).sort((a, b) => a.on.localeCompare(b.on));
   const B = acBook(acctEntries(), 'c', d => d < from, inM).find(x => x.p === c) || { open: 0, pay: 0, n: 0, comm: 0, paid: 0, close: 0 };
   const paidStat = e => { if (e.rev) return 'Returned by bank'; const x = ST.get(e.ev); return !x ? 'Returned by bank – not charged' : x.due < 0.01 ? 'Client paid' : x.got > 0.005 ? `Client part paid – ${fmtINR(x.due)} due` : 'Client to pay'; };
-  return { c, k, from, to, B, now: balanceOf('in', c), op, nu: E.filter(e => e.noUtr && !e.rev), pd: E.filter(e => !e.noUtr), tv: ins.filter(m => !verified(m)), vd: ins.filter(m => verified(m)), rets, gone, paidStat };
+  // the same in the client's currency (CAD…): each payment and receipt at its own rate, as in their ledger
+  const K = coOf(c) || clientMainCur(c), qb = d => K ? clientCurBal(c, d).find(x => x.cur === K)?.q || 0 : 0, fq = m => { const f = fxOf(m); return f && f.cur === K ? +f.qty : 0; };
+  const Ec = acctEntries().filter(e => e.client === c && inM(e.day) && e.cur === K && e.rate), Mv = money.filter(m => m.kind === 'in' && verified(m) && m.party === c && inM(m.on));
+  const Q = !K ? null : { open: qb(prevDay(from)), pay: r2(Ec.reduce((s, e) => s + e.cad, 0)), comm: r2(Ec.reduce((s, e) => s + e.cadComm, 0) + Mv.reduce((s, m) => s + (fq(m) && m.cComm && +fxOf(m).rate ? m.cComm / fxOf(m).rate : 0), 0)),
+    recd: r2(Mv.reduce((s, m) => s + fq(m), 0) - rets.reduce((s, m) => s + fq(m), 0)), close: qb(to), now: qb('') };
+  return { c, k, from, to, B, K, Q, now: balanceOf('in', c), op, nu: E.filter(e => e.noUtr && !e.rev), pd: E.filter(e => !e.noUtr), tv: ins.filter(m => !verified(m)), vd: ins.filter(m => verified(m)), rets, gone, paidStat };
 }
 function rcMonths(c) {
   const M = new Set([rcMonthOf(todayISO())]);
@@ -5523,24 +5529,28 @@ function renderRecon() {
   const D = rcLast = rcData(c, $('#rcMonth').value), sum = (L, f) => r2(L.reduce((s, x) => s + (f(x) || 0), 0)), k = n => `${n} entr${n === 1 ? 'y' : 'ies'}`;
   const day = d => `${dowTag(d)}${esc(ymdToDmy(d))}`, to = r => esc(payModeOf(r) === 'bank' ? r.accountNumber : payText(r)), bal = v => `${fmtINR(Math.abs(v))} <small>${dueTxt(v)}</small>`;
   const head = h => `<thead><tr>${h.map(t => `<th${/₹|^Commission$/.test(t) ? ' class="num"' : ''}>${t}</th>`).join('')}</tr></thead>`, go = (g, id) => `<button class="rcGo" data-go="${g}" data-id="${esc(id || '')}">Open</button>`, tk = (k, id) => `<td><input type="checkbox" class="rcT" data-k="${k}" value="${esc(id)}" aria-label="Tick"></td>`, ed = (k, id) => ` <button class="rcEd" data-k="${k}" data-id="${esc(id)}">Edit</button>`;
+  const K = D.K, qE = (e, k = 'cad') => K && e.cur === K && e.rate ? e[k] : null, qR = r => K && isFxEntry(r) && r.cur === K && +r.fxRate ? r2(remaining(r) / +r.fxRate) : null, qM = m => { const f = fxOf(m); return K && f && f.cur === K ? +f.qty : null; };
+  const qn = v => v == null || !K ? '' : `<div class="note mono" style="color:#1f5fa8">${v < -0.005 ? '− ' : ''}${esc(fmtQ(K, v))}</div>`, qs = (L, f) => { const v = L.map(f).filter(x => x != null); return v.length ? qn(r2(v.reduce((s, x) => s + x, 0))) : ''; };
+  const qb = v => K ? `<div class="note mono" style="color:#1f5fa8">${esc(fmtQ(K, v))} ${dueTxt(v)}</div>` : '', qv = v => K ? `<div class="note mono" style="color:#1f5fa8">${esc(fmtQ(K, v))}</div>` : '';
   const sec = (title, note, n, body) => `<h3>${title} (${n})${note ? ` <span class="note">${note}</span>` : ''}</h3>${n ? `<div class="tablewrap">${body}</div>` : '<div class="note">None.</div>'}`;
   const opAmt = sum(D.op, remaining), nuAmt = sum(D.nu, e => e.amount + (e.cComm || 0)), tvAmt = sum(D.tv, m => m.amount), mLbl = `${MONTHS[+D.k.slice(5) - 1]} ${D.k.slice(0, 4)}`;
   const B = D.B, warn = [D.tv.length && `${D.tv.length} receipt${D.tv.length === 1 ? '' : 's'} to verify (${fmtINR(tvAmt)})`, D.nu.length && `${D.nu.length} payment${D.nu.length === 1 ? '' : 's'} without a UTR (${fmtINR(nuAmt)} with commission)`, D.op.length && `${k(D.op.length)} still to be paid (${fmtINR(opAmt)})`].filter(Boolean);
   $('#rcOut').innerHTML = `<div class="rcBal">
-      <div><i>Opening, 1 ${esc(mLbl)}</i><b>${bal(B.open)}</b></div>
-      <div><i>+ Paid out (${B.n})</i><b>${fmtINR(B.pay)}</b></div>
-      <div><i>+ Commission</i><b>${fmtINR(B.comm)}</b></div>
-      <div><i>− Received (verified)</i><b>${fmtINR(B.paid)}</b></div>
-      <div class="k"><i>Closing, ${esc(ymdToDmy(D.to))}</i><b>${bal(B.close)}</b></div>
-      <div><i>Balance today</i><b>${bal(D.now)}</b></div></div>
+      <div><i>Opening, 1 ${esc(mLbl)}</i><b>${bal(B.open)}</b>${K ? qb(D.Q.open) : ''}</div>
+      <div><i>+ Paid out (${B.n})</i><b>${fmtINR(B.pay)}</b>${K ? qv(D.Q.pay) : ''}</div>
+      <div><i>+ Commission</i><b>${fmtINR(B.comm)}</b>${K ? qv(D.Q.comm) : ''}</div>
+      <div><i>− Received (verified)</i><b>${fmtINR(B.paid)}</b>${K ? qv(D.Q.recd) : ''}</div>
+      <div class="k"><i>Closing, ${esc(ymdToDmy(D.to))}</i><b>${bal(B.close)}</b>${K ? qb(D.Q.close) : ''}</div>
+      <div><i>Balance today</i><b>${bal(D.now)}</b>${K ? qb(D.Q.now) : ''}</div></div>
+    ${K ? `<div class="note" style="margin:-4px 0 8px">${esc(K)} figures: each payment and receipt at its own rate, as in the client ledger.</div>` : ''}
     ${warn.length ? `<div class="rcWarn">⚠ Not counted in these balances yet: ${warn.join(' · ')}</div>` : '<div class="note" style="margin-bottom:8px">✓ Everything of this month is confirmed and counted.</div>'}
     <div class="toolbar" style="margin:4px 0 8px; gap:8px"><b id="rcN">Nothing ticked</b><button id="rcEditT" class="primary" disabled>Edit ticked…</button><span class="note">Tick entries (or receipts) below and change vendor, who paid, rates, company, mode, UTR, dates or remarks together – or use Edit on one line. The Cash Book password is asked before anything is saved.</span></div>
-    ${sec('Still to be paid', 'work received this month – Day Book', D.op.length, `<table>${head(['<input type="checkbox" class="rcAll" aria-label="Tick all">', 'Received on', 'Order no.', 'Name', 'Account', 'Left to pay ₹', 'Status', 'Vendor', ''])}<tbody>${D.op.map(r => `<tr>${tk('e', r.id)}<td>${day(receivedDay(r))}</td><td>${esc(r.orderNumber || '')}</td><td>${esc(r.name)}</td><td class="mono">${to(r)}</td><td class="num"><b>${fmtINR(remaining(r))}</b>${paidSoFar(r) ? `<div class="note">balance of ${fmtINR(r.amount)}</div>` : ''}</td><td><span class="pill ${STATUS[statusOf(r)].cls}">${STATUS[statusOf(r)].label}</span></td><td>${esc(r.vendor ? vendorLabel(r.vendor) : 'no vendor yet')}</td><td style="white-space:nowrap">${go('op', r.id)}${ed('e', r.id)}</td></tr>`).join('')}</tbody><tfoot><tr class="total"><td colspan="5">Total</td><td class="num">${fmtINR(opAmt)}</td><td colspan="3"></td></tr></tfoot></table>`)}
-    ${sec('Paid, but no UTR yet', 'not counted until the UTR is added', D.nu.length, `<table>${head(['<input type="checkbox" class="rcAll" aria-label="Tick all">', 'Paid on', 'Order no.', 'Name', 'Account', 'Amount ₹', 'Commission', 'Vendor', ''])}<tbody>${D.nu.map(e => `<tr>${tk('e', e.r.id)}<td>${day(e.day)}</td><td>${esc(e.r.orderNumber || '')}</td><td>${esc(e.r.name)}${e.part ? '<div class="note">part</div>' : ''}</td><td class="mono">${to(e.r)}</td><td class="num"><b>${fmtINR(e.amount)}</b></td><td class="num">${e.cComm ? fmtINR(e.cComm) : ''}</td><td>${esc(payerTxt(e))}</td><td style="white-space:nowrap">${go('nu', e.r.id)}${ed('e', e.r.id)}</td></tr>`).join('')}</tbody><tfoot><tr class="total"><td colspan="5">Total</td><td class="num">${fmtINR(sum(D.nu, e => e.amount))}</td><td class="num">${fmtINR(sum(D.nu, e => e.cComm))}</td><td colspan="2"></td></tr></tfoot></table>`)}
-    ${sec('Paid – Accounts Payable', 'payments confirmed this month, with UTR', D.pd.length, `<table>${head(['<input type="checkbox" class="rcAll" aria-label="Tick all">', 'Paid on', 'Order no.', 'Name', 'Account', 'Amount ₹', 'Commission', 'Vendor', 'UTR / Ref', 'Client paid?', ''])}<tbody>${D.pd.map(e => `<tr${e.rev ? ' style="background:#fff6f6"' : ''}>${tk('e', e.r.id)}<td>${day(e.day)}</td><td>${esc(e.r.orderNumber || '')}</td><td>${esc(e.r.name)}${e.part ? '<div class="note">part</div>' : ''}</td><td class="mono">${to(e.r)}</td><td class="num"><b>${fmtINR(e.amount)}</b></td><td class="num">${e.cComm ? fmtINR(e.cComm) : ''}</td><td>${esc(payerTxt(e))}</td><td class="mono">${esc(e.rev ? e.ev.note || '' : e.ev.ref || ((e.ev.mode || payModeOf(e.r)) === 'cash' ? 'cash' : e.ev.note || ''))}</td><td>${esc(D.paidStat(e))}</td><td>${ed('e', e.r.id)}</td></tr>`).join('')}</tbody><tfoot><tr class="total"><td colspan="5">Total</td><td class="num">${fmtINR(sum(D.pd, e => e.amount))}</td><td class="num">${fmtINR(sum(D.pd, e => e.cComm))}</td><td colspan="4"></td></tr></tfoot></table>`)}
-    ${sec('Receipts to verify', 'Accounts Receivable – not counted until verified', D.tv.length, `<table>${head(['<input type="checkbox" class="rcAll" aria-label="Tick all">', 'Date', 'Client', 'Mode', 'Amount ₹', 'Ref / Cheque / TxID', 'Received by', 'Note', ''])}<tbody>${D.tv.map(m => `<tr>${tk('m', m.id)}<td>${day(m.on)}</td><td>${esc(m.party)}</td><td>${esc(m.mode === 'Other currency' ? m.cur || 'Other' : m.mode || 'E-Transfer')}${fxText(m) ? `<div class="note">${esc(fxText(m))}</div>` : ''}</td><td class="num"><b>${fmtINR(m.amount)}</b></td><td class="mono">${esc(m.ref || '')}</td><td>${esc(colWho(m))}</td><td>${esc(m.note || '')}</td><td style="white-space:nowrap">${go('ar', m.id)}${ed('m', m.id)}</td></tr>`).join('')}</tbody><tfoot><tr class="total"><td colspan="4">Total</td><td class="num">${fmtINR(tvAmt)}</td><td colspan="4"></td></tr></tfoot></table>`)}
-    ${sec('Receipts verified', 'Accounts Receivable – counted', D.vd.length, `<table>${head(['<input type="checkbox" class="rcAll" aria-label="Tick all">', 'Date', 'Client', 'Mode', 'Amount ₹', 'Ref / Cheque / TxID', 'Received by', 'Commission', 'Note', ''])}<tbody>${D.vd.map(m => `<tr>${tk('m', m.id)}<td>${day(m.on)}</td><td>${esc(m.party)}</td><td>${esc(m.mode === 'Other currency' ? m.cur || 'Other' : m.mode || 'E-Transfer')}${fxText(m) ? `<div class="note">${esc(fxText(m))}</div>` : ''}</td><td class="num"><b>${fmtINR(m.amount)}</b></td><td class="mono">${esc(m.ref || '')}</td><td>${esc(colWho(m))}</td><td class="num">${m.cComm && m.party === D.c ? fmtINR(m.cComm) : ''}</td><td>${esc(m.note || '')}</td><td>${ed('m', m.id)}</td></tr>`).join('')}</tbody><tfoot><tr class="total"><td colspan="4">Total</td><td class="num">${fmtINR(sum(D.vd, m => m.amount))}</td><td colspan="5"></td></tr></tfoot></table>`)}
-    ${D.rets.length ? sec('Paid back / received for the client', '', D.rets.length, `<table>${head(['Date', 'What', 'Mode', 'Amount ₹', 'Reference', 'Note', ''])}<tbody>${D.rets.map(m => `<tr><td>${day(m.on)}</td><td>${esc(m.col ? `Received for ${D.c} from ${m.from || ''}` : 'Balance paid back')}</td><td>${esc(m.mode || '')}</td><td class="num"><b>${fmtINR(m.amount)}</b></td><td class="mono">${esc(m.ref || '')}</td><td>${esc(m.note || '')}</td><td>${m.col ? '' : ed('r', m.id)}</td></tr>`).join('')}</tbody></table>`) : ''}
+    ${sec('Still to be paid', 'work received this month – Day Book', D.op.length, `<table>${head(['<input type="checkbox" class="rcAll" aria-label="Tick all">', 'Received on', 'Order no.', 'Name', 'Account', 'Left to pay ₹', 'Status', 'Vendor', ''])}<tbody>${D.op.map(r => `<tr>${tk('e', r.id)}<td>${day(receivedDay(r))}</td><td>${esc(r.orderNumber || '')}</td><td>${esc(r.name)}</td><td class="mono">${to(r)}</td><td class="num"><b>${fmtINR(remaining(r))}</b>${qn(qR(r))}${paidSoFar(r) ? `<div class="note">balance of ${fmtINR(r.amount)}</div>` : ''}</td><td><span class="pill ${STATUS[statusOf(r)].cls}">${STATUS[statusOf(r)].label}</span></td><td>${esc(r.vendor ? vendorLabel(r.vendor) : 'no vendor yet')}</td><td style="white-space:nowrap">${go('op', r.id)}${ed('e', r.id)}</td></tr>`).join('')}</tbody><tfoot><tr class="total"><td colspan="5">Total</td><td class="num">${fmtINR(opAmt)}${qs(D.op, qR)}</td><td colspan="3"></td></tr></tfoot></table>`)}
+    ${sec('Paid, but no UTR yet', 'not counted until the UTR is added', D.nu.length, `<table>${head(['<input type="checkbox" class="rcAll" aria-label="Tick all">', 'Paid on', 'Order no.', 'Name', 'Account', 'Amount ₹', 'Commission', 'Vendor', ''])}<tbody>${D.nu.map(e => `<tr>${tk('e', e.r.id)}<td>${day(e.day)}</td><td>${esc(e.r.orderNumber || '')}</td><td>${esc(e.r.name)}${e.part ? '<div class="note">part</div>' : ''}</td><td class="mono">${to(e.r)}</td><td class="num"><b>${fmtINR(e.amount)}</b>${qn(qE(e))}</td><td class="num">${e.cComm ? fmtINR(e.cComm) + qn(qE(e, 'cadComm')) : ''}</td><td>${esc(payerTxt(e))}</td><td style="white-space:nowrap">${go('nu', e.r.id)}${ed('e', e.r.id)}</td></tr>`).join('')}</tbody><tfoot><tr class="total"><td colspan="5">Total</td><td class="num">${fmtINR(sum(D.nu, e => e.amount))}${qs(D.nu, e => qE(e))}</td><td class="num">${fmtINR(sum(D.nu, e => e.cComm))}${qs(D.nu, e => qE(e, 'cadComm'))}</td><td colspan="2"></td></tr></tfoot></table>`)}
+    ${sec('Paid – Accounts Payable', 'payments confirmed this month, with UTR', D.pd.length, `<table>${head(['<input type="checkbox" class="rcAll" aria-label="Tick all">', 'Paid on', 'Order no.', 'Name', 'Account', 'Amount ₹', 'Commission', 'Vendor', 'UTR / Ref', 'Client paid?', ''])}<tbody>${D.pd.map(e => `<tr${e.rev ? ' style="background:#fff6f6"' : ''}>${tk('e', e.r.id)}<td>${day(e.day)}</td><td>${esc(e.r.orderNumber || '')}</td><td>${esc(e.r.name)}${e.part ? '<div class="note">part</div>' : ''}</td><td class="mono">${to(e.r)}</td><td class="num"><b>${fmtINR(e.amount)}</b>${qn(qE(e))}</td><td class="num">${e.cComm ? fmtINR(e.cComm) + qn(qE(e, 'cadComm')) : ''}</td><td>${esc(payerTxt(e))}</td><td class="mono">${esc(e.rev ? e.ev.note || '' : e.ev.ref || ((e.ev.mode || payModeOf(e.r)) === 'cash' ? 'cash' : e.ev.note || ''))}</td><td>${esc(D.paidStat(e))}</td><td>${ed('e', e.r.id)}</td></tr>`).join('')}</tbody><tfoot><tr class="total"><td colspan="5">Total</td><td class="num">${fmtINR(sum(D.pd, e => e.amount))}${qs(D.pd, e => qE(e))}</td><td class="num">${fmtINR(sum(D.pd, e => e.cComm))}${qs(D.pd, e => qE(e, 'cadComm'))}</td><td colspan="4"></td></tr></tfoot></table>`)}
+    ${sec('Receipts to verify', 'Accounts Receivable – not counted until verified', D.tv.length, `<table>${head(['<input type="checkbox" class="rcAll" aria-label="Tick all">', 'Date', 'Client', 'Mode', 'Amount ₹', 'Ref / Cheque / TxID', 'Received by', 'Note', ''])}<tbody>${D.tv.map(m => `<tr>${tk('m', m.id)}<td>${day(m.on)}</td><td>${esc(m.party)}</td><td>${esc(m.mode === 'Other currency' ? m.cur || 'Other' : m.mode || 'E-Transfer')}${fxText(m) ? `<div class="note">${esc(fxText(m))}</div>` : ''}</td><td class="num"><b>${fmtINR(m.amount)}</b>${qn(qM(m))}</td><td class="mono">${esc(m.ref || '')}</td><td>${esc(colWho(m))}</td><td>${esc(m.note || '')}</td><td style="white-space:nowrap">${go('ar', m.id)}${ed('m', m.id)}</td></tr>`).join('')}</tbody><tfoot><tr class="total"><td colspan="4">Total</td><td class="num">${fmtINR(tvAmt)}${qs(D.tv, qM)}</td><td colspan="4"></td></tr></tfoot></table>`)}
+    ${sec('Receipts verified', 'Accounts Receivable – counted', D.vd.length, `<table>${head(['<input type="checkbox" class="rcAll" aria-label="Tick all">', 'Date', 'Client', 'Mode', 'Amount ₹', 'Ref / Cheque / TxID', 'Received by', 'Commission', 'Note', ''])}<tbody>${D.vd.map(m => `<tr>${tk('m', m.id)}<td>${day(m.on)}</td><td>${esc(m.party)}</td><td>${esc(m.mode === 'Other currency' ? m.cur || 'Other' : m.mode || 'E-Transfer')}${fxText(m) ? `<div class="note">${esc(fxText(m))}</div>` : ''}</td><td class="num"><b>${fmtINR(m.amount)}</b>${qn(qM(m))}</td><td class="mono">${esc(m.ref || '')}</td><td>${esc(colWho(m))}</td><td class="num">${m.cComm && m.party === D.c ? fmtINR(m.cComm) : ''}</td><td>${esc(m.note || '')}</td><td>${ed('m', m.id)}</td></tr>`).join('')}</tbody><tfoot><tr class="total"><td colspan="4">Total</td><td class="num">${fmtINR(sum(D.vd, m => m.amount))}${qs(D.vd, qM)}</td><td colspan="5"></td></tr></tfoot></table>`)}
+    ${D.rets.length ? sec('Paid back / received for the client', '', D.rets.length, `<table>${head(['Date', 'What', 'Mode', 'Amount ₹', 'Reference', 'Note', ''])}<tbody>${D.rets.map(m => `<tr><td>${day(m.on)}</td><td>${esc(m.col ? `Received for ${D.c} from ${m.from || ''}` : 'Balance paid back')}</td><td>${esc(m.mode || '')}</td><td class="num"><b>${fmtINR(m.amount)}</b>${qn(qM(m))}</td><td class="mono">${esc(m.ref || '')}</td><td>${esc(m.note || '')}</td><td>${m.col ? '' : ed('r', m.id)}</td></tr>`).join('')}</tbody></table>`) : ''}
     ${D.gone.length ? sec('Cancelled, reassigned or given twice', 'work received this month – not charged', D.gone.length, `<table>${head(['Received on', 'Order no.', 'Name', 'Account', 'Amount ₹', 'Status'])}<tbody>${D.gone.map(r => `<tr><td>${day(receivedDay(r))}</td><td>${esc(r.orderNumber || '')}</td><td>${esc(r.name)}</td><td class="mono">${to(r)}</td><td class="num">${fmtINR(r.amount)}</td><td><span class="pill ${STATUS[statusOf(r)].cls}">${STATUS[statusOf(r)].label}</span></td></tr>`).join('')}</tbody></table>`) : ''}`;
   rcTickSync(); pageFit();
 }
@@ -5556,17 +5566,21 @@ $('#rcOut').addEventListener('click', e => {
 // the same as rows: one table, a heading line before each part
 function rcRows() {
   const D = rcLast, mode = m => m.mode === 'Other currency' ? m.cur || 'Other' : m.mode || 'E-Transfer', acc = r => payModeOf(r) === 'bank' ? r.accountNumber : payText(r), bold = [], body = [];
-  const part = (t, L) => { if (!L.length) return; bold.push(body.length); body.push([t, '', '', '', '', '', '', '']); body.push(...L); };
+  // with a client currency (CAD…): one more column, the amount in it
+  const K = D.K, Q = D.Q, qE = e => K && e.cur === K && e.rate ? e.cad : null, qM = m => { const f = fxOf(m); return K && f && f.cur === K ? +f.qty : null; };
+  const part = (t, L, q) => { if (!L.length) return; const add = (row, v) => K ? [...row, v == null ? '' : typeof v === 'number' ? r2(v) : v] : row;
+    bold.push(body.length); body.push(add([t, '', '', '', '', '', '', ''], '')); body.push(...L.map((row, i) => add(row, q?.[i]))); };
   const B = D.B, bt = v => `${r2(Math.abs(v)).toLocaleString('en-IN', { minimumFractionDigits: 2 })} ${dueTxt(v)}`;
-  part('Balance', [['Opening, ' + ymdToDmy(D.from), '', '', '', '', bt(B.open), '', ''], [`+ Paid out (${B.n})`, '', '', '', '', r2(B.pay), '', ''], ['+ Commission', '', '', '', '', r2(B.comm), '', ''], ['− Received (verified)', '', '', '', '', r2(B.paid), '', ''], ['Closing, ' + ymdToDmy(D.to), '', '', '', '', bt(B.close), '', ''], ['Balance today', '', '', '', '', bt(D.now), '', '']]);
-  part(`Still to be paid (${D.op.length})`, D.op.map(r => ['', ymdToDmy(receivedDay(r)), r.orderNumber || '', r.name, acc(r), remaining(r), '', STATUS[statusOf(r)].label + ' · ' + (r.vendor ? vendorLabel(r.vendor) : 'no vendor yet')]));
-  part(`Paid, no UTR yet (${D.nu.length})`, D.nu.map(e => ['', ymdToDmy(e.day), e.r.orderNumber || '', e.r.name, acc(e.r), e.amount, e.cComm || '', 'No UTR · ' + (payerTxt(e))]));
-  part(`Paid – Accounts Payable (${D.pd.length})`, D.pd.map(e => ['', ymdToDmy(e.day), e.r.orderNumber || '', e.r.name, acc(e.r), e.amount, e.cComm || '', [e.rev ? e.ev.note : e.ev.ref, payerTxt(e), D.paidStat(e)].filter(Boolean).join(' · ')]));
-  part(`Receipts to verify (${D.tv.length})`, D.tv.map(m => ['', ymdToDmy(m.on), mode(m), m.ref || '', [fxText(m), colWho(m)].filter(Boolean).join(' · '), m.amount, '', ['To verify', m.note].filter(Boolean).join(' · ')]));
-  part(`Receipts verified (${D.vd.length})`, D.vd.map(m => ['', ymdToDmy(m.on), mode(m), m.ref || '', [fxText(m), colWho(m)].filter(Boolean).join(' · '), m.amount, m.party === D.c && m.cComm || '', ['Verified', m.note].filter(Boolean).join(' · ')]));
-  part(`Paid back / received for the client (${D.rets.length})`, D.rets.map(m => ['', ymdToDmy(m.on), m.mode || '', m.ref || '', m.col ? `Received from ${m.from || ''}` : 'Paid back', m.amount, '', m.note || '']));
+  part('Balance', [['Opening, ' + ymdToDmy(D.from), '', '', '', '', bt(B.open), '', ''], [`+ Paid out (${B.n})`, '', '', '', '', r2(B.pay), '', ''], ['+ Commission', '', '', '', '', r2(B.comm), '', ''], ['− Received (verified)', '', '', '', '', r2(B.paid), '', ''], ['Closing, ' + ymdToDmy(D.to), '', '', '', '', bt(B.close), '', ''], ['Balance today', '', '', '', '', bt(D.now), '', '']],
+    K ? [bt(Q.open), Q.pay, Q.comm, Q.recd, bt(Q.close), bt(Q.now)] : null);
+  part(`Still to be paid (${D.op.length})`, D.op.map(r => ['', ymdToDmy(receivedDay(r)), r.orderNumber || '', r.name, acc(r), remaining(r), '', STATUS[statusOf(r)].label + ' · ' + (r.vendor ? vendorLabel(r.vendor) : 'no vendor yet')]), D.op.map(r => K && isFxEntry(r) && r.cur === K && +r.fxRate ? remaining(r) / +r.fxRate : null));
+  part(`Paid, no UTR yet (${D.nu.length})`, D.nu.map(e => ['', ymdToDmy(e.day), e.r.orderNumber || '', e.r.name, acc(e.r), e.amount, e.cComm || '', 'No UTR · ' + (payerTxt(e))]), D.nu.map(qE));
+  part(`Paid – Accounts Payable (${D.pd.length})`, D.pd.map(e => ['', ymdToDmy(e.day), e.r.orderNumber || '', e.r.name, acc(e.r), e.amount, e.cComm || '', [e.rev ? e.ev.note : e.ev.ref, payerTxt(e), D.paidStat(e)].filter(Boolean).join(' · ')]), D.pd.map(qE));
+  part(`Receipts to verify (${D.tv.length})`, D.tv.map(m => ['', ymdToDmy(m.on), mode(m), m.ref || '', [fxText(m), colWho(m)].filter(Boolean).join(' · '), m.amount, '', ['To verify', m.note].filter(Boolean).join(' · ')]), D.tv.map(qM));
+  part(`Receipts verified (${D.vd.length})`, D.vd.map(m => ['', ymdToDmy(m.on), mode(m), m.ref || '', [fxText(m), colWho(m)].filter(Boolean).join(' · '), m.amount, m.party === D.c && m.cComm || '', ['Verified', m.note].filter(Boolean).join(' · ')]), D.vd.map(qM));
+  part(`Paid back / received for the client (${D.rets.length})`, D.rets.map(m => ['', ymdToDmy(m.on), m.mode || '', m.ref || '', m.col ? `Received from ${m.from || ''}` : 'Paid back', m.amount, '', m.note || '']), D.rets.map(qM));
   part(`Cancelled, reassigned or given twice (${D.gone.length})`, D.gone.map(r => ['', ymdToDmy(receivedDay(r)), r.orderNumber || '', r.name, acc(r), r.amount, '', STATUS[statusOf(r)].label]));
-  return { head: ['Part', 'Date', 'Order / Mode', 'Name / Ref', 'Account / Details', 'Amount Rs.', 'Commission', 'Status / Note'], body, bold };
+  return { head: ['Part', 'Date', 'Order / Mode', 'Name / Ref', 'Account / Details', 'Amount Rs.', 'Commission', 'Status / Note', ...(K ? ['Amount ' + K] : [])], body, bold };
 }
 const rcName = () => exportName(rcLast.c, rcLast.from, rcLast.to, 'Reconciliation') + ' (INTERNAL)';
 function rcExport(kind) {
@@ -5574,7 +5588,7 @@ function rcExport(kind) {
   if (kind === 'xlsx' && typeof XLSX === 'undefined') return toast('The Excel tool could not load – check the internet connection and reload');
   const R = rcRows(), aoa = [R.head, ...R.body, [], ...listDetails({ title: 'Account reconciliation – INTERNAL', client: rcLast.c, from: rcLast.from, to: rcLast.to }).map(t => [t])];
   if (kind === 'csv') return saveCsv(aoa, rcName() + '.csv');
-  const ws = XLSX.utils.aoa_to_sheet(aoa); ws['!cols'] = [30, 12, 16, 24, 30, 14, 12, 40].map(w => ({ wch: w }));
+  const ws = XLSX.utils.aoa_to_sheet(aoa); ws['!cols'] = [30, 12, 16, 24, 30, 14, 12, 40, 14].map(w => ({ wch: w }));
   const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Reconciliation'); saveXlsx(wb, rcName() + '.xlsx');
 }
 $('#rcXlsx').addEventListener('click', () => rcExport('xlsx'));
@@ -5582,7 +5596,7 @@ $('#rcCsv').addEventListener('click', () => rcExport('csv'));
 $('#rcPdf').addEventListener('click', () => {
   if (!rcLast) return toast('Choose a client first');
   const R = rcRows(), n = v => typeof v === 'number' ? v.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : v;
-  printList({ title: 'Account reconciliation – INTERNAL (not for clients or vendors)', client: rcLast.c, from: rcLast.from, to: rcLast.to, file: rcName(), right: [5, 6], head: R.head, body: R.body.map(r => r.map(n)), bold: R.bold });
+  printList({ title: 'Account reconciliation – INTERNAL (not for clients or vendors)', client: rcLast.c, from: rcLast.from, to: rcLast.to, file: rcName(), right: [5, 6, 8], head: R.head, body: R.body.map(r => r.map(n)), bold: R.bold });
 });
 // ----- Reconcile: the only place where saved entries and receipts are edited – one at a time (Edit) or ticked together (Edit ticked…).
 // Every change asks the Cash Book password before it goes into the books.
@@ -6174,8 +6188,12 @@ const lineChg = (l, rs, br) => !(l.chg || l.pay) ? '' : (l.amt !== undefined ? r
   : rs(l.chg || l.pay) + (l.qc && (l.chgQ || l.payQ) ? `${br}${fmtQ(l.qc, l.chgQ || l.payQ)}` : ''));
 // ---------- a client who deals in one currency only (Settings → Clients): the statement in that currency, no ₹ and no rate ----------
 function coOf(c) { return (c && settings.onlyCur?.[c]) || ''; }
+// the statement's format, chosen on the Statements tab for each client: '1' Full statement = ₹ with the currency beside it (cards, pending work), '2' Ledger = only in the client's currency.
+// Not chosen: Ledger for a client who deals only in one currency (Settings → Clients), else Full statement
+const stFmt = c => settings.stFmt?.[c] || (coOf(c) ? '2' : '1');
+function stCoK(c) { return stFmt(c) === '2' ? coOf(c) || clientMainCur(c) : ''; }
 function coStmt(st) { // balance: + = held for the client, − = due from the client
-  const K = coOf(st.c), x = (st.curs || []).find(k => k.cur === K) || { openQ: 0 }, fxT = new RegExp(`^[\\d,.]+ ${K}( @.*)?$|^rate `); let b = -x.openQ;
+  const K = stCoK(st.c), x = (st.curs || []).find(k => k.cur === K) || { openQ: 0 }, fxT = new RegExp(`^[\\d,.]+ ${K}( @.*)?$|^rate `); let b = -x.openQ;
   const rows = st.lines.filter(l => l.qc === K).map(l => { const inn = r2(l.payQ || 0), out = r2(l.chgQ || 0); b = r2(b + inn - out);
     return { day: l.day, note: l.note, sub: String(l.sub || '').split(' · ').filter(t => t && !fxT.test(t)).join(' · '), inn, out, bal: b }; });
   const S = k => r2(rows.reduce((s, r) => s + r[k], 0)); return { K, open: r2(-x.openQ), rows, inn: S('inn'), out: S('out'), close: r2(b), other: st.lines.filter(l => l.qc !== K && !l.adj).length };
@@ -6205,7 +6223,7 @@ function coMessage(st, full) {
     ...(full && x.rows.length ? ['', ...x.rows.map(l => `${ymdToDmy(l.day)} · ${[l.note, l.sub].filter(Boolean).join(' · ')} · ${l.inn ? 'in ' + pdfNum(l.inn) : 'out ' + pdfNum(l.out)} · balance ${pdfNum(l.bal)}`)] : []), '', 'Thank you.'].join('\n');
 }
 function statementHtml(st) {
-  if (st.side === 'c' && coOf(st.c)) return coHtml(st);
+  if (st.side === 'c' && stCoK(st.c)) return coHtml(st);
   const L = stL(st), ph = L.phone, cls = v => v < -0.005 ? 'adv-t' : 'due';
   const C = st.curs || [], W = st.work || { n: 0, amt: 0, curs: [] };
   const kq = k => C.filter(x => Math.abs(x[k]) > 0.005).map(x => `<div class="q">${fmtQ(x.cur, x[k])}</div>`).join('');
@@ -6261,6 +6279,7 @@ function renderStatement() {
   $('#csHint').textContent = vs ? 'A statement for the vendor: the work they did with their commission on each entry, money paid to them, what they collected for you, and the balance. Client names, client rates, your commission and margin are never shown. Leave From and To blank for all dates. “Work completed on” puts each entry on the day it was done; “Work received on” on the day the work came in (only work that is done counts; work done later comes into a later statement). The choice is remembered for each vendor.'
     : 'A simple statement for the client: what you paid out for them with your commission on each entry, what they paid you, and what is due. Vendor names and vendor rates are never shown. Leave From and To blank for all dates. “Work completed on” puts each entry on the day it was done; “Work received on” on the day the work came in (only work that is done counts; the rest is listed as pending and comes into a later statement). The choice is remembered for each client.';
   const c = $('#csClient').value, st = csCurrent();
+  { const K = !vs && c ? coOf(c) || clientMainCur(c) : ''; $('#csFmt').style.display = K ? '' : 'none'; if (K) { $('#csFmt').value = stFmt(c); $('#csFmt').options[1].text = `Ledger – ${K} only`; $('#csFmt').options[0].text = `Full statement – ₹ and ${K}`; } }
   $('#csBy').style.display = c ? '' : 'none'; $('#csBy').value = st?.view ? st.by : stBy(c, vs); $('#csBy').disabled = !!st?.view;
   $('#csView').innerHTML = st ? statementHtml(st) : '';
   renderCurReport();
@@ -6849,7 +6868,7 @@ function pdfPages(doc, lbl = '') {
 }
 const stPageLbl = st => `${(st.side === 'v' && st.who) || st.c} · ${st.side === 'v' ? 'Vendor statement' : 'Statement'}${st.no ? ' ' + st.no : ''}`;
 function statementPdf(st) {
-  if (st.side === 'c' && coOf(st.c)) return exportAs('pdf', coSpec(st));
+  if (st.side === 'c' && stCoK(st.c)) return exportAs('pdf', coSpec(st));
   if (!(window.jspdf?.jsPDF && window.jspdf.jsPDF.API?.autoTable)) { // PDF tool not loaded: print page – choose "Save as PDF"
     const w = window.open('', '_blank'); if (!w) return toast('Allow pop-ups to make the PDF');
     w.document.write(`<!DOCTYPE html><title>${esc(csName(st))}</title><style>body{font:13px Arial;margin:20px}${[...document.styleSheets].flatMap(s => { try { return [...s.cssRules].map(r => r.cssText).filter(t => t.startsWith('.cs')); } catch { return []; } }).join('\n')}</style>${statementHtml(st)}<script>print()<\/script>`);
@@ -6920,7 +6939,7 @@ function statementPdf(st) {
   pdfPages(doc, stPageLbl(st)); saveFile(csName(st) + '.pdf', doc.output('blob'));
 }
 function statementXlsx(st, kind = 'xlsx') {
-  if (st.side === 'c' && coOf(st.c)) return exportAs(kind, coSpec(st));
+  if (st.side === 'c' && stCoK(st.c)) return exportAs(kind, coSpec(st));
   if (kind === 'xlsx' && typeof XLSX === 'undefined') return toast('The Excel tool could not load – check the internet connection and reload');
   const C = st.curs || [], any = C.length > 0, q = v => v ? r2(v) : '';
   const qAll = k => C.flatMap(x => [`${x.cur} ${r2(Math.abs(x[k]))}`, dueTxt(x[k])]);
@@ -6953,7 +6972,7 @@ function statementXlsx(st, kind = 'xlsx') {
   const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Statement'); saveXlsx(wb, csName(st) + '.xlsx');
 }
 function statementMessage(st, full) {
-  if (st.side === 'c' && coOf(st.c)) return coMessage(st, full);
+  if (st.side === 'c' && stCoK(st.c)) return coMessage(st, full);
   const SL = stL(st), Wk = st.work || { n: 0, amt: 0, curs: [] };
   const out = [`*${SL.title} – ${st.who || st.c}*`, csPeriodTxt(st), '',
     '*Total work*', ...Wk.curs.map(c => `  ${workCurTxt(Wk, c)} · ${Wk.by[c].n} entr${Wk.by[c].n === 1 ? 'y' : 'ies'}`), `*Total entries: ${Wk.n} · ${fmtINR(Wk.amt)}*`, '',
@@ -6985,6 +7004,7 @@ $('#csSide').addEventListener('click', e => { if (e.target.dataset.s) { siOpen =
 $('#csBy').addEventListener('change', e => { const c = $('#csClient').value, K = csSideNow() === 'v' ? 'vStBy' : 'stBy'; siOpen = null; if (e.target.value) (settings[K] ||= {})[c] = 'recv'; else delete settings[K]?.[c]; save(); renderStatement(); });
 $('#csPer').addEventListener('change', e => { siOpen = null; settings.csPeriod = e.target.value; save(); renderStatement(); });
 ['#csFrom', '#csTo'].forEach(s => $(s).addEventListener('change', () => { siOpen = null; settings.csPeriod = 'custom'; save(); renderStatement(); }));
+$('#csFmt').addEventListener('change', e => { const c = $('#csClient').value; if (c) { (settings.stFmt ||= {})[c] = e.target.value; save(); renderStatement(); } });
 $('#csClient').addEventListener('change', e => { siOpen = null; peAll = false; peTick.clear(); if (csSideNow() === 'v') settings.csLastV = e.target.value; else settings.csLast = e.target.value; save(); renderStatement(); });
 $('#csPdf').addEventListener('click', () => { const st = csCurrent(); if (st) { statementPdf(st); siAsk([st], 'PDF'); } });
 $('#csXlsx').addEventListener('click', () => { const st = csCurrent(); if (st) { statementXlsx(st); siAsk([st], 'Excel'); } });

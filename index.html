@@ -1572,7 +1572,7 @@
     <div class="cm" id="mnCcm"></div></div>
     <div class="note" id="mnSum" style="margin-top:8px; padding:8px; background:#f6f7f9; border-radius:6px"></div>
   </div>
-  <label class="f">Note (optional)</label><input id="mnNote">
+  <label class="f">Note (optional)</label><input id="mnNote" list="mnNoteList" autocomplete="off"><datalist id="mnNoteList"></datalist>
   <div class="actions"><button id="mnDel" class="danger" style="margin-right:auto" hidden>Delete…</button><button id="mnCancel">Cancel</button><button id="mnSave" class="ok">Save</button></div>
 </dialog>
 
@@ -1605,7 +1605,7 @@
   <div class="note" id="rtLeft" style="margin-top:6px"></div>
   <div id="rtBankWrap"><label class="f">Paid from bank</label><select id="rtBank" class="bkSel" style="width:100%"></select><div class="bkInfo" id="rtBankInfo"></div></div>
   <label class="f">Reference (optional)</label><input id="rtRef" autocomplete="off">
-  <label class="f">Note (optional)</label><input id="rtNote" autocomplete="off">
+  <label class="f">Note (optional)</label><input id="rtNote" list="rtNoteList" autocomplete="off"><datalist id="rtNoteList"></datalist>
   <div class="actions"><button id="rtDel" class="danger" style="margin-right:auto">Delete</button><button id="rtCancel">Cancel</button><button id="rtSave" class="ok">Save</button></div>
 </dialog>
 <dialog id="bkDlg" style="max-width:520px">
@@ -7550,7 +7550,7 @@ function openMoney(kind, edit) {
   $('#mnTitle').textContent = kind === 'in' ? 'Receipt from client' : 'Payment to / from vendor';
   $('#mnPartyLbl').textContent = kind === 'in' ? 'Client' : 'Vendor';
   $('#mnParty').classList.toggle('vTint', kind !== 'in'); $('#mnParty').innerHTML = '<option value="">Choose…</option>' + parties.map(([v, l]) => `<option value="${esc(v)}">${esc(l)}</option>`).join('');
-  keepTyped = false; keepStart(kind, ''); $('#mnAmt').value = ''; $('#mnRef').value = ''; $('#mnNote').value = ''; $('#mnBal').textContent = '';
+  keepTyped = false; keepStart(kind, ''); $('#mnAmt').value = ''; $('#mnRef').value = ''; $('#mnNote').value = ''; noteSuggest('#mnNoteList', kind); $('#mnBal').textContent = '';
   $('#mnQty').value = ''; $('#mnRate').value = settings.lastUsdtRate || '';
   $('#mnModeWire').hidden = $('#mnModeWire').disabled = kind !== 'in'; // Wire is a client-receipt mode only
   $('#mnMode').value = settings.lastMode?.[kind] || 'E-Transfer'; if (!$('#mnMode').value) $('#mnMode').value = 'E-Transfer';
@@ -7600,6 +7600,11 @@ const mnCurOf = () => $('#mnMode').value === 'USDT' ? 'USDT' : (cNorm($('#mnCur'
 const fxOf = m => m.mode === 'USDT' && m.usdt ? { cur: 'USDT', qty: m.usdt, rate: m.usdtRate } : m.fxQty && m.cur && m.cur !== 'INR' ? { cur: m.cur, qty: m.fxQty, rate: m.fxRate } : null;
 const fxText = m => { const f = fxOf(m); return f && (m.cc || m.kind === 'ret') ? `${fmtNum(+f.qty)} ${f.cur}` : f ? `${(+f.qty).toLocaleString('en-IN', { maximumFractionDigits: 6 })} ${f.cur} @ ₹${f.rate}` : ''; };
 // mode + foreign amount + reference as one line
+// notes typed before on this kind of entry (receipts, vendor payments, paid back), most used first, for the Note box's suggestions
+function noteSuggest(list, kind) {
+  const n = new Map(); money.forEach(m => { const t = (m.note || '').trim(); if (t && m.kind === kind) n.set(t, (n.get(t) || 0) + 1); });
+  $(list).innerHTML = [...n].sort((a, b) => b[1] - a[1]).slice(0, 100).map(([t]) => `<option value="${esc(t)}">`).join('');
+}
 const moneyMode = m => [m.mode === 'Other currency' ? (m.cur || 'Other currency') : m.mode || '', fxText(m), m.ref || ''].filter(Boolean).join(' · ');
 $('#mnCur').addEventListener('input', () => {
   const cur = mnCurOf();
@@ -9659,7 +9664,7 @@ function openRt(c, edit) {
   rtFor = c; rtEd = edit || null; const H = rtHeld(c, edit), f = edit && fxOf(edit); if (!H.length) return toast(`You hold no balance for ${c}`);
   $('#rtTitle').textContent = edit ? `Change the payment back to ${c}` : `Pay back ${c}`;
   $('#rtCur').innerHTML = H.map(x => `<option>${esc(x.cur)}</option>`).join(''); $('#rtCur').value = edit ? f?.cur || 'INR' : H.some(x => x.cur === coOf(c)) ? coOf(c) : H[0].cur;
-  $('#rtOn').value = edit?.on || todayISO(); $('#rtMode').value = edit?.mode || ($('#rtCur').value === 'USDT' ? 'USDT' : 'E-Transfer'); $('#rtRef').value = edit?.ref || ''; $('#rtNote').value = edit?.note || '';
+  $('#rtOn').value = edit?.on || todayISO(); $('#rtMode').value = edit?.mode || ($('#rtCur').value === 'USDT' ? 'USDT' : 'E-Transfer'); $('#rtRef').value = edit?.ref || ''; $('#rtNote').value = edit?.note || ''; noteSuggest('#rtNoteList', 'ret');
   $('#rtQty').value = edit ? (f ? f.qty : edit.amount) : H.find(x => x.cur === $('#rtCur').value).q;
   $('#rtDel').style.display = edit ? '' : 'none'; bkSet('#rtBank', edit?.bank, !edit); rtSync(); dowSync(); $('#rtDlg').showModal(); $('#rtQty').focus(); $('#rtQty').select();
 }

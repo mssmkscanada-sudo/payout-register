@@ -761,7 +761,7 @@
   <section data-page="register">
     <div class="toolbar arBar" id="regTop" style="margin-top:4px">
       <h2 style="margin:0 8px 0 0" id="regTitle">Day Book</h2>
-      <div class="seg pgTabs" id="payTabs"><button data-t="ent">Paid entries</button><button data-t="bal">Vendor balances</button></div>
+      <div class="seg pgTabs" id="payTabs"><button data-t="ent">Paid entries</button><button data-t="pm">Payments</button><button data-t="bal">Vendor balances</button></div>
       <div class="seg pgTabs" id="lgTabs"><button data-t="ent">Entries</button><button data-t="bal">Daily balance</button></div>
       <span id="drop"><button class="primary" id="pickFolder">Upload folder…</button><button id="pickFiles">Upload file(s)…</button><button id="addEntryBtn" class="ok">+ Add entry</button></span>
       <input type="file" id="fileIn" accept=".xlsx,.xls,.csv,.pdf" multiple hidden>
@@ -859,6 +859,20 @@
       <thead><tr><th>Vendor</th><th class="num">Entries</th><th class="num">Confirmed ₹</th><th class="num">Commission ₹</th><th class="num">Paid ₹</th><th class="num">Confirmed today ₹</th><th class="num">Balance now</th></tr></thead>
       <tbody id="payBal"></tbody></table>
       <div class="empty" id="payBalEmpty">No vendor balances yet.</div></div>
+    </div>
+    <div id="payPmBox" style="display:none">
+    <div class="toolbar arBar oneLine">
+      <select id="pmVendor" title="Vendor" aria-label="Vendor"></select>
+      <select id="pmMode" title="Mode" aria-label="Mode"><option value="">All modes</option></select>
+      <select id="pmType" title="Type" aria-label="Type"><option value="">Paid + received + collected</option><option value="to">Paid to vendor</option><option value="from">Received from vendor</option><option value="col">Collected for you</option></select>
+      <span class="grow"></span>
+      <button id="pmAdd" class="primary">+ Payment to / from vendor</button>
+    </div>
+    <div class="lineStats" id="pmStats"></div>
+    <div class="tablewrap tall" id="pmWrap"><table>
+      <thead><tr><th>Date</th><th>Vendor</th><th>Type</th><th>Mode</th><th>Foreign amount</th><th class="num">Amount ₹</th><th>Ref / UTR</th><th>Bank</th><th>Note</th><th>By</th><th></th></tr></thead>
+      <tbody id="pmRows"></tbody><tfoot id="pmFoot"></tfoot></table>
+      <div class="empty" id="pmEmpty">No payments to or from vendors in these dates. Click “+ Payment to / from vendor” to punch one.</div></div>
     </div>
     <div class="tablewrap tall" id="payWrap" style="display:none">
       <table>
@@ -2962,9 +2976,9 @@ function apDates() {
   return p === 'custom' ? settings[kd] || ['', ''] : periodDates(p);
 }
 function apShow() {
-  const [kp, kd] = perK(), sq = !!$('#search').value.trim(), p = sq || apAll ? 'all' : settings[kp] || 'month', on = mode !== 'daybook' && payTab === 'ent';
+  const [kp, kd] = perK(), sq = !!$('#search').value.trim(), p = sq || apAll ? 'all' : settings[kp] || 'month', on = mode !== 'daybook' && (payTab === 'ent' || (mode === 'payable' && payTab === 'pm'));
   $('#apPer').title = byRecv() ? 'Period – by the Work received date' : mode === 'ledger' ? 'Period – by the day the entry was closed' : 'Period – by the day the work was completed';
-  $('#apBy').style.display = on ? '' : 'none'; $('#apBy').value = byRecv() ? 'recv' : ''; $('#apBy').disabled = sq;
+  $('#apBy').style.display = on && payTab === 'ent' ? '' : 'none'; $('#apBy').value = byRecv() ? 'recv' : ''; $('#apBy').disabled = sq;
   $('#apPer').style.display = on ? '' : 'none'; $('#apPer').value = p; $('#apPer').disabled = sq;
   document.querySelectorAll('.apDate').forEach(l => { l.style.display = on && p === 'custom' ? '' : 'none'; });
   if (p === 'custom') [$('#apFrom').value, $('#apTo').value] = settings[kd] || ['', ''];
@@ -3098,10 +3112,42 @@ function payShow(t) {
   const show = (s, on) => { $(s).style.display = on ? '' : 'none'; }, pay = mode === 'payable', led = mode === 'ledger', ent = payTab === 'ent' || mode === 'daybook';
   const tick = ent && !pay && !!document.querySelector('.sel:checked'); // ticked entries: their tools take the place of the filters
   document.querySelectorAll('#payTabs button, #lgTabs button').forEach(b => b.classList.toggle('on', b.dataset.t === payTab));
-  show('#payTabs', pay); show('#lgTabs', led); show('#ledgerTop', led && !ent); show('#payBalBox', pay && !ent);
+  show('#payTabs', pay); show('#lgTabs', led); show('#ledgerTop', led && !ent); show('#payBalBox', pay && payTab === 'bal'); show('#payPmBox', pay && payTab === 'pm');
   show('#regSrch', ent); show('#regBar', ent && !tick); show('#regMonths', ent && !tick); show('#selBar', tick); show('#payStats', ent); show('#payWrap', ent && pay); show('#regWrap', ent && !pay); show('#regNote', ent);
-  apShow(); pageFit();
+  apShow(); if (pay && payTab === 'pm') renderPm(); pageFit();
 }
+// ----- Accounts Payable → Payments: money paid to vendors, received back from them, and what they collected for you – like the receipts in Accounts Receivable. The period is the page's (by date paid) -----
+function renderPm() {
+  const [from, to] = apDates(), inP = d => (!from || d >= from) && (!to || d <= to);
+  const all = money.filter(m => m.kind === 'out' || (m.kind === 'in' && m.collector));
+  const keep = (sel, html) => { const v = $(sel).value; $(sel).innerHTML = html; if ([...$(sel).options].some(o => o.value === v)) $(sel).value = v; };
+  const vs = [...new Set([...settings.vendors.map(v => v.code), ...all.map(m => m.kind === 'out' ? m.party : m.collector)].filter(Boolean))].sort();
+  if (!$('#pmVendor').dataset.set && $('#fVendor').value && vs.includes($('#fVendor').value)) { $('#pmVendor').dataset.want = $('#fVendor').value; }
+  keep('#pmVendor', '<option value="">All vendors</option>' + vs.map(v => `<option value="${esc(v)}">${esc(vendorLabel(v))}</option>`).join(''));
+  if ($('#pmVendor').dataset.want) { $('#pmVendor').value = $('#pmVendor').dataset.want; delete $('#pmVendor').dataset.want; }
+  const modeOf = m => m.mode === 'Other currency' ? m.cur || 'Other' : m.mode || 'E-Transfer';
+  keep('#pmMode', '<option value="">All modes</option>' + [...new Set(all.map(modeOf))].sort().map(x => `<option value="${esc(x)}">${esc(x)}</option>`).join(''));
+  const typ = m => m.kind === 'in' ? 'col' : m.dir === 'from' ? 'from' : 'to', who = m => m.kind === 'out' ? m.party : m.collector;
+  const v = $('#pmVendor').value, md = $('#pmMode').value, ty = $('#pmType').value;
+  const ms = all.filter(m => inP(m.on) && (!v || who(m) === v) && (!md || modeOf(m) === md) && (!ty || typ(m) === ty)).sort((a, b) => b.on.localeCompare(a.on) || String(b.at || '').localeCompare(String(a.at || '')));
+  const tot = a => r2(a.reduce((s, m) => s + m.amount, 0)), T = { to: ms.filter(m => typ(m) === 'to'), from: ms.filter(m => typ(m) === 'from'), col: ms.filter(m => typ(m) === 'col') };
+  const LBL = { to: ['Paid to vendor', 'returned'], from: ['Received from vendor', 'pending'], col: ['Collected for you', 'done'] };
+  const stat = (k, x) => `<span><i>${k}</i> <b>${fmtINR(x).replace(/\.00$/, '')}</b></span>`;
+  const net = r2(tot(T.to) - tot(T.from));
+  $('#pmStats').innerHTML = stat('Paid to vendors', tot(T.to)) + (T.from.length ? stat('Received back', tot(T.from)) + stat('Net paid', net) : '') + (T.col.length ? stat('Collected for you', tot(T.col)) : '') +
+    [...new Set(T.to.map(modeOf))].sort().map(x => stat('Paid by ' + x, tot(T.to.filter(m => modeOf(m) === x)))).join('');
+  $('#pmRows').innerHTML = ms.map(m => { const t = typ(m); return `<tr data-id="${esc(m.id)}"><td>${dowTag(m.on)}${ymdToDmy(m.on)}</td><td>${esc(vendorLabel(who(m)))}</td>
+    <td><span class="pill ${LBL[t][1]}">${LBL[t][0]}</span>${t === 'col' ? `<div class="note">from ${esc(m.party)}${verified(m) ? '' : ' · to verify'}</div>` : ''}</td>
+    <td>${esc(modeOf(m))}</td><td class="mono">${esc(fxText(m))}</td><td class="num"><b>${t === 'from' ? '− ' : ''}${fmtINR(m.amount)}</b>${m.vComm ? `<div class="note">${fmtINR(m.vComm)} to vendor</div>` : ''}</td>
+    <td class="mono">${esc(m.ref || '')}</td><td>${esc(m.bank ? bkName(m.bank) : '')}</td><td>${esc(m.note || '')}</td><td>${esc(m.by || '')}${m.editedAt ? `<div class="note">edited ${esc(fmtDateTime(m.editedAt))}</div>` : ''}</td>
+    <td><button class="pmEdit">Edit</button></td></tr>`; }).join('');
+  $('#pmFoot').innerHTML = ms.length ? `<tr class="total"><td colspan="5">Total – ${T.to.length} paid${T.from.length ? `, ${T.from.length} received back` : ''}${T.col.length ? `, ${T.col.length} collected` : ''}</td><td class="num">${fmtINR(net)}${T.col.length ? `<div class="note">+ ${fmtINR(tot(T.col))} collected</div>` : ''}</td><td colspan="5"></td></tr>` : '';
+  $('#pmEmpty').style.display = ms.length ? 'none' : 'block';
+  $('#payTabs [data-t="pm"]').textContent = `Payments (${ms.length})`;
+}
+['#pmVendor', '#pmMode', '#pmType'].forEach(s => $(s).addEventListener('change', () => { $('#pmVendor').dataset.set = '1'; renderPm(); }));
+$('#pmRows').addEventListener('click', e => { if (!e.target.classList.contains('pmEdit')) return; const m = money.find(x => x.id === e.target.closest('tr').dataset.id); if (m) openMoney(m.kind === 'in' ? 'in' : 'out', m); });
+$('#pmAdd').addEventListener('click', () => { openMoney('out'); const v = $('#pmVendor').value; if (v && $('#mnDlg').open) { $('#mnParty').value = v; $('#mnParty').dispatchEvent(new Event('change')); } });
 // what differs between the three pages that share this section
 function regLayout() {
   const day = mode === 'daybook', pay = mode === 'payable';
@@ -8092,7 +8138,7 @@ function arShow(t) {
 // the entries table (Accounts Receivable, Accounts Payable) takes the rest of the screen
 function pageFit() {
   csFit();
-  document.querySelectorAll('#arRecWrap, #payWrap, #regWrap, #rpWrap, #crWrap, .elWrap, #csView .cs').forEach(w => { if (w.offsetParent) w.style.setProperty('--arH', Math.round(Math.max(innerHeight - (w.getBoundingClientRect().top + scrollY) - 16, innerHeight * .6)) + 'px'); });
+  document.querySelectorAll('#arRecWrap, #payWrap, #pmWrap, #regWrap, #rpWrap, #crWrap, .elWrap, #csView .cs').forEach(w => { if (w.offsetParent) w.style.setProperty('--arH', Math.round(Math.max(innerHeight - (w.getBoundingClientRect().top + scrollY) - 16, innerHeight * .6)) + 'px'); });
 }
 addEventListener('resize', pageFit);
 addEventListener('hashchange', () => { if (location.hash === '#receivable' && arTab !== 'rec') { arTab = 'rec'; renderReceivable(); } });

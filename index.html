@@ -1705,8 +1705,8 @@
   </div>
   <!-- already paid: saved as Done → Accounts Payable (with a UTR / remarks, or cash) -->
   <div id="nePdWrap" class="neSect">
-    <label class="neTick"><input type="checkbox" id="nePdOn"> <b>Already paid</b> – mark Done and send to <b>Accounts Payable</b></label>
-    <div id="nePdBox" class="neGrid" style="display:none">
+    <!-- no tick: who pays is chosen here; typing the UTR / payment remarks marks it Done → Accounts Payable, without them it stays Pending in the Day Book -->
+    <div id="nePdBox" class="neGrid">
       <!-- who paid it, as Received by in a receipt: your bank (or you, for cash), another client, or a vendor -->
       <div style="grid-column:1 / -1"><label class="f">Paid by</label>
         <div id="nePdWho" role="group" aria-label="Paid by" style="display:flex; gap:8px"><button type="button" data-w="bank" style="flex:1">Bank</button><button type="button" data-w="client" style="flex:1">Client</button><button type="button" data-w="vendor" style="flex:1">Vendor</button></div></div>
@@ -1716,9 +1716,9 @@
       <div><label class="f">Paid on</label><input id="nePdDate" type="date" max="2099-12-31"></div>
       <div><label class="f">Mode</label><select id="nePdVia"><option value="bank">Bank transfer</option><option value="upi">UPI</option><option value="cash">Cash</option></select></div>
       <div id="nePdCompWrap"><label class="f">Company</label><select id="nePdComp"></select></div>
-      <div><label class="f">UTR / reference</label><input id="nePdRef" class="mono" autocomplete="off"></div>
+      <div><label class="f">UTR / reference <span class="note">(marks it paid)</span></label><input id="nePdRef" class="mono" autocomplete="off"></div>
       <div id="nePdRateWrap"><label class="f" id="nePdRateLbl">Conversion rate ₹ per CAD</label><input id="nePdRate" type="number" step="0.0001" min="0" placeholder="the day's rate"></div>
-      <div style="grid-column:span 2"><label class="f">Payment remarks</label><input id="nePdNote" placeholder="needed when there is no UTR (cash needs neither)"></div>
+      <div style="grid-column:span 2"><label class="f">Payment remarks</label><input id="nePdNote" placeholder="when there is no UTR, e.g. paid in cash – also marks it paid"></div>
       <div class="note" id="nePdSum" style="grid-column:1 / -1"></div>
     </div>
   </div>
@@ -8328,12 +8328,13 @@ let neRcFollow = true; // the receipt follows the entry's amount / currency unti
 function neSectInit(r) {
   const open = (!r || isOpen(r)) && !nePmShow(r); // payments already made: the Payments made section above does it
   $('#nePdWrap').style.display = open ? '' : 'none';
-  $('#nePdOn').checked = false; $('#nePdDate').value = todayISO(); $('#nePdVia').value = r ? payModeOf(r) : $('#nePay').value || 'bank';
+  $('#neVendWrap').style.display = open ? 'none' : ''; // open work: the vendor is chosen under Paid by
+  $('#nePdDate').value = todayISO(); $('#nePdVia').value = r ? payModeOf(r) : $('#nePay').value || 'bank';
   $('#nePdComp').innerHTML = '<option value="">Choose company…</option>' + settings.companies.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
   $('#nePdComp').value = settings.companies.includes(settings.lastCompany) ? settings.lastCompany : '';
   ['#nePdRef', '#nePdNote', '#nePdRate', '#neRcRef', '#neRcQty', '#neRcAmt', '#neRcCur', '#neRcRate'].forEach(s => $(s).value = '');
   $('#neRcOn').checked = false; $('#neRcDate').value = todayISO(); neRcFollow = true; bkSet('#neRcBank', '', true); neRcByFill('bank', '');
-  { const v = $('#neVendor').value; nePdByFill(v ? 'vendor' : 'bank', v); bkSet('#nePdBank', '', true); $('#nePdToRate').value = ''; $('#nePdToRate').dataset.k = ''; }
+  { const v = $('#neVendor').value; nePdByFill('vendor', v); bkSet('#nePdBank', '', true); $('#nePdToRate').value = ''; $('#nePdToRate').dataset.k = ''; }
   const got = r && money.filter(m => m.kind === 'in' && m.entryId === r.id);
   $('#neRcDone').style.display = got?.length ? '' : 'none';
   $('#neRcDone').innerHTML = got?.length ? 'Receipt already saved: ' + got.map(m => `<b>${fmtINR(m.amount)}</b> · ${esc(moneyMode(m))} · ${ymdToDmy(m.on)}`).join('; ') + ' – change it in Accounts Receivable. Tick to add another.' : '';
@@ -8341,12 +8342,10 @@ function neSectInit(r) {
 }
 const neEntryAmt = () => Math.round((parseFloat($('#neAmt').value) || 0) * 100) / 100;
 function nePdSync() {
-  const on = $('#nePdOn').checked;
-  $('#nePdBox').style.display = on ? '' : 'none';
-  if (!on) return;
+  if ($('#nePdWrap').style.display === 'none') return;
   if ($('#nePdBy').dataset.k !== nePdWhoV + '|' + $('#neClient').value) nePdByFill(nePdWhoV); // the entry's client changed
   $('#nePdCompWrap').style.display = settings.companies.length && nePdWhoV !== 'client' ? '' : 'none';
-  const cash = $('#nePdVia').value === 'cash', ok = cash || $('#nePdRef').value.trim() || $('#nePdNote').value.trim();
+  const cash = $('#nePdVia').value === 'cash', ok = !!($('#nePdRef').value.trim() || $('#nePdNote').value.trim()); // paid = a UTR or payment remarks
   const amt = neEdit ? remaining(neEdit) || neEntryAmt() : neEntryAmt();
   $('#nePdWho [data-w="bank"]').textContent = cash ? 'Me (cash)' : 'Bank';
   const byV = $('#nePdBy').value, vend = nePdWhoV === 'vendor' ? byV : '';
@@ -8354,7 +8353,7 @@ function nePdSync() {
   const toC = nePdWhoV === 'client' && byV.startsWith(COL) ? byV.slice(COL.length) : '', K = toC ? nePdCurOf(toC) : '', tr = $('#nePdToRate'), td = tr.dataset;
   $('#nePdToWrap').style.display = K ? '' : 'none'; $('#nePdToLbl').textContent = `${toC}'s rate: ₹ per ${K} (their own, for their account)`;
   if (K && td.k !== toC + '|' + K) tr.value = colRate(toC, K) || (K === neCurOf() && $('#neRate').value) || ''; td.k = K ? toC + '|' + K : '';
-  bkSync('#nePdBank', { show: nePdWhoV === 'bank' && !cash, cur: 'INR', qty: amt, inr: amt, sign: -1, later: ok ? '' : 'once the UTR is added' });
+  bkSync('#nePdBank', { show: nePdWhoV === 'bank' && !cash, cur: 'INR', qty: amt, inr: amt, sign: -1, later: ok ? '' : 'once it is paid' });
   const toR = parseFloat(tr.value) || 0, bk = bkVal('#nePdBank');
   const who = nePdWhoV === 'bank' ? (cash ? ' – paid by you in cash' : bk ? ` – paid from ${esc(bkName(bk))}` : ' – paid by you (own company)')
     : nePdWhoV === 'vendor' ? (vend ? ' with vendor ' + esc(vendorLabel(vend)) : ' · <b>choose the vendor who paid it</b>')
@@ -8365,8 +8364,8 @@ function nePdSync() {
   $('#nePdRateLbl').textContent = `Conversion rate ₹ per ${pc || 'currency'}`;
   if (pc && !$('#nePdRate').value) $('#nePdRate').value = settings.payRates?.[pc] || $('#neRate').value || settings.fxRates?.[pc] || '';
   const prt = parseFloat($('#nePdRate').value) || 0;
-  $('#nePdSum').innerHTML = (amt ? `${fmtINR(amt)} will be marked <b>Done</b>${pc && prt ? ` = <b>${esc(pc)} ${fmtNum(toCur(amt, prt))}</b> at ${fmtNum(prt)}` : ''}${who}. ` : '') +
-    (ok ? '<span style="color:var(--ok)">It goes straight to Accounts Payable.</span>' : '<span class="flag" style="margin:0">Add the UTR or payment remarks – without them it shows in Accounts Payable as “No UTR” and is not counted yet.</span>');
+  $('#nePdSum').innerHTML = !ok ? `<b>Pending</b> – stays in the Day Book${vend ? ' with vendor ' + esc(vendorLabel(vend)) : ''}. <span class="note">Type the UTR or payment remarks once it is paid – it then goes to Accounts Payable.</span>`
+    : (amt ? `${fmtINR(amt)} will be marked <b>Done</b>${pc && prt ? ` = <b>${esc(pc)} ${fmtNum(toCur(amt, prt))}</b> at ${fmtNum(prt)}` : ''}${who}. ` : '') + '<span style="color:var(--ok)">It goes straight to Accounts Payable.</span>';
 }
 // "Already paid" in the entry window: who paid it – your bank (or you, for cash), another client or a vendor (as Received by in a receipt)
 let nePdWhoV = 'bank';
@@ -8376,17 +8375,18 @@ function nePdByFill(who, val = $('#nePdBy').value) {
     : who === 'vendor' ? [...new Set([...settings.vendors.map(v => v.code), $('#neVendor').value].filter(Boolean))].map(c => [c, vendorLabel(c)]) : [];
   el.innerHTML = '<option value="">Choose…</option>' + L.map(([v, t]) => `<option value="${esc(v)}">${esc(t)}</option>`).join('') + (who === 'bank' ? '' : QA_NEW(who));
   el.value = L.some(([v]) => v === val) ? val : ''; qaPrev.nePdBy = el.value; el.dataset.k = who + '|' + payer; el.classList.toggle('vTint', who === 'vendor');
-  $('#nePdByWrap').style.display = who === 'bank' ? 'none' : ''; $('#nePdByLbl').textContent = who === 'vendor' ? 'Vendor who paid it' : 'Client who paid it';
+  $('#nePdByWrap').style.display = who === 'bank' ? 'none' : ''; $('#nePdByLbl').textContent = who === 'vendor' ? 'Vendor who pays it' : 'Client who pays it';
   document.querySelectorAll('#nePdWho button').forEach(b => { const me = b.dataset.w === who; b.classList.toggle('primary', me); b.setAttribute('aria-pressed', me); });
 }
 // the currency of the paying client's account: their only currency (Settings → Clients), else the entry's currency, else ₹ only
 const nePdCurOf = c => { const k = coOf(c) || (neIsFx() ? neCurOf() : ''); return k && k !== 'INR' ? k : ''; };
 // the vendor who paid is the entry's vendor too (and the other way round), so both lists stay the same
 function nePdVendSync(code) {
-  const nv = $('#neVendor'); if (!code || nv.disabled || nv.value === code) return;
+  const nv = $('#neVendor'); if (nv.disabled || nv.value === code) return;
   if (![...nv.options].some(o => o.value === code)) neVendorOpts(code); else nv.value = code;
 }
-$('#nePdWho').addEventListener('click', e => { const w = e.target.dataset.w; if (!w || w === nePdWhoV) return; nePdByFill(w, w === 'vendor' ? $('#neVendor').value : ''); nePdSync(); if (w !== 'bank') $('#nePdBy').focus(); });
+$('#nePdWho').addEventListener('click', e => { const w = e.target.dataset.w; if (!w || w === nePdWhoV) return; const was = nePdWhoV === 'vendor' ? $('#nePdBy').value : $('#neVendor').value;
+  nePdByFill(w, w === 'vendor' ? was : ''); nePdVendSync(w === 'vendor' ? $('#nePdBy').value : ''); nePdSync(); if (w !== 'bank') $('#nePdBy').focus(); });
 $('#nePdBy').addEventListener('change', () => { if (nePdWhoV === 'vendor') nePdVendSync($('#nePdBy').value); nePdSync(); });
 $('#nePdToRate').addEventListener('input', nePdSync);
 $('#neVendor').addEventListener('change', () => { if (nePdWhoV === 'vendor' && $('#neVendor').value) nePdByFill('vendor', $('#neVendor').value); });
@@ -8445,7 +8445,6 @@ function neRcSync(prefill) {
   const byT = neRcWhoV === 'bank' ? '' : (v => !v ? ` · choose the ${neRcWhoV} who received it` : neRcWhoV === 'vendor' ? ` · received by vendor ${vendorLabel(v)}, who now holds it for you` : ` · received by ${v.slice(COL.length)}, whose account is charged the same`)($('#neRcBy').value);
   $('#neRcSum').innerHTML = amt ? `<span style="color:var(--ok)">${esc(c || 'Client')} is credited <b>${fmtINR(amt)}</b> in Accounts Receivable</span>${cAmt ? ` and charged ${fmtINR(cAmt)} collection commission (your last rate for ${esc(mode)})` : ''}${esc(byT)}.` : 'Enter the amount received.';
 }
-$('#nePdOn').addEventListener('change', nePdSync);
 ['#nePdVia', '#nePdComp'].forEach(s => $(s).addEventListener('change', nePdSync));
 ['#nePdRef', '#nePdNote', '#nePdRate'].forEach(s => $(s).addEventListener('input', nePdSync));
 $('#neRcOn').addEventListener('change', () => neRcSync(false));
@@ -8458,7 +8457,7 @@ $('#nePay').addEventListener('change', () => { $('#nePdVia').value = $('#nePay')
 // read both sections; false = something is missing (a message was shown)
 function neSectRead(client) {
   const out = { pd: null, rc: null };
-  if ($('#nePdOn').checked && $('#nePdWrap').style.display !== 'none') {
+  if ($('#nePdWrap').style.display !== 'none' && ($('#nePdRef').value.trim() || $('#nePdNote').value.trim())) { // paid: it has a UTR or payment remarks
     const d = $('#nePdDate').value;
     if (!d) { $('#nePdDate').focus(); toast('Choose the Paid on date'); return false; }
     if (d > todayISO()) { $('#nePdDate').focus(); toast('Paid on is in the future – please check'); return false; }

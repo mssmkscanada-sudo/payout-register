@@ -894,6 +894,10 @@
       <button id="rpMake2" class="primary" style="white-space:nowrap" title="The report is listed in Settings → Report files" aria-label="Make report">+ <span class="rpMk">Make </span>report…</button>
       <button id="rpHelpBtn" title="What this tab shows" aria-label="Help" aria-expanded="false" aria-controls="rpHelp">?</button>
     </div>
+    <div class="srchBar" id="rptSrch">
+      <div class="srchBox"><input id="rptSearch" placeholder="Search name, order no., UTR, amount, date…" aria-label="Search this report" autocomplete="off" spellcheck="false" title="Words in any order, e.g. ravi 50000 or 05-12. Searches the tab you are on; lines that do not match are hidden on the screen only (PDF, Excel and messages keep everything). Press / to come here, Esc to clear."><button type="button" class="srchX" title="Clear the search (Esc)" aria-label="Clear the search" hidden>✕</button></div>
+      <span class="note" id="rptNote" hidden></span>
+    </div>
     <div class="note helpBox" id="rpHelp" hidden>
       <div data-h="cs" id="csHint"></div>
       <div data-h="rc">Choose a client and a month to reconcile their account: the balance at the start and end of the month, and every entry of that month in one place – work still to be paid, payments without a UTR, paid entries (Accounts Payable), receipts to verify and verified (Accounts Receivable), and money paid back. Click <b>Open</b> on a line to finish it. INTERNAL – shows vendors and commission.</div>
@@ -2924,7 +2928,7 @@ const RP_F = ['#rpKind', '#rpVendor', '#rpClientF', '#rpDate'];
 function srClear(box) { (box === '#ar' ? AR_F : box === '#rp' ? RP_F : REG_F).forEach(s => { $(s).value = ''; delete $(s).dataset.want; }); if (box === '#ar') renderReceivable(); else if (box === '#rp') renderFiles(); else renderRegister(); }
 document.addEventListener('click', e => { const b = e.target.closest('.srchAll'); if (b) srClear(b.dataset.box); });
 $('#regClear').addEventListener('click', () => srClear('#reg')); $('#arClear').addEventListener('click', () => srClear('#ar')); $('#rpClear').addEventListener('click', () => srClear('#rp'));
-[['#search', () => renderRegister()], ['#arSearch', () => renderReceivable()], ['#rpSearch', () => renderFiles()]].forEach(([s, draw]) => {
+[['#search', () => renderRegister()], ['#arSearch', () => renderReceivable()], ['#rpSearch', () => renderFiles()], ['#rptSearch', () => rpRender()]].forEach(([s, draw]) => {
   const i = $(s), empty = () => { i.value = ''; clearTimeout(i._t); draw(); i.focus(); };
   i.addEventListener('input', () => { clearTimeout(i._t); i._t = setTimeout(draw, 120); });
   i.addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); if (i.value) empty(); else i.blur(); } });
@@ -2933,7 +2937,7 @@ $('#regClear').addEventListener('click', () => srClear('#reg')); $('#arClear').a
 // the / key goes to the search box of the page
 document.addEventListener('keydown', e => {
   if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented || e.target.closest?.('input, textarea, select, [contenteditable]') || document.querySelector('dialog[open]') || calcIsOpen()) return;
-  const i = ['#search', '#arSearch', '#rpSearch'].map(s => $(s)).find(x => x.offsetParent); if (i) { e.preventDefault(); i.focus(); i.select(); }
+  const i = ['#search', '#arSearch', '#rpSearch', '#rptSearch'].map(s => $(s)).find(x => x.offsetParent); if (i) { e.preventDefault(); i.focus(); i.select(); }
 });
 
 // ---------- Accounts Payable: one line per confirmed payment (full, part, or a reversal when it came back) ----------
@@ -5433,6 +5437,23 @@ $('#rcPdf').addEventListener('click', () => {
   const R = rcRows(), n = v => typeof v === 'number' ? v.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : v;
   printList({ title: 'Account reconciliation – INTERNAL (not for clients or vendors)', client: rcLast.c, from: rcLast.from, to: rcLast.to, file: rcName(), right: [5, 6], head: R.head, body: R.body.map(r => r.map(n)), bold: R.bold });
 });
+// ----- Reports: one search box for every tab. Lines that do not match are hidden on the screen only; PDF, Excel, CSV and messages keep everything -----
+const RP_BOX = { cs: ['#csView', '#csPend'], rc: ['#rcOut'], cr: ['#crWrap'], pl: ['#plOut'] }, RP_DRAW = { cs: 'renderStatement', rc: 'renderRecon', cr: 'renderCurReport', pl: 'renderPL' };
+function rpRender() { ({ cs: renderStatement, rc: renderRecon, cr: renderCurReport, pl: renderPL })[rpTab](); }
+function rpFilter() {
+  const q = $('#rptSearch').value, S = srch(q); $('#rptSrch .srchX').hidden = !q;
+  let n = 0, all = 0;
+  RP_BOX[rpTab].forEach(s => $(s).querySelectorAll('tbody tr').forEach(tr => {
+    if (tr.classList.contains('bd') || !tr.textContent.trim()) return; // opening and closing lines of a statement always stay
+    all++; const t = tr.textContent;
+    const ok = !S || S.hit({ t: [t], a: [...t.matchAll(/-?([\d,]+\.\d{2})\b/g)].map(x => x[1].replace(/,/g, '')),
+      d: [...t.matchAll(/\b(\d{1,2})[- ](\d{1,2}|[A-Z][a-z]{2})[- ](\d{4})\b/g)].map(([, d, m, y]) => `${y}-${String(isNaN(m) ? MONTHS.indexOf(m) + 1 : +m).padStart(2, '0')}-${d.padStart(2, '0')}`) });
+    tr.style.display = ok ? '' : 'none'; if (ok) { n++; if (S) S.mark(tr); }
+  }));
+  $('#rptNote').hidden = !S; $('#rptNote').textContent = !S ? '' : n ? `${n} of ${all} line${all === 1 ? '' : 's'}` : `Nothing found for “${q.trim()}”`;
+}
+// after a tab is drawn again, the search is applied to it
+Object.entries(RP_DRAW).forEach(([k, f]) => { const fn = window[f]; window[f] = function (...a) { const r = fn.apply(this, a); if (rpTab === k) rpFilter(); return r; }; });
 // Reports tabs: statements, currency report, profit & loss – the page opens on the statements
 let rpTab = 'cs', rpGo = '';
 function rpShow(t) {
@@ -5440,6 +5461,7 @@ function rpShow(t) {
   document.querySelectorAll('#rpTabs button').forEach(b => b.classList.toggle('on', b.dataset.t === rpTab));
   document.querySelectorAll('[data-rpt]').forEach(d => { d.style.display = d.dataset.rpt === rpTab ? '' : 'none'; });
   document.querySelectorAll('#rpHelp [data-h]').forEach(d => { d.style.display = d.dataset.h === rpTab ? '' : 'none'; });
+  if (t) rpRender(); // the search box is shared: the tab is drawn with it
   pageFit();
 }
 $('#rpTabs').addEventListener('click', e => { if (e.target.dataset.t) rpShow(e.target.dataset.t); });

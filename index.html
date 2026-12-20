@@ -912,7 +912,7 @@
   <section data-page="reports">
     <div class="toolbar arBar" id="rpTop" style="margin-top:4px">
       <h2 style="margin:0 8px 0 0">Reports</h2>
-      <div class="seg pgTabs" id="rpTabs"><button data-t="cs">Statements</button><button data-t="rc">Reconcile</button><button data-t="cr">Currency report</button><button data-t="pl">Profit &amp; Loss</button></div>
+      <div class="seg pgTabs" id="rpTabs"><button data-t="cs">Statements</button><button data-t="si">Recorded statements</button><button data-t="rc">Reconcile</button><button data-t="cr">Currency report</button><button data-t="pl">Profit &amp; Loss</button></div>
       <span class="grow"></span>
       <button id="rpMake2" class="primary" style="white-space:nowrap" title="The report is listed in Settings → Report files" aria-label="Make report">+ <span class="rpMk">Make </span>report…</button>
       <button id="rpHelpBtn" title="What this tab shows" aria-label="Help" aria-expanded="false" aria-controls="rpHelp">?</button>
@@ -923,6 +923,7 @@
     </div>
     <div class="note helpBox" id="rpHelp" hidden>
       <div data-h="cs" id="csHint"></div>
+      <div data-h="si">Every statement recorded as sent, newest first. <b>Open</b> shows it again exactly as issued on the Statements tab; <b>PDF</b> downloads it again.</div>
       <div data-h="rc">Choose a client and a month to reconcile their account: the balance at the start and end of the month, and every entry of that month in one place – work still to be paid, payments without a UTR, paid entries (Accounts Payable), receipts to verify and verified (Accounts Receivable), and money paid back. Click <b>Open</b> on a line to finish it. INTERNAL – shows vendors and commission.</div>
       <div data-h="cr">Every client in ₹ and in each currency they deal in, for the dates chosen here. Each payment is at its own rate. INTERNAL – not for clients or vendors.</div>
       <div data-h="pl">You act as an agent: money paid out for clients is not income. Income is the commission earned (on payouts and collections) and the rate difference; the cost is the commission to vendors. Click a client or vendor in the summary to see them on their own. INTERNAL.</div>
@@ -953,6 +954,18 @@
       <div id="peWarn" hidden></div>
       <input type="range" id="csBar" min="0" max="0" value="0" hidden title="Slide to see the rest of the statement" aria-label="Scroll the statement sideways">
       <div id="csView"></div>
+    </div>
+
+    <div data-rpt="si">
+      <div class="toolbar arBar oneLine">
+        <div class="seg" id="siSide"><button data-s="c">Clients</button><button data-s="v">Vendors</button></div>
+        <select id="siWho" title="Client / vendor" aria-label="Client or vendor"></select>
+        <span class="note" id="siCount"></span>
+      </div>
+      <div class="tablewrap" id="siOut"><table>
+        <thead><tr><th id="siWhoH">Client</th><th>No.</th><th>From</th><th>To</th><th>Issued on</th><th class="num">Closing balance</th><th>Sent as</th><th>By</th><th></th></tr></thead>
+        <tbody id="siRows"></tbody></table>
+        <div class="empty" id="siEmpty">No statement recorded yet. A statement is recorded when you answer Yes to “Are you sending this?” after its PDF, Excel or WhatsApp, or with Already issued… on the Statements tab.</div></div>
     </div>
 
     <div data-rpt="rc">
@@ -5341,7 +5354,7 @@ function exportReport(p, kind) {
   }
   p.downloadedAt = new Date().toISOString(); save(); renderFiles();
 }
-function renderReports() { renderStatement(); renderRecon(); renderPL(); renderFiles(); rpShow(); } // the files too: their list of clients is also used by + Make report…
+function renderReports() { renderStatement(); renderSiList(); renderRecon(); renderPL(); renderFiles(); rpShow(); } // the files too: their list of clients is also used by + Make report…
 // Settings → Report files
 function renderFiles() {
   const fv = $('#rpVendor').value, fd = $('#rpDate').value;
@@ -5790,8 +5803,8 @@ $('#reSave').addEventListener('click', async () => {
   toast(`${all.length} receipt${all.length === 1 ? '' : 's'} changed – ${what.join(' · ')}`);
 });
 // ----- Reports: one search box for every tab. Lines that do not match are hidden on the screen only; PDF, Excel, CSV and messages keep everything -----
-const RP_BOX = { cs: ['#csView', '#csPend'], rc: ['#rcOut'], cr: ['#crWrap'], pl: ['#plOut'] }, RP_DRAW = { cs: 'renderStatement', rc: 'renderRecon', cr: 'renderCurReport', pl: 'renderPL' };
-function rpRender() { ({ cs: renderStatement, rc: renderRecon, cr: renderCurReport, pl: renderPL })[rpTab](); }
+const RP_BOX = { cs: ['#csView', '#csPend'], si: ['#siOut'], rc: ['#rcOut'], cr: ['#crWrap'], pl: ['#plOut'] }, RP_DRAW = { cs: 'renderStatement', si: 'renderSiList', rc: 'renderRecon', cr: 'renderCurReport', pl: 'renderPL' };
+function rpRender() { ({ cs: renderStatement, si: renderSiList, rc: renderRecon, cr: renderCurReport, pl: renderPL })[rpTab](); }
 function rpFilter() {
   const q = $('#rptSearch').value, S = srch(q); $('#rptSrch .srchX').hidden = !q;
   let n = 0, all = 0;
@@ -5806,6 +5819,30 @@ function rpFilter() {
 }
 // after a tab is drawn again, the search is applied to it
 Object.entries(RP_DRAW).forEach(([k, f]) => { const fn = window[f]; window[f] = function (...a) { const r = fn.apply(this, a); if (rpTab === k) rpFilter(); return r; }; });
+// ----- Reports → Recorded statements: every statement recorded as sent, for all clients (or vendors), to open or download again -----
+function renderSiList() {
+  const vs = settings.siSide === 'v', K = vs ? 'vStmts' : 'stmts', who = Object.keys(settings[K] || {}).filter(c => siList(c, vs).length).sort((a, b) => a.localeCompare(b));
+  document.querySelectorAll('#siSide button').forEach(b => b.classList.toggle('on', (b.dataset.s === 'v') === vs));
+  const want = $('#siWho').dataset.side === (vs ? 'v' : 'c') ? $('#siWho').value : '';
+  $('#siWho').innerHTML = `<option value="">All ${vs ? 'vendors' : 'clients'}</option>` + who.map(c => `<option value="${esc(c)}">${esc(vs ? vendorLabel(c) : c)}</option>`).join('');
+  $('#siWho').value = who.includes(want) ? want : ''; $('#siWho').dataset.side = vs ? 'v' : 'c'; $('#siWhoH').textContent = vs ? 'Vendor' : 'Client';
+  const c0 = $('#siWho').value, L = (c0 ? [c0] : who).flatMap(c => siList(c, vs).map(x => ({ c, x }))).sort((a, b) => String(b.x.at).localeCompare(String(a.x.at)));
+  $('#siRows').innerHTML = L.map(({ c, x }) => { const co = !vs && coOf(c);
+    return `<tr data-c="${esc(c)}" data-id="${esc(x.id)}"><td><b>${esc(vs ? vendorLabel(c) : c)}</b></td><td>${x.no}</td><td>${ymdToDmy(x.from)}</td><td>${ymdToDmy(x.to)}${x.dt ? '<div class="note">by received date</div>' : ''}</td><td>${esc(fmtDateTime(x.at))}</td>
+      <td class="num">${siBal(x).filter((t, n, a) => !co || n || a.length === 1).map(esc).join('<br>')}</td><td>${esc((x.how || []).join(', '))}</td><td>${esc(x.by || '')}</td>
+      <td style="white-space:nowrap"><button class="siLOpen">Open</button> <button class="primary siLPdf">PDF</button></td></tr>`; }).join('');
+  $('#siEmpty').style.display = L.length ? 'none' : 'block'; $('#siCount').textContent = L.length ? `${L.length} statement${L.length === 1 ? '' : 's'}` : '';
+  $('#rpTabs [data-t="si"]').textContent = `Recorded statements (${who.reduce((n, c) => n + siList(c, vs).length, 0)})`;
+}
+$('#siSide').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; settings.siSide = b.dataset.s; save(); renderSiList(); });
+$('#siWho').addEventListener('change', renderSiList);
+$('#siRows').addEventListener('click', e => {
+  const b = e.target.closest('button'), tr = e.target.closest('tr'); if (!b || !tr) return;
+  const vs = settings.siSide === 'v', c = tr.dataset.c, x = siList(c, vs).find(y => y.id === tr.dataset.id); if (!x) return;
+  if (b.classList.contains('siLPdf')) { statementPdf(siView(c, x, vs)); if (!(x.how || []).includes('PDF')) { (x.how ||= []).push('PDF'); save(); } return; }
+  settings.csSide = vs ? 'v' : 'c'; if (vs) settings.csLastV = c; else settings.csLast = c; $('#csClient').dataset.side = ''; siOpen = { c, id: x.id }; peOn = false; save();
+  rpShow('cs');
+});
 // Reports tabs: statements, currency report, profit & loss – the page opens on the statements
 let rpTab = 'cs', rpGo = '';
 function rpShow(t) {

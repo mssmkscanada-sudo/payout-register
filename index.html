@@ -416,7 +416,7 @@
         <a href="#daybook" data-nav="daybook">Day Book</a>
         <a href="#cashbook" data-nav="cashbook">Cash Book</a>
         <a href="#ledger" data-nav="ledger">Ledger</a>
-        <a href="#testing" data-nav="testing">Testing</a>
+        <a href="#testing" data-nav="testing">Daily Entry</a>
       </div>
     </div>
     <div class="navGrp">
@@ -568,7 +568,7 @@
 
   <!-- quick entry on one form: Pay (→ Day Book, pending) or Receive (→ Accounts Receivable, to verify); every part stays on the screen -->
   <section data-page="testing">
-    <div class="toolbar"><h2 style="margin:0; font-size:18px">Testing</h2><span class="grow"></span>
+    <div class="toolbar"><h2 style="margin:0; font-size:18px">Daily Entry</h2><span class="grow"></span>
       <label id="tsPrWrap"><input type="checkbox" id="tsPr"> <b>Practice</b> <span id="tsPrTxt"></span></label></div>
     <div id="tsBox"></div>
   </section>
@@ -846,6 +846,7 @@
       <select id="fStatus"></select>
     </div>
     <div class="mBar" id="regMonths" role="group" aria-label="Months of this client" hidden></div>
+    <div id="dbRc" hidden></div>
     <div class="toolbar oneLine" id="selBar" style="display:none">
       <b id="assignInfo"></b>
       <button id="selClear" title="Untick all and show the filters again">Clear</button>
@@ -3191,7 +3192,7 @@ function payShow(t) {
   const tick = ent && !pay && !!document.querySelector('.sel:checked'); // ticked entries: their tools take the place of the filters
   document.querySelectorAll('#payTabs button, #lgTabs button').forEach(b => b.classList.toggle('on', b.dataset.t === payTab));
   show('#payTabs', pay); show('#lgTabs', led); show('#ledgerTop', led && !ent); show('#payBalBox', pay && payTab === 'bal'); show('#payPmBox', pay && payTab === 'pm');
-  show('#regSrch', ent); show('#regBar', ent && !tick); show('#regMonths', ent && !tick); show('#selBar', tick); show('#payStats', ent); show('#payWrap', ent && pay); show('#regWrap', ent && !pay); show('#regNote', ent);
+  show('#regSrch', ent); show('#regBar', ent && !tick); show('#regMonths', ent && !tick); show('#selBar', tick); dbRcDraw(mode === 'daybook' && ent && !tick); show('#payStats', ent); show('#payWrap', ent && pay); show('#regWrap', ent && !pay); show('#regNote', ent);
   apShow(); if (pay && payTab === 'pm') renderPm(); pageFit();
 }
 // ----- Accounts Payable → Payments: money paid to vendors, received back from them, and what they collected for you – like the receipts in Accounts Receivable. The period is the page's (by date paid) -----
@@ -3226,6 +3227,18 @@ function renderPm() {
 ['#pmVendor', '#pmMode', '#pmType'].forEach(s => $(s).addEventListener('change', () => { $('#pmVendor').dataset.set = '1'; renderPm(); }));
 $('#pmRows').addEventListener('click', e => { if (!e.target.classList.contains('pmEdit')) return; const m = money.find(x => x.id === e.target.closest('tr').dataset.id); if (m) openMoney(m.kind === 'in' ? 'in' : 'out', m); });
 $('#pmAdd').addEventListener('click', () => { openMoney('out'); const v = $('#pmVendor').value; if (v && $('#mnDlg').open) { $('#mnParty').value = v; $('#mnParty').dispatchEvent(new Event('change')); } });
+// ----- Day Book: receipts still to verify (from Daily Entry, the entry window or Accounts Receivable). Verify = counted in Accounts Receivable, ledgers and reports -----
+function dbRcDraw(on) {
+  const box = $('#dbRc'), c = $('#fClient').value, L = on ? money.filter(m => m.kind === 'in' && !verified(m) && (!c || m.party === c)).sort((a, b) => a.on.localeCompare(b.on)) : [];
+  box.hidden = !L.length; if (!L.length) { box.innerHTML = ''; return; }
+  const was = box.querySelector('details')?.open ?? true, tot = r2(L.reduce((s, m) => s + m.amount, 0));
+  box.innerHTML = `<details${was ? ' open' : ''} class="card" style="margin:0 0 10px; padding:8px 12px; background:#fff8e6"><summary style="cursor:pointer"><b>Receipts to verify (${L.length}) · ${fmtINR(tot)}</b> <span class="note">– money received, not counted yet. Verify each one against your bank and it goes to Accounts Receivable, the client's ledger and reports.</span></summary>
+    <div class="tablewrap" style="margin-top:8px"><table><thead><tr><th>Received on</th><th>Client</th><th>Mode</th><th class="num">Amount ₹</th><th>Ref</th><th>Collected by</th><th>Note</th><th></th></tr></thead><tbody>${L.map(m => `<tr data-id="${esc(m.id)}"><td>${dowTag(m.on)}${ymdToDmy(m.on)}</td><td>${esc(m.party)}</td><td>${esc(m.mode === 'Other currency' ? m.cur || 'Other' : m.mode || 'E-Transfer')}${fxText(m) ? `<div class="note">${esc(fxText(m))}</div>` : ''}</td><td class="num"><b>${fmtINR(m.amount)}</b></td><td class="mono">${esc(m.ref || '')}</td><td>${esc(colWho(m))}</td><td>${esc(m.note || '')}</td><td style="white-space:nowrap"><button class="ok dbVer">Verify</button> <button class="dbEd">Edit</button></td></tr>`).join('')}</tbody></table></div></details>`;
+}
+$('#dbRc').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return; const m = money.find(x => x.id === b.closest('tr')?.dataset.id); if (!m) return;
+  if (b.classList.contains('dbVer')) verifyReceipts([m]); else if (b.classList.contains('dbEd')) openMoney('in', m);
+});
 // what differs between the three pages that share this section
 function regLayout() {
   const day = mode === 'daybook', pay = mode === 'payable';
@@ -3475,7 +3488,7 @@ document.addEventListener('keydown', e => {
 emBox.addEventListener('mousedown', e => e.preventDefault()); // the box keeps the cursor
 emBox.addEventListener('click', e => { const d = e.target.closest('[data-i]'); if (d) emPick(+d.dataset.i); });
 
-// ---------- Testing page: one form, every part stays on the screen ----------
+// ---------- Daily Entry page (was Testing): one form, every part stays on the screen ----------
 // Pay = a pending Day Book entry (the note is its name); Receive = a receipt to verify. Practice: nothing is saved (settings.tsReal turns it off)
 const tsNew = () => ({ kind: '', c: '', isNew: false, on: '', cur: '', inInr: false, amt: '', rate: '', got: null, cc: '', cr: '', cInv: false, cv: null, cMore: false, v: null, note: '', more: false, add: false, find: '', miss: [] });
 let ts = tsNew(), tsLast = null, tsKeepC = false; // tsLast: the last thing saved, for Undo; tsKeepC: keep the client for the next entry
@@ -3575,9 +3588,9 @@ function tsSync() {
     ['Vendor', pay && ts.v !== null && (ts.v ? vendorLabel(ts.v) : 'No vendor yet')], ['Note', ts.note.trim()]].filter(r => r[1]);
   const open = tsOpen();
   let where = '';
-  if (pay) where = 'Goes to the Day Book as pending. Add the bank details there later.';
+  if (pay) where = 'Goes to the Day Book as pending. Add the bank details there later; when its status is Done it goes to Accounts Payable, the ledgers and reports.';
   else if (rec) { const m = ts.c && !tsAmtErr() ? tsReceipt() : null, K = m && fxOf(m)?.cur, cm = m && (m.cc ? `${fmtNum(m.cc.qty)} ${K}` : m.cComm ? fmtINR(m.cComm) : '');
-    where = m ? `Goes to Accounts Receivable, to verify, as ${esc(m.mode)}.${cm ? ` Your commission: ${esc(cm)}.` : ' No commission is saved for this client’s receipts yet – add it there with Edit.'}` : 'Goes to Accounts Receivable, to verify.'; }
+    where = m ? `Goes to the Day Book under Receipts to verify; once verified it counts in Accounts Receivable, as ${esc(m.mode)}.${cm ? ` Your commission: ${esc(cm)}.` : ' No commission is saved for this client’s receipts yet – add it there with Edit.'}` : 'Goes to the Day Book under Receipts to verify; once verified it counts in Accounts Receivable.'; }
   else where = 'Choose Pay or Receive to start.';
   side.innerHTML = (tsLast ? `<div class="tsDone${tsLast.pr ? ' pr' : ''}" role="status"><span><b>${tsLast.pr ? 'Practice only – not saved:' : 'Saved:'}</b> ${esc(tsLast.txt)}${tsLast.more ? `<br><span class="note">${esc(tsLast.more)}</span>` : ''}</span>${tsLast.pr ? '' : '<button type="button" data-a="undo">Undo</button>'}</div>` : '') +
     `<div class="tsSum"><h3>Summary</h3>${rows.length ? `<dl>${rows.map(([l, v]) => `<dt>${l}</dt><dd>${esc(v)}</dd>`).join('')}</dl>` : '<p class="note" style="margin:0">Nothing chosen yet.</p>'}
@@ -3599,7 +3612,7 @@ function tsClient(c, isNew) { if (c !== ts.c) { ts.c = c; ts.cur = ''; tsSetCur(
 function tsAfter() { const o = ts; ts = tsNew(); ts.kind = o.kind; ts.on = o.on; if (tsKeepC) Object.assign(ts, { c: o.c, isNew: o.isNew && !settings.clients.includes(o.c), cur: o.cur, rate: o.rate, inInr: o.inInr }); }
 function tsReceipt() { // as the receipt window would save it: the client's and vendor's last commission, the bank of that currency
   const x = tsAmt(), cur = ts.cur, mode = cur === 'USDT' ? 'USDT' : 'E-Transfer', c = ts.c, K = settings.rcHow?.[c]?.[cur], zero = { rate: 0, type: 'pct' };
-  const m = { id: 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), kind: 'in', party: c, on: ts.on, amount: x.inr, mode, ref: '', note: ts.note.trim(), by: settings.me || '', at: new Date().toISOString(), unverified: true, source: 'Testing page' };
+  const m = { id: 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), kind: 'in', party: c, on: ts.on, amount: x.inr, mode, ref: '', note: ts.note.trim(), by: settings.me || '', at: new Date().toISOString(), unverified: true, source: 'Daily Entry' };
   if (cur === 'USDT') { m.usdt = x.q; m.usdtRate = x.rt; } else if (cur !== 'INR') { m.cur = cur; m.fxQty = x.q; m.fxRate = x.rt; }
   if (x.none) m.noRate = x.rt; // the rate only values it in ₹; the note goes once another rate is entered
   const inCur = cur !== 'INR' && K && K.how !== 'rate' && +K.rate, cc = inCur ? zero : collRate('collRates', c, mode) || zero;
@@ -3618,13 +3631,13 @@ function tsSave() {
   if (fx && !x.none) { if (cur === 'USDT') settings.lastUsdtRate = x.rt; else (settings.fxRates ||= {})[cur] = x.rt; }
   if (pay) {
     o = { id: crypto.randomUUID(), client: ts.c, workReceivedOn: ymdToDmy(ts.on), sno: nextSno(), orderNumber: takeOrder(ts.c, ts.on), name, accountNumber: '', ifsc: '', payMode: 'bank', upi: '', amount: x.inr, priority: '', remarks: '', doneBy: '', doneOn: '', utr: '',
-      source: 'Testing page', importedAt: new Date().toISOString(), history: [] };
+      source: 'Daily Entry', importedAt: new Date().toISOString(), history: [] };
     if (fx) Object.assign(o, { cur, fxAmt: x.q, fxRate: x.rt, vRate: x.rt });
     if (ts.got !== null) o.gotBy = ts.got; const cv = tsConv(); if (cv) o.conv = cv;
     derive(o); if (ts.v) assignVendor([o], ts.v, todayISO());
     o.addedAt = new Date().toISOString(); o.addedBy = settings.me || ''; data.push(o); settings.lastSno = parseInt(o.sno);
     more = [o.orderNumber && `Order ${o.orderNumber}`, 'in the Day Book, pending – add the bank details there'].filter(Boolean).join(' · ');
-  } else { o = tsReceipt(); money.push(o); more = 'in Accounts Receivable, to verify'; }
+  } else { o = tsReceipt(); money.push(o); more = 'in the Day Book under Receipts to verify – Verify it there and it goes to Accounts Receivable'; }
   acMemo = null; save();
   // only the settings this entry changed (order numbers, rates, a new client) go back with Undo
   // (one by one inside a group: this client's order number goes back even when another client's changed since)

@@ -3490,7 +3490,7 @@ emBox.addEventListener('click', e => { const d = e.target.closest('[data-i]'); i
 
 // ---------- Daily Entry page (was Testing): one form, every part stays on the screen ----------
 // Pay = a pending Day Book entry (the note is its name); Receive = a receipt to verify. Practice: nothing is saved (settings.tsReal turns it off)
-const tsNew = () => ({ kind: '', c: '', isNew: false, on: '', cur: '', inInr: false, amt: '', rate: '', got: null, cc: '', cr: '', cInv: false, cv: null, cMore: false, v: null, note: '', more: false, add: false, find: '', miss: [] });
+const tsNew = () => ({ kind: '', c: '', isNew: false, on: todayISO(), cur: '', inInr: false, amt: '', rate: '', got: '', cc: '', cr: '', cInv: false, cv: null, cMore: false, v: null, note: '', more: false, add: false, find: '', miss: [] });
 let ts = tsNew(), tsLast = null, tsKeepC = false; // tsLast: the last thing saved, for Undo; tsKeepC: keep the client for the next entry
 const TS_STEPS = ['kind', 'c', 'on', 'amt', 'got', 'conv', 'v', 'note']; // who collected the converted amount is no longer asked (you)
 const tsRate = cur => +(cur === 'USDT' ? settings.lastUsdtRate : settings.fxRates?.[cur]) || '';

@@ -3539,9 +3539,11 @@ const tsOpen = () => TS_STEPS.filter(k => tsNeeds(k) && !tsHas(k));
 const tsName = k => ({ kind: 'Pay or Receive', c: 'Client', on: 'Date', amt: 'Amount', got: 'Collected by', conv: 'Conversion rate', cv: 'Converted amount collected by', v: 'Vendor', note: 'Note' })[k];
 const tsAmtTxt = () => { const x = tsAmt(); return ts.cur === 'INR' ? `INR ${fmtNum(x.inr)}` : x.none ? `${ts.cur} ${fmtNum(x.q)}` : `${ts.cur} ${fmtNum(x.q)} @ ${fmtNum(x.rt)} = ${fmtINR(x.inr)}`; };
 const tsTotal = () => { const x = tsAmt(); return ts.cur === 'INR' || !x.none ? fmtINR(x.inr) : `${ts.cur} ${fmtNum(x.q)}`; }; // amount × rate, or the amount itself with no rate
-const tsWho = v => v ? vendorLabel(v) : 'Me';
+const TS_ME = '\u0001me'; // Which vendor will pay? → Me: you pay it yourself (own company), no vendor
+const tsWho = v => v && v !== TS_ME ? vendorLabel(v) : 'Me';
+const tsVTxt = () => ts.v === TS_ME ? 'Paid by me' : ts.v ? vendorLabel(ts.v) : 'No vendor yet';
 const tsConvTxt = () => { const v = tsConv(); return v ? `${v.cur} ${fmtNum(v.amt)} (${convRate(v)})` : ''; };
-const tsSumTxt = () => [ts.kind === 'pay' ? 'Pay' : 'Receive', ts.c, ymdToDmy(ts.on), tsAmtTxt(), ts.got !== null && `Collected by ${tsWho(ts.got)}`, tsConv() && `Converted to ${tsConvTxt()}`, ts.kind === 'pay' && (ts.v ? vendorLabel(ts.v) : 'No vendor yet'), ts.note.trim()].filter(Boolean).join(' · ');
+const tsSumTxt = () => [ts.kind === 'pay' ? 'Pay' : 'Receive', ts.c, ymdToDmy(ts.on), tsAmtTxt(), ts.got !== null && `Collected by ${tsWho(ts.got)}`, tsConv() && `Converted to ${tsConvTxt()}`, ts.kind === 'pay' && tsVTxt(), ts.note.trim()].filter(Boolean).join(' · ');
 function renderTs(force, next) {
   const pr = !settings.tsReal; $('#tsPr').checked = pr; $('#tsPrWrap').classList.toggle('on', pr); $('#tsPrTxt').textContent = pr ? 'on – nothing is saved' : 'off – entries are saved';
   if (!force && $('#tsBox').contains(document.activeElement) && document.activeElement.matches('input')) return; // typing: leave the box alone
@@ -3552,7 +3554,7 @@ function renderTs(force, next) {
   const s1 = `<div class="tsBig"><button type="button" data-a="pick" data-s="kind" data-v="pay" class="${pay ? 'on' : ''}" aria-pressed="${pay}">Pay<small>Work to pay for a client</small></button><button type="button" data-a="pick" data-s="kind" data-v="in" class="${rec ? 'on' : ''}" aria-pressed="${rec}">Receive<small>Money from a client</small></button></div>`;
   // 2 · client
   const L = settings.clients.filter(c => !ts.find || c.toLowerCase().includes(ts.find.toLowerCase()));
-  const s2 = `<div class="tsBtns c">${L.map(c => B('c', c, c, c === ts.c ? 'on' : '')).join('')}${ts.isNew && ts.c ? B('c', ts.c, ts.c + ' (new)', 'on') : ''}${pay ? '' : B('c', '', '+ New client', 'new', 'add')}</div>${!settings.clients.length && !rec ? '<p class="note">No clients yet – add them in Settings → Clients.</p>' : ''}
+  const s2 = `<div class="tsBtns c">${L.map(c => B('c', c, c, c === ts.c ? 'on' : '')).join('')}${ts.isNew && ts.c ? B('c', ts.c, ts.c + ' (new)', 'on') : ''}${B('c', '', '+ New client', 'new', 'add')}</div>${!settings.clients.length && !rec ? '<p class="note">No clients yet – add them in Settings → Clients.</p>' : ''}
     ${ts.add ? `<label class="f" for="tsNewC">New client name</label><div class="tsRow"><div><input id="tsNewC" autocomplete="off"></div><button type="button" class="primary" data-a="addOk" style="min-height:40px">Add</button></div>` : ''}`;
   const find = settings.clients.length > 20 ? `<span class="grow"></span><input id="tsFind" placeholder="Search client…" autocomplete="off" value="${esc(ts.find)}" aria-label="Search client">` : '';
   // 3 · date
@@ -3566,13 +3568,14 @@ function renderTs(force, next) {
     ${fx && !tsCo() ? `<div><label class="f" for="tsRt" style="margin-top:0">Rate ₹ per ${esc(ts.cur)}</label><input id="tsRt" class="big" type="number" inputmode="decimal" step="any" min="0" value="${esc(ts.rate)}" placeholder="${pay ? "today's rate" : '0 = no rate'}"></div>` : ''}</div>
     <div class="note" id="tsEq" aria-live="polite" style="margin-top:8px; min-height:18px; font-size:14px"></div>`;
   // 5 · who collected it, 6 · conversion currency and rate, 7 · who collected the converted amount, 8 · vendor (Pay only)
-  const who = (k, on) => `<div class="tsBtns v">${B(k, '', 'Me', on === '' ? 'on' : 'new')}${settings.vendors.map(v => B(k, v.code, vendorLabel(v.code), v.code === on ? 'on' : '')).join('')}</div>`;
+  const addV = (k, what) => `${ts.addV === k ? `<div class="tsRow" style="margin-top:10px"><div style="max-width:130px"><label class="f" for="tsNewVc" style="margin-top:0">Code</label><input id="tsNewVc" autocomplete="off" placeholder="e.g. V12"></div><div><label class="f" for="tsNewVn" style="margin-top:0">${what} name</label><input id="tsNewVn" autocomplete="off"></div><button type="button" class="primary" data-a="addVOk" data-s="${k}" style="min-height:40px; align-self:end">Add</button></div>` : ''}`;
+  const who = (k, on) => `<div class="tsBtns v">${B(k, '', 'Me', on === '' ? 'on' : 'new')}${settings.vendors.map(v => B(k, v.code, vendorLabel(v.code), v.code === on ? 'on' : '')).join('')}${B(k, '', '+ New collector', 'new', 'addV')}</div>${addV(k, 'Collector')}`;
   const s5 = who('got', ts.got);
   const all = [...new Set(['USDT', 'CAD', 'INR', ...curs().map(x => x.c)])].filter(c => c !== ts.cur), few = all.slice(0, 5), cs = ts.cMore ? all : ts.cc && !few.includes(ts.cc) ? [...few, ts.cc] : few, [cA, cB] = tsConvPair(), cHint = calcRateFor(cA, cB);
   const s6 = `<div class="tsBtns">${B('conv', '', 'No conversion', ts.cc ? 'new' : 'on')}${cs.map(c => B('conv', c, c, c === ts.cc ? 'on' : '')).join('')}${all.length > cs.length ? B('conv', '', 'Other…', 'new', 'cMore') : ''}</div>
     ${ts.cc ? `<div class="tsRow" style="margin-top:14px"><div><label class="f" for="tsCr" style="margin-top:0">Rate: 1 ${esc(cA)} = how many ${esc(cB)}? <button type="button" class="link" data-a="cFlip">type 1 ${esc(cB)} = ? ${esc(cA)} instead</button></label><input id="tsCr" class="big" type="number" inputmode="decimal" step="any" min="0" value="${esc(ts.cr)}" placeholder="${cHint ? 'about ' + esc(+cHint.toPrecision(5)) : 'rate'}"></div></div>
     <div class="note" id="tsCeq" aria-live="polite" style="margin-top:8px; min-height:18px; font-size:14px"></div>` : ''}`;
-  const s8 = `<div class="tsBtns v">${settings.vendors.map(v => B('v', v.code, vendorLabel(v.code), v.code === ts.v ? 'on' : '')).join('')}${B('v', '', 'No vendor yet', ts.v === '' ? 'on' : 'new')}</div>`;
+  const s8 = `<div class="tsBtns v">${B('v', TS_ME, 'Me', ts.v === TS_ME ? 'on' : 'new')}${settings.vendors.map(v => B('v', v.code, vendorLabel(v.code), v.code === ts.v ? 'on' : '')).join('')}${B('v', '', 'No vendor yet', ts.v === '' ? 'on' : 'new')}${B('v', '', '+ New vendor', 'new', 'addV')}</div>${addV('v', 'Vendor')}`;
   // last · note
   const sN = `<input id="tsNote" autocomplete="off" value="${esc(ts.note)}" placeholder="${rec ? 'Anything to remember' : 'Who is it for? It is used as the name'}" style="width:100%; font-size:17px; padding:10px 14px">`;
   $('#tsBox').innerHTML = `<div class="tsGrid"><div class="tsMain">${sec('kind', 1, 'Pay or Receive', s1)}${sec('c', 2, 'Client', s2, find)}${sec('on', 3, pay ? 'Work received on' : 'Received on', s3)}${sec('amt', 4, 'Currency and amount', s4)}${sec('got', 5, `Who collected the money?${pay ? ' (optional)' : ''}`, s5)}${sec('conv', 6, 'Conversion currency and rate', s6)}${pay ? sec('v', 7, 'Which vendor will pay?', s8) : ''}${sec('note', pay ? 8 : 7, rec ? 'Note (optional)' : 'Note – used as the name', sN)}</div><div class="tsSide" id="tsSide"></div></div>`;
@@ -3587,7 +3590,7 @@ function tsSync() {
   $('#tsBox').querySelectorAll('.tsSec').forEach(s => { const k = s.dataset.sec, ok = tsHas(k); s.classList.toggle('done', ok); s.classList.toggle('miss', !ok && ts.miss.includes(k)); });
   const rows = [['Type', ts.kind && (pay ? 'Pay' : 'Receive')], ['Client', ts.c && ts.c + (ts.isNew ? ' (new)' : '')], ['Date', tsHas('on') && ymdToDmy(ts.on)], ['Amount', tsHas('amt') && (ts.cur === 'INR' ? tsAmtTxt() : `${ts.cur} ${fmtNum(x.q)}${x.none ? '' : ` × ${fmtNum(x.rt)}`}`)], [pay ? 'Total' : 'Total received', tsHas('amt') && tsTotal()],
     ['Collected by', ts.got !== null && tsWho(ts.got)], ['Total converted', tsConvTxt() || ts.cc],
-    ['Vendor', pay && ts.v !== null && (ts.v ? vendorLabel(ts.v) : 'No vendor yet')], ['Note', ts.note.trim()]].filter(r => r[1]);
+    ['Vendor', pay && ts.v !== null && tsVTxt()], ['Note', ts.note.trim()]].filter(r => r[1]);
   const open = tsOpen();
   let where = '';
   if (pay) where = 'Goes to the Day Book as pending. Add the bank details there later; when its status is Done it goes to Accounts Payable, the ledgers and reports.';
@@ -3608,7 +3611,7 @@ function tsFocusNext() {
   (s || f)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); f?.focus({ preventScroll: true });
 }
 // a new value was chosen: on to the first part still open
-function tsGo() { ts.more = ts.add = false; ts.find = ''; renderTs(true, true); }
+function tsGo() { ts.more = ts.add = false; ts.addV = ''; ts.find = ''; renderTs(true, true); }
 function tsClient(c, isNew) { if (c !== ts.c) { ts.c = c; ts.cur = ''; tsSetCur(tsCurs()[0]); } ts.isNew = isNew; if (!ts.cur) tsSetCur(tsCurs()[0]); tsGo(); }
 // after saving: Pay / Receive and the date stay, the client too if asked
 function tsAfter() { const o = ts; ts = tsNew(); ts.kind = o.kind; ts.on = o.on; if (tsKeepC) Object.assign(ts, { c: o.c, isNew: o.isNew && !settings.clients.includes(o.c), cur: o.cur, rate: o.rate, inInr: o.inInr }); }
@@ -3636,7 +3639,7 @@ function tsSave() {
       source: 'Daily Entry', importedAt: new Date().toISOString(), history: [] };
     if (fx) Object.assign(o, { cur, fxAmt: x.q, fxRate: x.rt, vRate: x.rt });
     if (ts.got !== null) o.gotBy = ts.got; const cv = tsConv(); if (cv) o.conv = cv;
-    derive(o); if (ts.v) assignVendor([o], ts.v, todayISO());
+    if (ts.v === TS_ME) o.byMe = true; derive(o); if (ts.v && ts.v !== TS_ME) assignVendor([o], ts.v, todayISO());
     o.addedAt = new Date().toISOString(); o.addedBy = settings.me || ''; data.push(o); settings.lastSno = parseInt(o.sno);
     more = [o.orderNumber && `Order ${o.orderNumber}`, 'in the Day Book, pending – add the bank details there'].filter(Boolean).join(' · ');
   } else { o = tsReceipt(); money.push(o); more = 'in the Day Book under Receipts to verify – Verify it there and it goes to Accounts Receivable'; }
@@ -3661,6 +3664,13 @@ $('#tsBox').addEventListener('click', e => {
   else if (a === 'undo') tsUndo();
   else if (a === 'save') tsSave();
   else if (a === 'add') { ts.add = true; renderTs(true); $('#tsNewC').focus(); }
+  else if (a === 'addV') { ts.addV = s; renderTs(true); $('#tsNewVc').focus(); }
+  else if (a === 'addVOk') { // a new collector / vendor: saved in Settings → Vendors at once, and chosen
+    const code = $('#tsNewVc').value.trim(), name = $('#tsNewVn').value.trim(); if (!code) { $('#tsNewVc').focus(); return toast('Type a short code, e.g. V12'); }
+    const have = settings.vendors.find(x => x.code.toLowerCase() === code.toLowerCase() || (name && x.name.toLowerCase() === name.toLowerCase()));
+    if (!have) { settings.vendors.push({ code, name: name || code, phone: '' }); settings.vendors.sort((a, b) => a.code.localeCompare(b.code, undefined, { numeric: true })); save(); }
+    toast(have ? `${vendorLabel(have.code)} is already there – chosen` : `${vendorLabel(code)} added – set their commission in Settings → Vendors`);
+    ts[s] = have ? have.code : code; ts.addV = ''; tsGo(); }
   else if (a === 'addOk') {
     const n = $('#tsNewC').value.trim(); if (!n) { $('#tsNewC').focus(); return toast('Type the client name'); }
     const have = settings.clients.find(c => c.toLowerCase() === n.toLowerCase()); if (have) toast(`${have} is already a client – chosen`); tsClient(have || n, !have); }
@@ -3670,7 +3680,7 @@ $('#tsBox').addEventListener('click', e => {
   else if (a === 'cFlip') { const r = parseFloat(ts.cr); ts.cInv = !ts.cInv; ts.cr = r > 0 ? cRateFmt(1 / r) : ''; renderTs(true); $('#tsCr')?.focus(); }
   else if (a === 'flip') { const x = tsAmt(); if (x.none && x.q) return toast('Enter the rate first'); if (x.none) ts.rate = x.rt || ''; ts.amt = (ts.inInr ? x.q : x.inr) || ''; ts.inInr = !ts.inInr; renderTs(true); $('#tsAmt')?.focus(); }
   else if (a !== 'pick') return;
-  else if (s === 'kind') { if (ts.kind !== v) { ts.kind = v; ts.v = null; if (v === 'pay' && ts.isNew) { ts.c = ''; ts.isNew = false; } if (ts.c) { ts.cur = ''; tsSetCur(tsCurs()[0]); } } tsGo(); }
+  else if (s === 'kind') { if (ts.kind !== v) { ts.kind = v; ts.v = null; if (ts.c) { ts.cur = ''; tsSetCur(tsCurs()[0]); } } tsGo(); }
   else if (s === 'c') tsClient(v, false);
   else if (s === 'on') { ts.on = v; tsGo(); }
   else if (s === 'conv') { if (v !== ts.cc) tsSetConv(v); renderTs(true); (v ? $('#tsCr') : $('#tsBox [data-s="conv"].on'))?.focus({ preventScroll: true }); if (v) $('#tsCr').scrollIntoView({ block: 'center' }); }
@@ -3687,6 +3697,8 @@ $('#tsBox').addEventListener('change', e => { const t = e.target;
 $('#tsBox').addEventListener('keydown', e => { // Enter = on to the next part
   if (e.key !== 'Enter' || !e.target.matches('input') || e.target.type === 'checkbox') return; e.preventDefault(); const id = e.target.id;
   if (id === 'tsNewC') $('#tsBox [data-a="addOk"]')?.click();
+  else if (id === 'tsNewVc') $('#tsNewVn')?.focus();
+  else if (id === 'tsNewVn') $('#tsBox [data-a="addVOk"]')?.click();
   else if (id === 'tsNote') tsSave();
   else if (id === 'tsAmt' || id === 'tsRt') { const err = tsAmtErr(); if (err) { (err.startsWith('Enter the rate') ? $('#tsRt') : $('#tsAmt'))?.focus(); return toast(err); } tsFocusNext(); }
   else if (id === 'tsCr') { if (!tsConv() && !tsAmtErr()) return toast(`Enter the rate to convert ${ts.cur} to ${ts.cc}`); tsFocusNext(); }
@@ -3904,7 +3916,7 @@ function renderRegister() {
         ? `<span class="copy" data-copy="${remaining(r)}" title="Still to pay">${fmtINR(remaining(r))}</span><div class="note">balance of ${fmtINR(r.amount)}</div>${(u => { const okAmt = r2(paidSoFar(r) - u); return (okAmt ? `<div class="note">${fmtINR(okAmt)} paid – in <a href="#payable">Accounts Payable</a></div>` : '') + (u ? `<div class="note" style="color:var(--bad)">${fmtINR(u)} paid – needs UTR / remarks</div>` : ''); })(unconfirmed(r).reduce((s, ev) => s + (ev.amount ?? r.amount), 0))}`
         : coEnQ(r) != null ? `<b>${esc(fmtQ(r.cur, coEnQ(r)))}</b><div class="note">pay <span class="copy" data-copy="${r.amount}">${fmtINR(r.amount)}</span></div>` : `<span class="copy" data-copy="${r.amount}">${fmtINR(r.amount)}</span>`}${isFxEntry(r) && vRateOf(r) !== +r.fxRate ? `<div class="note">vendor rate ${fmtNum(vRateOf(r))} · vendor ${fmtINR(toVendor(r, r.amount))} · rate margin ${fmtINR(r2(r.amount - toVendor(r, r.amount)))}</div>` : ''}</td>
       <td class="num">${commCell(r)}</td>${rowRateCells(r)}
-      <td>${r.vendor ? esc(vendorLabel(r.vendor)) + (r.vendorOrder ? `<div class="mono" style="font-size:12px"><span class="copy" data-copy="${esc(r.vendorOrder)}">${esc(r.vendorOrder)}</span></div>` : '') + (r.sentOn ? `<div class="note">Sent ${esc(fmtDateTime(r.sentOn))}</div>` : '') : '<span class="note">—</span>'}${r.xferIn ? `<div class="note">Reassigned in ${esc(fmtDate(new Date(r.xferIn)))}${r.xferFromVendor ? ' from ' + esc(r.xferFromVendor) + (r.xferFromOrder ? ' (' + esc(r.xferFromOrder) + ')' : '') : ''}</div>` : ''}${r.backFrom && !r.vendor ? `<div class="note" style="color:var(--bad)">Not completed by ${esc(r.backFrom)} · ${esc(fmtDate(new Date(r.backOn)))}</div>` : ''}</td>
+      <td>${r.vendor ? esc(vendorLabel(r.vendor)) + (r.vendorOrder ? `<div class="mono" style="font-size:12px"><span class="copy" data-copy="${esc(r.vendorOrder)}">${esc(r.vendorOrder)}</span></div>` : '') + (r.sentOn ? `<div class="note">Sent ${esc(fmtDateTime(r.sentOn))}</div>` : '') : r.byMe ? '<span class="note">Me (paid by you)</span>' : '<span class="note">—</span>'}${r.xferIn ? `<div class="note">Reassigned in ${esc(fmtDate(new Date(r.xferIn)))}${r.xferFromVendor ? ' from ' + esc(r.xferFromVendor) + (r.xferFromOrder ? ' (' + esc(r.xferFromOrder) + ')' : '') : ''}</div>` : ''}${r.backFrom && !r.vendor ? `<div class="note" style="color:var(--bad)">Not completed by ${esc(r.backFrom)} · ${esc(fmtDate(new Date(r.backOn)))}</div>` : ''}</td>
       <td><span class="pill ${STATUS[st].cls}">${STATUS[st].label}</span>${p.map(x => `<span class="flag">${x}</span>`).join('')}
         ${needsUtr(r) ? `<div><span class="flag" style="margin:0">Awaiting UTR / remarks</span> <button class="ok addUtr" style="padding:2px 8px; font-size:12px">Add</button></div>` : ''}
         ${le && st !== 'done' ? `<div class="note">${esc(fmtDateTime(le.on))}${le.by ? ' · ' + esc(le.by) : ''}${(le.amount ?? r.amount) !== r.amount ? ' · ' + fmtINR(le.amount) : ''}${le.note ? ' · ' + esc(le.note) : ''}</div>` : ''}</td>

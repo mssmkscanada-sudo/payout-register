@@ -1076,7 +1076,7 @@
     <div data-art="rec">
     <div class="tablewrap" id="arRecWrap">
       <table>
-        <thead><tr><th>Date</th><th>Client</th><th>Mode</th><th>Foreign amount</th><th class="num">Amount ₹</th><th>Ref / Cheque / TxID</th><th>Collected by</th><th>Commission</th><th>Note</th><th>By</th><th>Verified</th><th></th></tr></thead>
+        <thead><tr><th>Date</th><th>Client</th><th>Mode</th><th>Foreign amount</th><th class="num">Amount</th><th>Ref / Cheque / TxID</th><th>Collected by</th><th>Commission</th><th>Note</th><th>By</th><th>Verified</th><th></th></tr></thead>
         <tbody id="arRows"></tbody>
         <tfoot id="arFoot"></tfoot>
       </table>
@@ -3231,9 +3231,9 @@ $('#pmAdd').addEventListener('click', () => { openMoney('out'); const v = $('#pm
 function dbRcDraw(on) {
   const box = $('#dbRc'), c = $('#fClient').value, L = on ? money.filter(m => m.kind === 'in' && !verified(m) && (!c || m.party === c)).sort((a, b) => a.on.localeCompare(b.on)) : [];
   box.hidden = !L.length; if (!L.length) { box.innerHTML = ''; return; }
-  const was = box.querySelector('details')?.open ?? true, tot = r2(L.reduce((s, m) => s + m.amount, 0));
-  box.innerHTML = `<details${was ? ' open' : ''} class="card" style="margin:0 0 10px; padding:8px 12px; background:#fff8e6"><summary style="cursor:pointer"><b>Receipts to verify (${L.length}) · ${fmtINR(tot)}</b> <span class="note">– money received, not counted yet. Verify each one against your bank and it goes to Accounts Receivable, the client's ledger and reports.</span></summary>
-    <div class="tablewrap" style="margin-top:8px"><table><thead><tr><th>Received on</th><th>Client</th><th>Mode</th><th class="num">Amount ₹</th><th>Ref</th><th>Collected by</th><th>Note</th><th></th></tr></thead><tbody>${L.map(m => `<tr data-id="${esc(m.id)}"><td>${dowTag(m.on)}${ymdToDmy(m.on)}</td><td>${esc(m.party)}</td><td>${esc(m.mode === 'Other currency' ? m.cur || 'Other' : m.mode || 'E-Transfer')}${fxText(m) ? `<div class="note">${esc(fxText(m))}</div>` : ''}</td><td class="num"><b>${fmtINR(m.amount)}</b></td><td class="mono">${esc(m.ref || '')}</td><td>${esc(colWho(m))}</td><td>${esc(m.note || '')}</td><td style="white-space:nowrap"><button class="ok dbVer">Verify</button> <button class="dbEd">Edit</button></td></tr>`).join('')}</tbody></table></div></details>`;
+  const was = box.querySelector('details')?.open ?? true;
+  box.innerHTML = `<details${was ? ' open' : ''} class="card" style="margin:0 0 10px; padding:8px 12px; background:#fff8e6"><summary style="cursor:pointer"><b>Receipts to verify (${L.length}) · ${esc(mixTot(L, m => m.amount, coRcQ))}</b> <span class="note">– money received, not counted yet. Verify each one against your bank and it goes to Accounts Receivable, the client's ledger and reports.</span></summary>
+    <div class="tablewrap" style="margin-top:8px"><table><thead><tr><th>Received on</th><th>Client</th><th>Mode</th><th class="num">Amount</th><th>Ref</th><th>Collected by</th><th>Note</th><th></th></tr></thead><tbody>${L.map(m => `<tr data-id="${esc(m.id)}"><td>${dowTag(m.on)}${ymdToDmy(m.on)}</td><td>${esc(m.party)}</td><td>${esc(m.mode === 'Other currency' ? m.cur || 'Other' : m.mode || 'E-Transfer')}${fxText(m) ? `<div class="note">${esc(fxText(m))}</div>` : ''}</td><td class="num"><b>${coRcQ(m) != null ? esc(fmtQ(coOf(m.party), coRcQ(m))) : fmtINR(m.amount)}</b></td><td class="mono">${esc(m.ref || '')}</td><td>${esc(colWho(m))}</td><td>${esc(m.note || '')}</td><td style="white-space:nowrap"><button class="ok dbVer">Verify</button> <button class="dbEd">Edit</button></td></tr>`).join('')}</tbody></table></div></details>`;
 }
 $('#dbRc').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return; const m = money.find(x => x.id === b.closest('tr')?.dataset.id); if (!m) return;
@@ -3515,11 +3515,14 @@ function tsConv() { // the converted amount, or null while something is missing
 }
 const convRate = v => `1 ${v.inv ? v.cur : v.from} = ${cRateFmt(v.rate)} ${v.inv ? v.from : v.cur}`;
 // for the lists of entries and receipts (your own screens only; not in statements, files or balances)
-const convNote = o => (o.noRate && o.noRate === +fxOf(o)?.rate ? `<div class="note">Received as ${esc(`${fxOf(o).cur} ${fmtNum(+fxOf(o).qty)}`)}, no rate</div>` : '') + (o.gotBy !== undefined ? `<div class="note">Collected by ${esc(o.gotBy ? vendorLabel(o.gotBy) : 'you')}</div>` : '') +
+const convNote = o => (o.noRate && !coOf(o.party) && o.noRate === +fxOf(o)?.rate ? `<div class="note">Received as ${esc(`${fxOf(o).cur} ${fmtNum(+fxOf(o).qty)}`)}, no rate</div>` : '') + (o.gotBy !== undefined ? `<div class="note">Collected by ${esc(o.gotBy ? vendorLabel(o.gotBy) : 'you')}</div>` : '') +
   (o.conv ? `<div class="note">${esc(`Converted ${o.conv.from} ${fmtNum(o.conv.q)} to ${o.conv.cur} ${fmtNum(o.conv.amt)} (${convRate(o.conv)})${o.conv.by ? `, collected by ${vendorLabel(o.conv.by)}` : ''}`)}</div>` : '');
 // the amount typed, in the currency and in ₹
+// a receipt from a "Deals only in CAD" client: kept in CAD, no rate asked (the books keep their own ₹ value, never shown for this client)
+const tsCo = () => ts.kind === 'in' && !!ts.cur && ts.cur !== 'INR' && coOf(ts.c) === ts.cur && lastRateOf(ts.cur) > 0;
 function tsAmt() {
   const a = parseFloat(ts.amt) || 0, rt = parseFloat(ts.rate) || 0; if (ts.cur === 'INR') return { inr: r2(a), q: 0, rt: 0 };
+  if (tsCo()) { const k = lastRateOf(ts.cur); return { inr: r2(a * k), q: a, rt: k, none: true, co: true }; }
   if (!rt && !ts.inInr && ts.kind !== 'pay') { const k = lastRateOf(ts.cur); return { inr: r2(a * k), q: a, rt: k, none: true }; } // rate 0 or empty: the money stays in its own currency; the books value it at the last ₹ rate
   return ts.inInr ? { inr: r2(a), q: rt ? r2(a / rt) : 0, rt } : { inr: rt ? r2(a * rt) : 0, q: a, rt };
 }
@@ -3559,8 +3562,8 @@ function renderTs(force, next) {
   const C = tsCurs(); if (!ts.cur) tsSetCur(C[0]);
   const mine = C.includes(ts.cur) ? C : [...C, ts.cur], rest = curs().map(x => x.c).filter(x => !mine.includes(x)), fx = ts.cur !== 'INR';
   const s4 = `<div class="tsBtns">${mine.map(c => B('amt', c, c, c === ts.cur ? 'on' : '', 'cur')).join('')}${coOf(ts.c) || !rest.length ? '' : ts.more ? rest.map(c => B('amt', c, c, 'new', 'cur')).join('') : B('amt', '', 'Other…', 'new', 'more')}</div>
-    <div class="tsRow" style="margin-top:14px"><div><label class="f" for="tsAmt" style="margin-top:0">Amount in ${fx && !ts.inInr ? esc(ts.cur) : '₹'}${fx ? ` <button type="button" class="link" data-a="flip">type in ${ts.inInr ? esc(ts.cur) : '₹'} instead</button>` : ''}</label><input id="tsAmt" class="big" type="number" inputmode="decimal" step="any" min="0" value="${esc(ts.amt)}"></div>
-    ${fx ? `<div><label class="f" for="tsRt" style="margin-top:0">Rate ₹ per ${esc(ts.cur)}</label><input id="tsRt" class="big" type="number" inputmode="decimal" step="any" min="0" value="${esc(ts.rate)}" placeholder="${pay ? "today's rate" : '0 = no rate'}"></div>` : ''}</div>
+    <div class="tsRow" style="margin-top:14px"><div><label class="f" for="tsAmt" style="margin-top:0">Amount in ${fx && (!ts.inInr || tsCo()) ? esc(ts.cur) : '₹'}${fx && !tsCo() ? ` <button type="button" class="link" data-a="flip">type in ${ts.inInr ? esc(ts.cur) : '₹'} instead</button>` : ''}</label><input id="tsAmt" class="big" type="number" inputmode="decimal" step="any" min="0" value="${esc(ts.amt)}"></div>
+    ${fx && !tsCo() ? `<div><label class="f" for="tsRt" style="margin-top:0">Rate ₹ per ${esc(ts.cur)}</label><input id="tsRt" class="big" type="number" inputmode="decimal" step="any" min="0" value="${esc(ts.rate)}" placeholder="${pay ? "today's rate" : '0 = no rate'}"></div>` : ''}</div>
     <div class="note" id="tsEq" aria-live="polite" style="margin-top:8px; min-height:18px; font-size:14px"></div>`;
   // 5 · who collected it, 6 · conversion currency and rate, 7 · who collected the converted amount, 8 · vendor (Pay only)
   const who = (k, on) => `<div class="tsBtns v">${B(k, '', 'Me', on === '' ? 'on' : 'new')}${settings.vendors.map(v => B(k, v.code, vendorLabel(v.code), v.code === on ? 'on' : '')).join('')}</div>`;
@@ -3579,7 +3582,7 @@ function renderTs(force, next) {
 function tsSync() {
   const e = $('#tsEq'), side = $('#tsSide'); if (!side) return; const pay = ts.kind === 'pay', rec = ts.kind === 'in', x = ts.cur ? tsAmt() : null, pr = !settings.tsReal;
   const tot = pay ? 'Total' : 'Total received', okAmt = x && (x.none ? x.q > 0 : x.inr > 0 && (ts.cur === 'INR' || x.q > 0));
-  if (e) e.innerHTML = !okAmt ? '' : `${tot}: <b class="tsTot">${esc(tsTotal())}</b><div class="note">${esc(ts.cur === 'INR' ? '' : x.none ? `No rate, so it stays in ${ts.cur}.${x.rt ? ` The books value it at the last rate, ₹${fmtNum(x.rt)}.` : ''}` : ts.inInr ? `${fmtINR(x.inr)} ÷ ${fmtNum(x.rt)} = ${ts.cur} ${fmtNum(x.q)}` : `${ts.cur} ${fmtNum(x.q)} × ${fmtNum(x.rt)}`)}</div>`;
+  if (e) e.innerHTML = !okAmt ? '' : `${tot}: <b class="tsTot">${esc(tsTotal())}</b><div class="note">${esc(ts.cur === 'INR' ? '' : x.co ? `${ts.c} deals only in ${ts.cur}, so it stays in ${ts.cur} – no ₹ rate needed.` : x.none ? `No rate, so it stays in ${ts.cur}.${x.rt ? ` The books value it at the last rate, ₹${fmtNum(x.rt)}.` : ''}` : ts.inInr ? `${fmtINR(x.inr)} ÷ ${fmtNum(x.rt)} = ${ts.cur} ${fmtNum(x.q)}` : `${ts.cur} ${fmtNum(x.q)} × ${fmtNum(x.rt)}`)}</div>`;
   const ce = $('#tsCeq'), cv = tsConv(); if (ce) ce.innerHTML = cv ? `Total converted: <b class="tsTot">${esc(`${cv.cur} ${fmtNum(cv.amt)}`)}</b><div class="note">${esc(`${cv.from} ${fmtNum(cv.q)} ${cv.inv ? '÷' : '×'} ${cRateFmt(cv.rate)}`)}</div>` : '';
   $('#tsBox').querySelectorAll('.tsSec').forEach(s => { const k = s.dataset.sec, ok = tsHas(k); s.classList.toggle('done', ok); s.classList.toggle('miss', !ok && ts.miss.includes(k)); });
   const rows = [['Type', ts.kind && (pay ? 'Pay' : 'Receive')], ['Client', ts.c && ts.c + (ts.isNew ? ' (new)' : '')], ['Date', tsHas('on') && ymdToDmy(ts.on)], ['Amount', tsHas('amt') && (ts.cur === 'INR' ? tsAmtTxt() : `${ts.cur} ${fmtNum(x.q)}${x.none ? '' : ` × ${fmtNum(x.rt)}`}`)], [pay ? 'Total' : 'Total received', tsHas('amt') && tsTotal()],
@@ -3613,7 +3616,7 @@ function tsReceipt() { // as the receipt window would save it: the client's and 
   const x = tsAmt(), cur = ts.cur, mode = cur === 'USDT' ? 'USDT' : 'E-Transfer', c = ts.c, K = settings.rcHow?.[c]?.[cur], zero = { rate: 0, type: 'pct' };
   const m = { id: 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), kind: 'in', party: c, on: ts.on, amount: x.inr, mode, ref: '', note: ts.note.trim(), by: settings.me || '', at: new Date().toISOString(), unverified: true, source: 'Daily Entry' };
   if (cur === 'USDT') { m.usdt = x.q; m.usdtRate = x.rt; } else if (cur !== 'INR') { m.cur = cur; m.fxQty = x.q; m.fxRate = x.rt; }
-  if (x.none) m.noRate = x.rt; // the rate only values it in ₹; the note goes once another rate is entered
+  if (x.none && !x.co) m.noRate = x.rt; // the rate only values it in ₹; the note goes once another rate is entered
   const inCur = cur !== 'INR' && K && K.how !== 'rate' && +K.rate, cc = inCur ? zero : collRate('collRates', c, mode) || zero;
   m.collector = ts.got || ''; m.cRate = cc; m.cComm = commCalc(cc, m.amount); if (inCur) { m.cc = { rate: +K.rate, type: K.type || 'pct' }; ccApply(m); }
   if (m.collector) { const vc = collRate('vendorCollRates', m.collector, mode) || zero; m.vRate = vc; m.vComm = commCalc(vc, m.amount); }
@@ -3899,7 +3902,7 @@ function renderRegister() {
       : `<td><span class="pill pm-cash">Cash</span></td><td></td><td class="note">Cash</td>`}
       <td class="num">${isOpen(r) && paidSoFar(r)
         ? `<span class="copy" data-copy="${remaining(r)}" title="Still to pay">${fmtINR(remaining(r))}</span><div class="note">balance of ${fmtINR(r.amount)}</div>${(u => { const okAmt = r2(paidSoFar(r) - u); return (okAmt ? `<div class="note">${fmtINR(okAmt)} paid – in <a href="#payable">Accounts Payable</a></div>` : '') + (u ? `<div class="note" style="color:var(--bad)">${fmtINR(u)} paid – needs UTR / remarks</div>` : ''); })(unconfirmed(r).reduce((s, ev) => s + (ev.amount ?? r.amount), 0))}`
-        : `<span class="copy" data-copy="${r.amount}">${fmtINR(r.amount)}</span>`}${isFxEntry(r) && vRateOf(r) !== +r.fxRate ? `<div class="note">vendor rate ${fmtNum(vRateOf(r))} · vendor ${fmtINR(toVendor(r, r.amount))} · rate margin ${fmtINR(r2(r.amount - toVendor(r, r.amount)))}</div>` : ''}</td>
+        : coEnQ(r) != null ? `<b>${esc(fmtQ(r.cur, coEnQ(r)))}</b><div class="note">pay <span class="copy" data-copy="${r.amount}">${fmtINR(r.amount)}</span></div>` : `<span class="copy" data-copy="${r.amount}">${fmtINR(r.amount)}</span>`}${isFxEntry(r) && vRateOf(r) !== +r.fxRate ? `<div class="note">vendor rate ${fmtNum(vRateOf(r))} · vendor ${fmtINR(toVendor(r, r.amount))} · rate margin ${fmtINR(r2(r.amount - toVendor(r, r.amount)))}</div>` : ''}</td>
       <td class="num">${commCell(r)}</td>${rowRateCells(r)}
       <td>${r.vendor ? esc(vendorLabel(r.vendor)) + (r.vendorOrder ? `<div class="mono" style="font-size:12px"><span class="copy" data-copy="${esc(r.vendorOrder)}">${esc(r.vendorOrder)}</span></div>` : '') + (r.sentOn ? `<div class="note">Sent ${esc(fmtDateTime(r.sentOn))}</div>` : '') : '<span class="note">—</span>'}${r.xferIn ? `<div class="note">Reassigned in ${esc(fmtDate(new Date(r.xferIn)))}${r.xferFromVendor ? ' from ' + esc(r.xferFromVendor) + (r.xferFromOrder ? ' (' + esc(r.xferFromOrder) + ')' : '') : ''}</div>` : ''}${r.backFrom && !r.vendor ? `<div class="note" style="color:var(--bad)">Not completed by ${esc(r.backFrom)} · ${esc(fmtDate(new Date(r.backOn)))}</div>` : ''}</td>
       <td><span class="pill ${STATUS[st].cls}">${STATUS[st].label}</span>${p.map(x => `<span class="flag">${x}</span>`).join('')}
@@ -5613,7 +5616,16 @@ function renderRecon() {
     ${sec('Receipts verified', 'Accounts Receivable – counted', D.vd.length, `<table>${head(['<input type="checkbox" class="rcAll" aria-label="Tick all">', 'Date', 'Client', 'Mode', 'Amount ₹', 'Ref / Cheque / TxID', 'Received by', 'Commission', 'Note', ''])}<tbody>${D.vd.map(m => `<tr>${tk('m', m.id)}<td>${day(m.on)}</td><td>${esc(m.party)}</td><td>${esc(m.mode === 'Other currency' ? m.cur || 'Other' : m.mode || 'E-Transfer')}${fxText(m) ? `<div class="note">${esc(fxText(m))}</div>` : ''}</td><td class="num"><b>${fmtINR(m.amount)}</b>${qn(qM(m))}</td><td class="mono">${esc(m.ref || '')}</td><td>${esc(colWho(m))}</td><td class="num">${m.cComm && m.party === D.c ? fmtINR(m.cComm) : ''}</td><td>${esc(m.note || '')}</td><td>${ed('m', m.id)}</td></tr>`).join('')}</tbody><tfoot><tr class="total"><td colspan="4">Total</td><td class="num">${fmtINR(sum(D.vd, m => m.amount))}${qs(D.vd, qM)}</td><td colspan="5"></td></tr></tfoot></table>`)}
     ${D.rets.length ? sec('Paid back / received for the client', '', D.rets.length, `<table>${head(['Date', 'What', 'Mode', 'Amount ₹', 'Reference', 'Note', ''])}<tbody>${D.rets.map(m => `<tr><td>${day(m.on)}</td><td>${esc(m.col ? `Received for ${D.c} from ${m.from || ''}` : 'Balance paid back')}</td><td>${esc(m.mode || '')}</td><td class="num"><b>${fmtINR(m.amount)}</b>${qn(qM(m))}</td><td class="mono">${esc(m.ref || '')}</td><td>${esc(m.note || '')}</td><td>${m.col ? '' : ed('r', m.id)}</td></tr>`).join('')}</tbody></table>`) : ''}
     ${D.gone.length ? sec('Cancelled, reassigned or given twice', 'work received this month – not charged', D.gone.length, `<table>${head(['Received on', 'Order no.', 'Name', 'Account', 'Amount ₹', 'Status'])}<tbody>${D.gone.map(r => `<tr><td>${day(receivedDay(r))}</td><td>${esc(r.orderNumber || '')}</td><td>${esc(r.name)}</td><td class="mono">${to(r)}</td><td class="num">${fmtINR(r.amount)}</td><td><span class="pill ${STATUS[statusOf(r)].cls}">${STATUS[statusOf(r)].label}</span></td></tr>`).join('')}</tbody></table>`) : ''}`;
+  if (coOf(c)) rcCoOnly(K);
   rcTickSync(); pageFit();
+}
+// a "Deals only in CAD" client: each amount in CAD in place of ₹ (the CAD line under it moves up); ₹ figures with no CAD twin are left out
+function rcCoOnly(K) {
+  const o = $('#rcOut');
+  o.querySelectorAll('.note.mono[style*="1f5fa8"]').forEach(q => { const t = q.previousSibling; if (t?.nodeType === 3 && /₹/.test(t.textContent)) { const n = document.createElement('b'); t.replaceWith(n); n.before(document.createTextNode('')); } const b = q.previousElementSibling; if (b?.tagName === 'B') { b.textContent = q.textContent.replace(/\s*(Due|Adv\.?|Advance|Settled).*$/i, ''); const d = q.textContent.match(/(Due|Adv\.?|Advance|Settled).*$/i); if (d) b.insertAdjacentHTML('beforeend', ` <small>${esc(d[0])}</small>`); q.remove(); } });
+  o.querySelectorAll('th').forEach(th => { th.innerHTML = th.innerHTML.replace(/ ₹$/, ` ${esc(K)}`); });
+  o.querySelectorAll('td.num, .rcBal b, .rcWarn').forEach(el => { if (el.matches('.rcWarn')) el.innerHTML = el.innerHTML.replace(/ \(₹[\d,.]+( with commission)?\)/g, ''); else if (/₹/.test(el.textContent) && !el.querySelector('input')) el.innerHTML = el.innerHTML.replace(/₹[\d,.]+/g, '–'); });
+  o.querySelector('.rcBal + .note')?.remove();
 }
 $('#rcClient').addEventListener('change', e => { settings.rcClient = e.target.value; save(); renderRecon(); });
 $('#rcMonth').addEventListener('change', e => { settings.rcMonth = e.target.value; save(); renderRecon(); });
@@ -6273,6 +6285,12 @@ const lineChg = (l, rs, br) => !(l.chg || l.pay) ? '' : (l.amt !== undefined ? r
   : rs(l.chg || l.pay) + (l.qc && (l.chgQ || l.payQ) ? `${br}${fmtQ(l.qc, l.chgQ || l.payQ)}` : ''));
 // ---------- a client who deals in one currency only (Settings → Clients): the statement in that currency, no ₹ and no rate ----------
 function coOf(c) { return (c && settings.onlyCur?.[c]) || ''; }
+// a "Deals only in CAD…" client is shown in that currency, not in ₹: a receipt's own amount, a Day Book entry's amount at its rate
+const coRcQ = m => { const K = coOf(m.party), f = fxOf(m); return K && f && f.cur === K ? +f.qty : null; };
+const coEnQ = (r, v = r.amount) => { const K = coOf(r.client); return K && isFxEntry(r) && r.cur === K && +r.fxRate ? r2(v / +r.fxRate) : null; };
+// totals over clients of both kinds: ₹ for the others and each client currency apart, never converted
+function mixTot(L, inr, q) { const o = { INR: 0 }; L.forEach(x => { const v = q(x); if (v == null) o.INR += inr(x) || 0; else { const K = coOf(x.party ?? x.client); o[K] = (o[K] || 0) + v; } });
+  return Object.entries(o).filter(([k, v]) => Math.abs(v) > 0.005).map(([k, v]) => k === 'INR' ? fmtINR(v) : fmtQ(k, r2(v))).join(' + ') || fmtINR(0); }
 // the statement's format, chosen on the Statements tab for each client: '1' Full statement = ₹ with the currency beside it (cards, pending work), '2' Ledger = only in the client's currency.
 // Not chosen: Ledger for a client who deals only in one currency (Settings → Clients), else Full statement
 const stFmt = c => settings.stFmt?.[c] || (coOf(c) ? '2' : '1');
@@ -8169,7 +8187,7 @@ const isFx = mode => mode === 'USDT' || mode === 'Other currency';
 const mnCurOf = () => $('#mnMode').value === 'USDT' ? 'USDT' : (cNorm($('#mnCur').value) || 'INR');
 // any mode can be in a foreign currency (Cash CAD, E-Transfer CAD…); USDT keeps its own fields
 const fxOf = m => m.mode === 'USDT' && m.usdt ? { cur: 'USDT', qty: m.usdt, rate: m.usdtRate } : m.fxQty && m.cur && m.cur !== 'INR' ? { cur: m.cur, qty: m.fxQty, rate: m.fxRate } : null;
-const fxText = m => { const f = fxOf(m); return f && (m.cc || m.kind === 'ret') ? `${fmtNum(+f.qty)} ${f.cur}` : f ? `${(+f.qty).toLocaleString('en-IN', { maximumFractionDigits: 6 })} ${f.cur} @ ₹${f.rate}` : ''; };
+const fxText = m => { const f = fxOf(m); return f && (m.cc || m.kind === 'ret' || coOf(m.party) === f.cur) ? `${fmtNum(+f.qty)} ${f.cur}` : f ? `${(+f.qty).toLocaleString('en-IN', { maximumFractionDigits: 6 })} ${f.cur} @ ₹${f.rate}` : ''; };
 // mode + foreign amount + reference as one line
 // notes typed before on this kind of entry (receipts, vendor payments, paid back), most used first, for the Note box's suggestions
 function noteSuggest(list, kind) {
@@ -8510,23 +8528,23 @@ function renderReceivable() {
   $('#arBackFoot').innerHTML = back.length ? `<tr class="total"><td colspan="3">Total – ${back.length} paid back</td><td class="num">${esc(sumBy(back))}</td><td colspan="5"></td></tr>` : '';
   const bal = shown.map(c => { const a = ms.filter(m => m.party === c), co = coOf(c), rq = back.filter(m => m.party === c), q = f => r2(a.reduce((s, m) => s + (fxOf(m)?.cur === co ? f(m, fxOf(m)) : 0), 0)); return { c, co, gq: co && q((m, f) => +f.qty), cq: co && q((m, f) => (m.cComm || 0) / f.rate), back: rq.length ? sumBy(rq) : '', held: rtHeld(c), n: a.length, got: tot(a), ce: r2(a.reduce((s, m) => s + (m.cComm || 0), 0)), due: now.find(x => x.p === c)?.close || 0 }; })
     .filter(x => x.n || x.back || Math.abs(x.due) > 0.005);
-  const two = (co, v, inr) => co ? `<b>${esc(bkAmt(v, co))}</b><div class="note">${fmtINR(inr)}</div>` : inr ? fmtINR(inr) : '';
+  const two = (co, v, inr) => co ? `<b>${esc(bkAmt(v, co))}</b>` : inr ? fmtINR(inr) : '', bt = (f, g) => esc(mixTot(bal.map(x => ({ client: x.c, x })), y => f(y.x), y => y.x.co ? g(y.x) : null));
   $('#arBal').innerHTML = bal.map(x => `<tr data-p="${esc(x.c)}"><td>${esc(x.c)}${x.co ? ` <span class="note">only ${esc(x.co)}</span>` : ''}</td><td class="num">${x.n}</td><td class="num">${two(x.co, x.gq, x.got) || fmtINR(0)}${x.back ? `<div class="note" style="color:var(--bad)">paid back ${esc(x.back)}</div>` : ''}</td><td class="num">${two(x.co, x.cq, x.ce)}</td>
       <td class="num">${x.co ? `<b>${esc(rtHeldTxt(x.c, x.co))}</b></td>` : `<b>${fmtINR(Math.abs(x.due))}</b><div class="note">${x.due > 0.005 ? 'client owes you' : x.due < -0.005 ? 'paid in advance' : 'settled'}</div>${(t => t ? `<div class="note mono" style="font-weight:600;color:#1f5fa8">${esc(t)}</div>` : '')(curBalText(clientCurBal(x.c)))}</td>`}
       <td style="white-space:nowrap"><button class="primary arAddFor" style="padding:3px 10px; font-size:12px">+ Receipt</button>${x.held.length ? ' <button class="ok arRet" style="padding:3px 10px; font-size:12px">Pay back</button>' : ''} <a href="#accounts" class="arLedger note">Ledger</a></td></tr>`).join('') +
-    (bal.length > 1 ? `<tr class="total"><td>Total</td><td class="num">${bal.reduce((s, x) => s + x.n, 0)}</td><td class="num">${fmtINR(bal.reduce((s, x) => s + x.got, 0))}</td><td class="num">${fmtINR(bal.reduce((s, x) => s + x.ce, 0))}</td><td class="num">${(t => `${fmtINR(Math.abs(t))}<div class="note">${t > 0.005 ? 'owed to you' : t < -0.005 ? 'advance held' : 'settled'}</div>`)(bal.reduce((s, x) => s + x.due, 0))}</td><td></td></tr>` : '');
+    (bal.length > 1 ? `<tr class="total"><td>Total</td><td class="num">${bal.reduce((s, x) => s + x.n, 0)}</td><td class="num">${bt(x => x.got, x => x.gq)}</td><td class="num">${bt(x => x.ce, x => x.cq)}</td><td class="num">${(t => `${fmtINR(Math.abs(t))}<div class="note">${t > 0.005 ? 'owed to you' : t < -0.005 ? 'advance held' : 'settled'}${bal.some(x => x.co) ? ' – ₹ clients only' : ''}</div>`)(bal.reduce((s, x) => s + (x.co ? 0 : x.due), 0))}</td><td></td></tr>` : '');
   $('#arBalEmpty').style.display = bal.length ? 'none' : 'block';
   [['rec', 'Receipts', ms], ['bal', 'Client balances', bal], ['back', 'Paid back', back]].forEach(([t, l, a]) => { $(`#arTabs [data-t="${t}"]`).textContent = `${l} (${a.length})`; });
   $('#arRows').innerHTML = ms.map(m => `<tr data-id="${m.id}"${verified(m) ? '' : ' style="background:#fff8e6"'}><td>${dowTag(m.on)}${ymdToDmy(m.on)}</td><td>${esc(m.party)}</td>
     <td><span class="pill done">${esc(m.mode === 'Other currency' ? (m.cur || 'Other') : m.mode || 'E-Transfer')}</span></td>
-    <td class="mono">${esc(fxText(m))}${m.cc ? `<div class="note">${esc(ccTxt(m)).replace(' · ', '<br>')}</div>` : ''}</td><td class="num"><b>${fmtINR(m.amount)}</b></td><td class="mono">${esc(m.ref || '')}</td>
+    <td class="mono">${esc(fxText(m))}${m.cc ? `<div class="note">${esc(ccTxt(m)).replace(' · ', '<br>')}</div>` : ''}</td><td class="num"><b>${coRcQ(m) != null ? esc(fmtQ(coOf(m.party), coRcQ(m))) : fmtINR(m.amount)}</b></td><td class="mono">${esc(m.ref || '')}</td>
     <td>${esc(colWho(m))}${m.bank ? `<div class="note">${esc(bkName(m.bank))}</div>` : ''}${convNote(m)}</td>
-    <td class="note">${[m.cComm ? `+ ${fmtINR(m.cComm)} earned` : '', m.vComm ? `− ${fmtINR(m.vComm)} to vendor` : ''].filter(Boolean).join('<br>')}</td>
+    <td class="note">${[m.cComm ? `+ ${coRcQ(m) != null && +fxOf(m).rate ? esc(fmtQ(coOf(m.party), m.cComm / fxOf(m).rate)) : fmtINR(m.cComm)} earned` : '', m.vComm ? `− ${fmtINR(m.vComm)} to vendor` : ''].filter(Boolean).join('<br>')}</td>
     <td>${esc(m.note || '')}</td><td>${esc(m.by || '')}${m.editedAt ? `<div class="note">edited ${esc(fmtDateTime(m.editedAt))}</div>` : ''}</td>
     <td>${verified(m) ? `<span class="pill done">Verified</span>${m.verifiedAt ? `<button class="link mnUnver" title="Back to To verify">undo</button><div class="note">${esc([m.verifiedBy, fmtDateTime(m.verifiedAt)].filter(Boolean).join(' · '))}</div>` : ''}`
       : `<span class="pill pending">To verify</span> <button class="ok mnVer" style="padding:2px 10px;font-size:12px">Verify</button><div class="note">not counted yet</div>`}</td>
     <td style="white-space:nowrap"><button class="link rcTo" title="Saved receipts are changed in Reports → Reconcile">Edit in Reconcile</button></td></tr>`).join('');
-  $('#arFoot').innerHTML = ms.length ? `<tr class="total"><td colspan="4">Total – ${ms.length} receipt(s)${ms.some(m => !verified(m)) ? `<div class="note">${ms.filter(m => !verified(m)).length} to verify (${fmtINR(tot(ms.filter(m => !verified(m))))})</div>` : ''}</td><td class="num">${fmtINR(tot(ms))}</td><td colspan="2"></td><td class="note">${fmtINR(ms.reduce((s, m) => s + (m.cComm || 0), 0))} earned</td><td colspan="4"></td></tr>` : '';
+  $('#arFoot').innerHTML = ms.length ? `<tr class="total"><td colspan="4">Total – ${ms.length} receipt(s)${ms.some(m => !verified(m)) ? `<div class="note">${ms.filter(m => !verified(m)).length} to verify (${esc(mixTot(ms.filter(m => !verified(m)), m => m.amount, coRcQ))})</div>` : ''}</td><td class="num">${esc(mixTot(ms, m => m.amount, coRcQ))}</td><td colspan="2"></td><td class="note">${esc(mixTot(ms, m => m.cComm || 0, m => coRcQ(m) != null && +fxOf(m).rate ? (m.cComm || 0) / fxOf(m).rate : null))} earned</td><td colspan="4"></td></tr>` : '';
   $('#arEmpty').style.display = ms.length ? 'none' : 'block';
   srShow('#ar', '#arSearch', AR_F, '#arEmpty', 'No receipts match. Click “+ Receipt from client” to punch one.'); srch(arQ())?.mark($('#arRows'));
   arShow();

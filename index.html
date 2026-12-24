@@ -1281,6 +1281,7 @@
           <div class="lbl">Clients<span class="note">These appear in the Day Book drop-downs</span></div>
           <input id="newClient" placeholder="Client name, e.g. HSS" style="width:240px">
           <button id="addClient" class="primary">Add client</button>
+          <button id="grpOpen" title="Show several clients as one, under a main client">Group clients…</button>
         </div>
         <div class="toolbar" style="margin:6px 0">
           <label class="note"><input type="checkbox" id="setDailyRem" style="width:auto"> Daily balance reminder to clients</label>
@@ -1873,6 +1874,15 @@
   <div class="actions"><button type="button" id="dfSwap">Swap day and month</button> <button type="button" id="dfBackup">Download a backup first</button> <button type="button" id="dfUndo" hidden>Undo</button> <button type="button" id="dfClose">Close</button> <button type="button" id="dfGo" class="primary">Correct</button></div>
 </dialog>
 <!-- Clients with no commission set -->
+<dialog id="grpDlg" style="max-width:640px">
+  <h3>Group clients under one main client</h3>
+  <div class="note" style="margin-bottom:8px">Summaries, balances, statements and reports then show the main client only. No entry is deleted, and you can take a client out again in Settings → Clients.</div>
+  <div class="toolbar" style="margin:0 0 8px"><label>Main client <select id="grpMain" autocomplete="off"></select></label></div>
+  <div class="note"><b>Clients to put under it</b></div>
+  <div class="tablewrap" style="max-height:38vh; margin:6px 0"><table><thead><tr><th></th><th>Client</th><th>Commission</th><th class="num">Entries</th></tr></thead><tbody id="grpRows"></tbody></table></div>
+  <div id="grpNote" class="note" role="status"></div>
+  <div class="actions"><button type="button" id="grpClose">Cancel</button> <button type="button" id="grpSave" class="primary">Group</button></div>
+</dialog>
 <dialog id="ncDlg" style="max-width:760px">
   <h3>Set the commission</h3>
   <div class="note" style="margin-bottom:8px">These clients have no commission set. It is used for new and pending entries. <b>Paid entries do not change</b> – use the button in the last column to add it to them.</div>
@@ -2054,7 +2064,29 @@ function colSync() {
 // the rate for the client who holds the money: their own last one, never the payer's
 function colRate(c, cur) { if (cur === 'INR') return 0; if (coOf(c)) return ccSaved(cur);
   return +settings.toRates?.[c]?.[cur] || +fxOf(money.filter(m => m.kind === 'in' && m.party === c && !m.cc && fxOf(m)?.cur === cur).sort((a, b) => a.on.localeCompare(b.on)).pop() || {})?.rate || 0; }
+// ---------- clients grouped under one MAIN client: settings.clientMain = { 'sub client': 'main client' } ----------
+// Everything of a grouped client is filed under the main client, so every page, balance, summary and report shows the main client only.
+// The name it came from stays on each record (subClient / subParty / subTo), so a client can be taken out of the group again.
+const groupHit = c => { const G = settings.clientMain; if (!G || !c) return ''; if (Object.hasOwn(G, c)) return c; const l = String(c).trim().toLowerCase(); return Object.keys(G).find(k => k.toLowerCase() === l) || ''; };
+const mainOf = c => { const k = groupHit(c); return k ? settings.clientMain[k] : c; };
+const subsOf = c => Object.keys(settings.clientMain || {}).filter(k => settings.clientMain[k] === c).sort();
+const subTag = n => n ? `<div class="note" title="Grouped under this main client (Settings → Clients)">from ${esc(n)}</div>` : '';
+function groupSync() {
+  const memo = new Map(), hit = c => { let k = memo.get(c); if (k === undefined) memo.set(c, k = groupHit(c)); return k; };
+  const fix = (o, f, sub) => {
+    if (o[sub]) { const k = hit(o[sub]);
+      if (!k) { o[f] = o[sub]; delete o[sub]; } // taken out of the group: back under its own name
+      else if (!hit(o[f]) && o[f] !== settings.clientMain[k]) delete o[sub]; } // moved to another client by hand
+    const k = hit(o[f]); if (k) { o[sub] = k; o[f] = settings.clientMain[k]; }
+  };
+  data.forEach(r => fix(r, 'client', 'subClient')); batches.forEach(b => fix(b, 'client', 'subClient')); (settings.clReports || []).forEach(x => fix(x, 'client', 'subClient'));
+  money.forEach(m => { if (m.kind === 'out' || m.col) return; fix(m, 'party', 'subParty'); fix(m, 'toClient', 'subTo'); });
+  (settings.inv || []).forEach(x => fix(x, 'party', 'subParty'));
+  if (settings.clientMain) { settings.clients = settings.clients.filter(c => !hit(c));
+    ['lastClient', 'dbClient'].forEach(k => { if (settings[k]) settings[k] = mainOf(settings[k]); }); }
+}
 function save() {
+  groupSync(); // grouped clients are filed under their main client
   colSync(); // the other side of receipts another client collected
   if (window.rtReady) rtValue(); // the ₹ value of money paid back follows the receipts it came from
   if (typeof syncVendorOrders === 'function') syncVendorOrders(); // vendor order no. follows the client order no.
@@ -2418,14 +2450,14 @@ async function startUpload(items) {
   pending = items;
   const folderClients = [...new Set(items.map(i => i.client).filter(Boolean))];
   // client drop-down: your client list (+ folder names not in it yet)
-  const known = c => settings.clients.find(x => x.toLowerCase() === c.toLowerCase());
+  const known = c => settings.clients.find(x => x.toLowerCase() === c.toLowerCase()) || groupHit(c);
   const opts = ['<option value="">Choose client…</option>'];
   // client written at the start of the order numbers, e.g. "HMM DEC 046" → HMM
   const rowsAll = items.flatMap(i => i.rows), withOrd = rowsAll.filter(r => r.orderNumber);
   const orderClients = [...new Set(withOrd.map(r => orderClientOf(r.orderNumber)).filter(Boolean))];
   const fromOrder = withOrd.length && withOrd.filter(r => orderClientOf(r.orderNumber)).length >= withOrd.length * 0.7 && orderClients.length <= 5;
   // chosen by itself only when every prefix is a client you have (e.g. MSS learned as RRR); an unknown prefix such as "MSS" is only offered
-  const orderKnown = fromOrder && orderClients.every(c => settings.clients.includes(c));
+  const orderKnown = fromOrder && orderClients.every(c => settings.clients.includes(mainOf(c)));
   // the file has its own Client column (e.g. the blank formats) → offer to use it
   const fileClients = [...new Set(rowsAll.map(r => r.client).filter(Boolean))];
   const fromFile = rowsAll.length && rowsAll.every(r => r.client);
@@ -2433,6 +2465,7 @@ async function startUpload(items) {
   if (fromOrder) opts.push(`<option value="__order">From the order number (${orderClients.map(esc).join(', ')})</option>`);
   if (folderClients.length > 1) opts.push(`<option value="__folder">Use each folder's name (${folderClients.map(esc).join(', ')})</option>`);
   settings.clients.forEach(c => opts.push(`<option value="${esc(c)}">${esc(c)}</option>`));
+  Object.keys(settings.clientMain || {}).sort().forEach(c => opts.push(`<option value="${esc(c)}">${esc(c)} → ${esc(mainOf(c))}</option>`));
   folderClients.filter(c => !known(c)).forEach(c => opts.push(`<option value="${esc(c)}">${esc(c)} (new – from folder name)</option>`));
   opts.push('<option value="__new">+ Add new client…</option>');
   $('#upClient').innerHTML = opts.join('');
@@ -2630,6 +2663,7 @@ $('#upClient').addEventListener('change', e => {
   if (e.target.value !== '__new') return;
   const name = (prompt('New client name') || '').trim();
   if (!name) { e.target.value = ''; return; }
+  if (groupHit(name)) { e.target.value = groupHit(name); toast(`${groupHit(name)} is grouped under ${mainOf(name)}`); return; }
   addClientName(name); save();
   const opt = new Option(name, name);
   e.target.insertBefore(opt, e.target.querySelector('option[value="__new"]'));
@@ -2709,7 +2743,7 @@ function upNumPreview() {
   if (mode === 'none') { $('#upNumInfo').textContent = 'Order numbers stay as they are in the file (Client Order No.).'; return; }
   const parts = [];
   for (const it of pending) {
-    const client = uploadClientFor(sel, it, it.rows.find(r => r.orderNumber) || {});
+    const client = mainOf(uploadClientFor(sel, it, it.rows.find(r => r.orderNumber) || {}));
     if (!client) continue;
     const n = it.rows.filter(r => mode === 'all' || !r.orderNumber).length;
     if (!n) continue;
@@ -2733,18 +2767,19 @@ $('#upOk').addEventListener('click', () => {
   if (parseFloat($('#upComm').value) && !typedPct) { $('#upComm').focus(); return toast('The commission is a %, e.g. 0.5'); }
   // learn the client's order prefix (e.g. MSS_2867 uploaded under RRR → MSS means RRR next time)
   pending.forEach(it => it.rows.forEach(r => { const p = orderPrefixOf(r.orderNumber), c = uploadClientFor(sel, it, r);
-    if (p && c && p !== c.toUpperCase() && !settings.clients.some(x => x.toUpperCase() === p)) (settings.orderPrefix ||= {})[p] = c; }));
+    if (p && c && p !== c.toUpperCase() && !settings.clients.some(x => x.toUpperCase() === p) && !groupHit(p)) (settings.orderPrefix ||= {})[p] = c; }));
   let added = 0, skipped = 0, updated = 0, markedPaid = 0, missingClient = false;
   const allRowsN = pending.reduce((s, it) => s + it.rows.length, 0), paidRows = pending.reduce((s, it) => s + it.rows.filter(r => r.status === 'done' || r.status === 'part' || (!r.status && r.doneOn)).length, 0);
   for (const it of pending) {
     const batch = { id: crypto.randomUUID(), file: it.path, client: '', workReceivedOn: recv, uploadedAt: new Date().toISOString(), count: 0, total: 0, by: settings.me || '' };
     for (const r of it.rows) {
       const uploadClient = uploadClientFor(sel, it, r);
-      const client = settings.prefer === 'file' ? (r.client || uploadClient) : (uploadClient || r.client);
+      const named = settings.prefer === 'file' ? (r.client || uploadClient) : (uploadClient || r.client), client = mainOf(named), sub = groupHit(named);
       if (client) addClientName(client);
       const wro = upRecvFile(sel) && fileDate(r.workReceivedOn) ? r.workReceivedOn : recv;
       if (!client) missingClient = true;
       const rec = { ...r, id: crypto.randomUUID(), client, workReceivedOn: wro, batchId: batch.id, source: it.path, importedAt: batch.uploadedAt };
+      if (sub) rec.subClient = sub;
       delete rec.vendorRaw; delete rec.rateRaw; delete rec.curRaw; delete rec.companyRaw; delete rec.pctRaw;
       if (!rec.status) delete rec.status;
       // Rate / Currency columns: ₹ amount stays, the currency amount is worked out (no currency written → your default currency)
@@ -2774,7 +2809,7 @@ $('#upOk').addEventListener('click', () => {
           same.orderNumber = rec.orderNumber; delete same.fileOrder; same.sno = rec.sno; filled = true; // put the order no. back where it belongs
         }
         for (const k of ['name', 'sno', 'ifsc', 'remarks', 'priority']) if (!same[k] && rec[k]) { same[k] = rec[k]; filled = true; }
-        if (client && same.client !== client && isOpen(same)) { same.client = client; filled = true; } // e.g. HSS → HMM
+        if (client && same.client !== client && isOpen(same)) { same.client = client; if (sub) same.subClient = sub; filled = true; } // e.g. HSS → HMM
         if (isOpen(same) && !(same.history || []).length && same.workReceivedOn !== rec.workReceivedOn && baseName(same.source) === baseName(it.path)) { same.workReceivedOn = rec.workReceivedOn; filled = true; } // date from the sheet heading
         if (isOpen(same) && rec.cur && !isFxEntry(same)) { same.cur = rec.cur; same.fxRate = rec.fxRate; same.fxAmt = r2(same.amount / rec.fxRate); filled = true; }
         if (isOpen(same) && inrPct && !isFxEntry(same) && !same.entCharge) { same.entCharge = 'comm'; same.entComm = { rate: inrPct, type: 'pct' }; filled = true; }
@@ -2812,6 +2847,7 @@ $('#upOk').addEventListener('click', () => {
 });
 
 function addClientName(c) {
+  c = mainOf(c); // a grouped client is not listed on its own
   if (c && !settings.clients.some(x => x.toLowerCase() === c.toLowerCase())) { settings.clients.push(c); settings.clients.sort(); }
 }
 
@@ -3016,7 +3052,7 @@ function srch(text) {
     L.forEach(n => { const h = html(n.data); if (h) { const t = document.createElement('template'); t.innerHTML = h; n.replaceWith(t.content); } }); };
   return { hit, mark };
 }
-const srText = r => [r.name, r.orderNumber, r.accountNumber, r.upi, r.ifsc, rowBank(r), r.client, r.vendorOrder, r.remarks];
+const srText = r => [r.name, r.orderNumber, r.accountNumber, r.upi, r.ifsc, rowBank(r), r.client, r.subClient, r.vendorOrder, r.remarks];
 const REG_F = ['#fClient', '#fCur', '#fRecv', '#fBank', '#fPay', '#fVendor', '#fStatus', '#fAge', '#fCompany'], AR_F = ['#arClient', '#arCur', '#arMode', '#arBy', '#arVer'];
 const srOn = F => F.filter(s => $(s).value).length; // how many filters are on
 // the ✕, "Clear filters", and what to say when nothing is found; box: '#reg' or '#ar'
@@ -3673,7 +3709,7 @@ $('#tsBox').addEventListener('click', e => {
     ts[s] = have ? have.code : code; ts.addV = ''; tsGo(); }
   else if (a === 'addOk') {
     const n = $('#tsNewC').value.trim(); if (!n) { $('#tsNewC').focus(); return toast('Type the client name'); }
-    const have = settings.clients.find(c => c.toLowerCase() === n.toLowerCase()); if (have) toast(`${have} is already a client – chosen`); tsClient(have || n, !have); }
+    const have = settings.clients.find(c => c.toLowerCase() === mainOf(n).toLowerCase()); if (have) toast(`${have} is already a client – chosen`); tsClient(have || n, !have); }
   else if (a === 'cur') { tsSetCur(v); ts.more = false; renderTs(true); $('#tsAmt')?.focus(); }
   else if (a === 'more') { ts.more = true; renderTs(true); }
   else if (a === 'cMore') { ts.cMore = true; renderTs(true); }
@@ -3903,7 +3939,7 @@ function renderRegister() {
     const st = statusOf(r), le = lastEvent(r);
     return `<tr class="${isOpen(r) ? '' : 'done'}${st === 'cancelled' ? ' cancelled' : ''}" data-id="${r.id}">
       <td><input type="checkbox" class="sel" value="${r.id}"></td>
-      <td>${esc(r.client)}</td><td class="ordCell" title="Click to change the order number" style="cursor:text">${esc(r.orderNumber) || '<span class="note">+ order no.</span>'}</td><td>${esc(r.sno)}</td>
+      <td>${esc(r.client)}${subTag(r.subClient)}</td><td class="ordCell" title="Click to change the order number" style="cursor:text">${esc(r.orderNumber) || '<span class="note">+ order no.</span>'}</td><td>${esc(r.sno)}</td>
       <td>${dowTag(r.workReceivedOn)}${esc(r.workReceivedOn)}${isOpen(r) ? `<div class="note"${ageDays(r) > 7 ? ' style="color:var(--bad)"' : ''}>${ageDays(r) ? ageDays(r) + ' day' + (ageDays(r) > 1 ? 's' : '') + ' old' : 'today'}</div>` : ''}</td>
       <td>${r.doneOn ? dowTag(r.doneOn) + esc(fmtDate(new Date(r.doneOn))) : isOpen(r) && paidSoFar(r) ? `<span class="note">part paid ${esc(fmtDate(new Date(payEvents(r).pop().on)))}</span>` : '<span class="note">—</span>'}</td>
       <td>${esc(r.name)}${prioPill(r)}${convNote(r)}</td>
@@ -4806,7 +4842,7 @@ function renderSettings() {
     const nextMonth = (() => { const d = new Date(); return monthKey(new Date(d.getFullYear(), d.getMonth() + 1, 1)); })();
     const ph = settings.clientPhone?.[c] || '';
     return `<tr data-client="${esc(c)}"><td><input class="cEdit" value="${esc(c)}" style="width:180px">${commUnset(c) ? '<div class="ncMark" style="margin-top:4px; color:var(--bad); font-weight:600; font-size:12.5px">⚠ No commission set</div>' : ''}
-        ${rcPct(c) || chargeBy(c) === 'rate' || +settings.clientComm?.[c]?.rate ? '' : `<div><label class="note"><input type="checkbox" class="cNoComm" style="width:auto"${settings.clientNoComm?.[c] ? ' checked' : ''}> No commission needed</label></div>`}</td>
+        ${rcPct(c) || chargeBy(c) === 'rate' || +settings.clientComm?.[c]?.rate ? '' : `<div><label class="note"><input type="checkbox" class="cNoComm" style="width:auto"${settings.clientNoComm?.[c] ? ' checked' : ''}> No commission needed</label></div>`}${(g => g.length ? `<div class="note" style="margin-top:4px">Includes ${g.map(k => `<span style="white-space:nowrap"><b>${esc(k)}</b> <button class="link cUngrp" data-sub="${esc(k)}">take out</button></span>`).join(', ')}</div>` : '')(subsOf(c))}</td>
       <td><input class="cPhone" value="${esc(ph)}" placeholder="Add number" style="width:150px${ph ? '' : ';border-color:var(--warn)'}">
         <div><label class="note"><input type="checkbox" class="cDaily" style="width:auto"${settings.clientNoDaily?.[c] ? '' : ' checked'}> Daily reminder</label></div></td>
       <td><select class="sEdit" data-f="scheme">
@@ -4824,7 +4860,7 @@ function renderSettings() {
         <div style="margin-top:4px"><label class="note">Usual currency <input class="cUcur mono" value="${esc(usualCur(c))}" maxlength="5" style="width:64px" title="Shown on the Dashboard for work without a rate, at the last rate used for this currency"></label></div>
         <div style="margin-top:4px"><label class="note"><input type="checkbox" class="cOnly" style="width:auto"${coOf(c) ? ' checked' : ''}> Deals only in ${esc(coOf(c) || usualCur(c))}</label>${coOf(c) ? `<br><label class="note">My commission on receipts <input class="cOnlyRate" type="number" step="any" min="0" value="${(h => h?.type === 'pct' && h.rate || '')(settings.rcHow?.[c]?.[coOf(c)])}" placeholder="1.5" style="width:64px"> %</label>` : ''}</div></td>
       <td class="num">${mine.length}</td><td class="num">${fmtINR(sum(p))}</td>
-      <td><button class="danger cDel" title="${mine.length ? 'In use – cannot remove' : 'Remove'}" ${mine.length ? 'disabled' : ''}>✕</button></td></tr>`;
+      <td><button class="danger cDel" title="${mine.length || subsOf(c).length ? 'In use – cannot remove' : 'Remove'}" ${mine.length || subsOf(c).length ? 'disabled' : ''}>✕</button></td></tr>`;
   }).join('');
   renderCompanies();
   renderVendors();
@@ -4891,12 +4927,12 @@ function bulkDeleteRows() {
   if (dzKind() === 'money') return ownMoney().filter(m => dzIsAr(m) === ar && (!d || m.on === d) && (ar
       ? (!c || m.party === c) && (!md || (m.kind === 'ret' ? 'Paid back' : m.mode || 'E-Transfer') === md) && (sc === 'all' ? m.kind === 'in' : sc === 'ret' ? m.kind === 'ret' : m.kind === 'in' && (sc === 'ver') === verified(m))
       : (!v || m.party === v) && (sc === 'all' || (sc === 'from') === (m.dir === 'from')))
-    && hit(m.party, m.kind === 'out' ? vendorLabel(m.party) : '', moneyMode(m), m.ref, m.note, m.by, colWho(m), m.amount, fxOf(m) ? +fxOf(m).qty : '', m.on, m.kind === 'ret' ? 'paid back' : ''))
+    && hit(m.party, m.subParty, m.kind === 'out' ? vendorLabel(m.party) : '', moneyMode(m), m.ref, m.note, m.by, colWho(m), m.amount, fxOf(m) ? +fxOf(m).qty : '', m.on, m.kind === 'ret' ? 'paid back' : ''))
     .sort((a, b) => b.on.localeCompare(a.on));
   return data.filter(r => (!c || r.client === c) && (!d || r.workReceivedOn === d)
     && (!v || (v === '-' ? !r.vendor : r.vendor === v))
     && (sc === 'all' || (sc === 'open' ? isOpen(r) : !isOpen(r)))
-    && hit(r.name, r.orderNumber, r.accountNumber, r.upi, r.ifsc, r.utr, r.client, r.vendor && vendorLabel(r.vendor), r.amount, dayKey(r.workReceivedOn), r.doneOn ? dayKey(r.doneOn) : ''))
+    && hit(r.name, r.orderNumber, r.accountNumber, r.upi, r.ifsc, r.utr, r.client, r.subClient, r.vendor && vendorLabel(r.vendor), r.amount, dayKey(r.workReceivedOn), r.doneOn ? dayKey(r.doneOn) : ''))
     .sort((a, b) => dmyKey(b.workReceivedOn || '').localeCompare(dmyKey(a.workReceivedOn || '')));
 }
 const dzHeadHtml = (money_, tick) => `<tr>${tick ? '<th><input type="checkbox" id="dzAll" title="Tick all shown"></th>' : ''}` + (dzKind() === 'cash'
@@ -5079,6 +5115,7 @@ $('#setPrefer').addEventListener('change', e => { settings.prefer = e.target.val
 $('#addClient').addEventListener('click', () => {
   const c = $('#newClient').value.trim();
   if (!c) return toast('Type the client name');
+  if (groupHit(c)) return toast(`${groupHit(c)} is grouped under ${mainOf(c)}`);
   if (settings.clients.some(x => x.toLowerCase() === c.toLowerCase())) return toast('That client is already in the list');
   addClientName(c); $('#newClient').value = ''; save(); renderSettings(); toast(`Client ${c} added`);
 });
@@ -5122,7 +5159,41 @@ $('#companyRows').addEventListener('change', e => {
   save(); renderSettings(); toast(`Renamed ${old} → ${nu}`);
 });
 
+// ---------- group clients under a main client ----------
+let grpPick = new Set();
+const grpComm = c => chargeBy(c) === 'rate' ? 'By rate' : rcPct(c) ? `${commText(rcPct(c))} on receipts` : commText(clientCommOn(c, todayISO()));
+function grpDraw() {
+  const M = $('#grpMain').value, L = settings.clients.filter(c => c !== M); grpPick.delete(M);
+  $('#grpRows').innerHTML = !M ? '<tr><td colspan="4" class="note">Choose the main client first.</td></tr>' : L.map(c => `<tr><td><input type="checkbox" value="${esc(c)}" aria-label="${esc(c)}"${grpPick.has(c) ? ' checked' : ''}></td><td>${esc(c)}${subsOf(c).length ? `<div class="note">includes ${subsOf(c).map(esc).join(', ')}</div>` : ''}</td><td>${esc(grpComm(c))}</td><td class="num">${data.filter(r => r.client === c).length}</td></tr>`).join('');
+  grpInfo();
+}
+function grpInfo() {
+  const M = $('#grpMain').value, L = [...grpPick], dif = L.filter(c => grpComm(c) !== grpComm(M)), st = L.filter(c => siList(c).length), cu = L.filter(c => usualCur(c) !== usualCur(M));
+  $('#grpSave').disabled = !M || !L.length; $('#grpSave').textContent = L.length ? `Group ${L.length} under ${M}` : 'Group';
+  $('#grpNote').innerHTML = [dif.length && `<b>Commission:</b> unpaid and new work of ${dif.map(esc).join(', ')} will use ${esc(M)}'s commission (${esc(grpComm(M))}). Paid entries keep theirs.`,
+    cu.length && `<b>Currency:</b> ${cu.map(c => `${esc(c)} usually deals in ${esc(usualCur(c))}`).join(', ')}, ${esc(M)} in ${esc(usualCur(M))}.`,
+    st.length && `<b>Statements:</b> ${st.map(esc).join(', ')} already had statements. Those are hidden while grouped, and their entries are listed again in ${esc(M)}'s next statement so its balance is complete.`].filter(Boolean).map(t => `<div style="margin-top:6px">${t}</div>`).join('');
+}
+$('#grpOpen').addEventListener('click', () => {
+  if (settings.clients.length < 2) return toast('Add at least two clients first');
+  grpPick = new Set(); $('#grpMain').innerHTML = '<option value="">Choose…</option>' + settings.clients.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
+  grpDraw(); $('#grpDlg').showModal();
+});
+$('#grpMain').addEventListener('change', grpDraw);
+$('#grpRows').addEventListener('change', e => { if (e.target.checked) grpPick.add(e.target.value); else grpPick.delete(e.target.value); grpInfo(); });
+$('#grpClose').addEventListener('click', () => $('#grpDlg').close());
+$('#grpSave').addEventListener('click', () => {
+  const M = $('#grpMain').value, L = [...grpPick]; if (!M || !L.length) return;
+  L.forEach(c => { freezeClientComm(c); subsOf(c).forEach(k => { settings.clientMain[k] = M; }); (settings.clientMain ||= {})[c] = M; }); // payments already made keep their commission
+  save(); $('#grpDlg').close(); renderAll(); toast(`${L.join(', ')} grouped under ${M}`);
+});
+function ungroup(k) {
+  const M = mainOf(k);
+  if (!confirm(`Take ${k} out of ${M}?\n\nEntries and receipts that came from ${k} go back under ${k}. Anything entered directly under ${M} stays with ${M}.` + (siList(M).length ? `\n\nIf a statement was issued to ${M} since they were grouped, check the next statement of both.` : ''))) return;
+  freezeClientComm(M); delete settings.clientMain[k]; addClientName(k); save(); renderAll(); toast(`${k} is a separate client again`);
+}
 $('#clientSetRows').addEventListener('click', e => {
+  if (e.target.classList.contains('cUngrp')) return ungroup(e.target.dataset.sub);
   if (e.target.classList.contains('cRenum')) return openRenumber([], e.target.closest('tr').dataset.client);
   if (!e.target.classList.contains('cDel')) return;
   const c = e.target.closest('tr').dataset.client;
@@ -5200,18 +5271,20 @@ $('#clientSetRows').addEventListener('change', e => {
   if (!e.target.classList.contains('cEdit')) return;
   const old = e.target.closest('tr').dataset.client, nu = e.target.value.trim();
   if (!nu || nu === old) { e.target.value = old; return; }
+  if (groupHit(nu)) { e.target.value = old; return toast(`${groupHit(nu)} is grouped under ${mainOf(nu)} – choose another name`); }
+  const subs = subsOf(old), reGroup = to => subs.forEach(k => { settings.clientMain[k] = to; }); // the clients grouped under it stay with it
   if (settings.clients.some(x => x !== old && x.toLowerCase() === nu.toLowerCase())) {
     if (!confirm(`${nu} already exists. Merge ${old} into ${nu}?`)) { e.target.value = old; return; }
     settings.clients = settings.clients.filter(x => x !== old);
     const target = settings.clients.find(x => x.toLowerCase() === nu.toLowerCase());
-    data.forEach(r => { if (r.client === old) r.client = target; });
+    reGroup(target); data.forEach(r => { if (r.client === old) r.client = target; });
     batches.forEach(b => { if (b.client === old) b.client = target; });
     money.forEach(m => { if (m.kind !== 'out' && m.party === old) m.party = target; if (m.toClient === old) m.toClient = target; });
     delete settings.onlyCur?.[old]; delete settings.rcHow?.[old]; delete settings.stBy?.[old]; delete settings.clientNoComm?.[old];
     siClear(new Set(siList(old).map(x => x.id))); delete settings.stmts?.[old]; // merged in: its entries count as not sent yet
     delete settings.orderSeries?.[old];
   } else {
-    settings.clients = settings.clients.map(x => x === old ? nu : x).sort();
+    reGroup(nu); settings.clients = settings.clients.map(x => x === old ? nu : x).sort();
     if (settings.orderSeries?.[old]) { settings.orderSeries[nu] = settings.orderSeries[old]; delete settings.orderSeries[old]; }
     if (settings.clientComm?.[old]) { settings.clientComm[nu] = settings.clientComm[old]; delete settings.clientComm[old]; }
     if (settings.chargeBy?.[old]) { settings.chargeBy[nu] = settings.chargeBy[old]; delete settings.chargeBy[old]; }
@@ -5893,7 +5966,7 @@ function rpFilter() {
 Object.entries(RP_DRAW).forEach(([k, f]) => { const fn = window[f]; window[f] = function (...a) { const r = fn.apply(this, a); if (rpTab === k) rpFilter(); return r; }; });
 // ----- Reports → Recorded statements: every statement recorded as sent, for all clients (or vendors), to open or download again -----
 function renderSiList() {
-  const vs = settings.siSide === 'v', K = vs ? 'vStmts' : 'stmts', who = Object.keys(settings[K] || {}).filter(c => siList(c, vs).length).sort((a, b) => a.localeCompare(b));
+  const vs = settings.siSide === 'v', K = vs ? 'vStmts' : 'stmts', who = Object.keys(settings[K] || {}).filter(c => siList(c, vs).length && (vs || !groupHit(c))).sort((a, b) => a.localeCompare(b)); // a grouped client's own statements come back when it is taken out
   document.querySelectorAll('#siSide button').forEach(b => b.classList.toggle('on', (b.dataset.s === 'v') === vs));
   const want = $('#siWho').dataset.side === (vs ? 'v' : 'c') ? $('#siWho').value : '';
   $('#siWho').innerHTML = `<option value="">All ${vs ? 'vendors' : 'clients'}</option>` + who.map(c => `<option value="${esc(c)}">${esc(vs ? vendorLabel(c) : c)}</option>`).join('');
@@ -7605,7 +7678,7 @@ $('#arFile').addEventListener('change', async e => {
       const row = grid[i], get = f => f in map ? row[map[f]] ?? '' : '';
       if (!row.some(v => String(v).trim() !== '')) continue;
       const line = `${sn} row ${i + 1}`, num = v => parseFloat(String(v).replace(/[₹,\s]|rs\.?/gi, '')) || 0;
-      const party = String(get('party')).trim(), d = fileDate(get('on')), on = d ? dayKey(d) : '';
+      const named = String(get('party')).trim(), party = mainOf(named), d = fileDate(get('on')), on = d ? dayKey(d) : '';
       let cur = cNorm(get('cur')); const mode = rcMode(get('mode'), cur); if (mode === 'USDT') cur = 'USDT';
       const fx = cur && cur !== 'INR', qty = num(get('qty')), rate = num(get('rate')) || (fx && coOf(party) === cur ? ccSaved(cur) || 0 : 0); // one-currency client: no rate needed
       const amount = r2(num(get('amount')) || (fx ? qty * rate : 0));
@@ -7616,7 +7689,7 @@ $('#arFile').addEventListener('change', async e => {
       if (!(amount > 0)) { bad.push(`${line}: no amount`); continue; }
       if (fx && !(qty > 0 && rate > 0)) { bad.push(`${line}: ${cur} needs the foreign amount and the rate`); continue; }
       const colTxt = String(get('collector')).trim(), v = colTxt && !/^(you|me|self|own)$/i.test(colTxt) ? settings.vendors.find(x => x.code.toLowerCase() === colTxt.toLowerCase() || x.name.toLowerCase() === colTxt.toLowerCase()) : null;
-      const tc = !v && colTxt && !/^(you|me|self|own)$/i.test(colTxt) ? settings.clients.find(x => x.toLowerCase() === colTxt.replace(/^client /i, '').toLowerCase()) || '' : '', tr = tc && fx ? colRate(tc, cur) : 0;
+      const tc = !v && colTxt && !/^(you|me|self|own)$/i.test(colTxt) ? settings.clients.find(x => x.toLowerCase() === mainOf(colTxt.replace(/^client /i, '')).toLowerCase()) || '' : '', tr = tc && fx ? colRate(tc, cur) : 0;
       if (tc && tc === party) { bad.push(`${line}: ${party} cannot collect from themself`); continue; }
       if (tc && coOf(tc) && coOf(tc) !== (fx ? cur : 'INR')) { bad.push(`${line}: ${tc} deals only in ${coOf(tc)}`); continue; }
       if (tc && fx && !tr && !coOf(tc)) { bad.push(`${line}: no ${cur} rate known for ${tc} yet – enter this receipt by hand`); continue; }
@@ -7631,6 +7704,7 @@ $('#arFile').addEventListener('change', async e => {
       const m = { id: 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), kind: 'in', unverified: true, party, on, amount, mode, ref, note: String(get('note')).trim(), by: settings.me || '', at: new Date().toISOString(), source: file.name };
       if (mode === 'USDT') { m.usdt = qty; m.usdtRate = rate; } else if (fx) { m.cur = cur; m.fxQty = qty; m.fxRate = rate; }
       if (bankId) m.bank = bankId;
+      if (groupHit(named)) m.subParty = groupHit(named);
       if (tc) { m.toClient = tc; if (fx) m.toRate = tr || rate; }
       const cc = settings.collRates?.[party]?.[mode]; m.collector = v ? v.code : ''; m.cComm = commCalc(cc, amount); if (cc) m.cRate = cc;
       if (v) { const vc = settings.vendorCollRates?.[v.code]?.[mode]; m.vComm = commCalc(vc, amount); if (vc) m.vRate = vc; }
@@ -8397,7 +8471,7 @@ $('#qaSave').addEventListener('click', () => {
   const name = $('#qaName').value.trim(), phone = $('#qaPhone').value.trim();
   if (qaFor === 'client') {
     if (!name) { $('#qaName').focus(); return toast('Type the client name'); }
-    const have = settings.clients.find(x => x.toLowerCase() === name.toLowerCase()), to = !!qaSel && qaSel.id in QA_BY;
+    const have = settings.clients.find(x => x.toLowerCase() === mainOf(name).toLowerCase()), to = !!qaSel && qaSel.id in QA_BY;
     if (to && QA_BY[qaSel.id] && (have || name).toLowerCase() === $(QA_BY[qaSel.id]).value.toLowerCase()) { $('#qaName').focus(); return toast(qaSel.id === 'nePdBy' ? `${have || name} is the client of this entry – type the client who paid it` : `${have || name} is the client who paid – type the client who received it`); }
     if (!have) { addClientName(name); if (phone) (settings.clientPhone ||= {})[name] = phone; save(); }
     $('#qaDlg').close(); if (to && !have && qaSel.id === 'mnBy') $('#mnParty').querySelector('[data-qa-sep]').insertAdjacentHTML('beforebegin', `<option value="${esc(name)}">${esc(name)}</option>`);
@@ -8497,7 +8571,7 @@ const arQ = () => arTab === 'rec' ? $('#arSearch').value.trim() : ''; // the sea
 function arFiltered(from = $('#arFrom').value, to = $('#arTo').value) {
   const c = $('#arClient').value, md = $('#arMode').value, by = $('#arBy').value, q = srch(arQ()), cu = $('#arCur').value;
   return money.filter(m => m.kind === 'in' && (!from || m.on >= from) && (!to || m.on <= to) && (!c || m.party === c) && (!cu || (fxOf(m)?.cur || 'INR') === cu) &&(!md || (m.mode || 'E-Transfer') === md)
-    && (!by || (by === '-' ? !m.collector && !m.toClient : by.startsWith(COL) ? m.toClient === by.slice(COL.length) : m.collector === by)) && (!$('#arVer').value || ($('#arVer').value === 'no') === !verified(m)) && (!q || q.hit({ t: [m.party, m.mode || 'E-Transfer', moneyMode(m), fxOf(m)?.cur || 'INR', m.ref, m.note, m.by, colWho(m), bkName(m.bank)], a: [m.amount, fxOf(m)?.qty], d: [m.on] })))
+    && (!by || (by === '-' ? !m.collector && !m.toClient : by.startsWith(COL) ? m.toClient === by.slice(COL.length) : m.collector === by)) && (!$('#arVer').value || ($('#arVer').value === 'no') === !verified(m)) && (!q || q.hit({ t: [m.party, m.subParty, m.mode || 'E-Transfer', moneyMode(m), fxOf(m)?.cur || 'INR', m.ref, m.note, m.by, colWho(m), bkName(m.bank)], a: [m.amount, fxOf(m)?.qty], d: [m.on] })))
     .sort((a, b) => b.on.localeCompare(a.on) || String(b.at || '').localeCompare(String(a.at || '')));
 }
 function renderReceivable() {
@@ -8547,7 +8621,7 @@ function renderReceivable() {
     (bal.length > 1 ? `<tr class="total"><td>Total</td><td class="num">${bal.reduce((s, x) => s + x.n, 0)}</td><td class="num">${bt(x => x.got, x => x.gq)}</td><td class="num">${bt(x => x.ce, x => x.cq)}</td><td class="num">${(t => `${fmtINR(Math.abs(t))}<div class="note">${t > 0.005 ? 'owed to you' : t < -0.005 ? 'advance held' : 'settled'}${bal.some(x => x.co) ? ' – ₹ clients only' : ''}</div>`)(bal.reduce((s, x) => s + (x.co ? 0 : x.due), 0))}</td><td></td></tr>` : '');
   $('#arBalEmpty').style.display = bal.length ? 'none' : 'block';
   [['rec', 'Receipts', ms], ['bal', 'Client balances', bal], ['back', 'Paid back', back]].forEach(([t, l, a]) => { $(`#arTabs [data-t="${t}"]`).textContent = `${l} (${a.length})`; });
-  $('#arRows').innerHTML = ms.map(m => `<tr data-id="${m.id}"${verified(m) ? '' : ' style="background:#fff8e6"'}><td>${dowTag(m.on)}${ymdToDmy(m.on)}</td><td>${esc(m.party)}</td>
+  $('#arRows').innerHTML = ms.map(m => `<tr data-id="${m.id}"${verified(m) ? '' : ' style="background:#fff8e6"'}><td>${dowTag(m.on)}${ymdToDmy(m.on)}</td><td>${esc(m.party)}${subTag(m.subParty)}</td>
     <td><span class="pill done">${esc(m.mode === 'Other currency' ? (m.cur || 'Other') : m.mode || 'E-Transfer')}</span></td>
     <td class="mono">${esc(fxText(m))}${m.cc ? `<div class="note">${esc(ccTxt(m)).replace(' · ', '<br>')}</div>` : ''}</td><td class="num"><b>${coRcQ(m) != null ? esc(fmtQ(coOf(m.party), coRcQ(m))) : fmtINR(m.amount)}</b></td><td class="mono">${esc(m.ref || '')}</td>
     <td>${esc(colWho(m))}${m.bank ? `<div class="note">${esc(bkName(m.bank))}</div>` : ''}${convNote(m)}</td>
@@ -10030,7 +10104,7 @@ const nextDay = ymd => { const d = new Date(ymd + 'T12:00'); d.setDate(d.getDate
 // the name typed as the party: one of your clients, one of your vendors (code, name or "code – name"), else anyone
 function cbPartyOf(name) {
   const t = String(name || '').trim(), l = t.toLowerCase(); if (!t) return { kind: '', key: '' };
-  const c = settings.clients.find(x => x.toLowerCase() === l); if (c) return { kind: 'client', key: c };
+  const c = settings.clients.find(x => x.toLowerCase() === mainOf(t).toLowerCase()); if (c) return { kind: 'client', key: c };
   const v = settings.vendors.find(v => [v.code, v.name, `${v.code} – ${v.name}`].some(x => String(x || '').toLowerCase() === l));
   return v ? { kind: 'vendor', key: v.code } : { kind: 'other', key: t };
 }

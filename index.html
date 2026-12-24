@@ -931,7 +931,7 @@
       <div data-h="cs" id="csHint"></div>
       <div data-h="si">Every statement recorded as sent, newest first. <b>Open</b> shows it again exactly as issued on the Statements tab; <b>PDF</b> downloads it again.</div>
       <div data-h="rc">Choose a client and a month to reconcile their account: the balance at the start and end of the month, and every entry of that month in one place – work still to be paid, payments without a UTR, paid entries (Accounts Payable), receipts to verify and verified (Accounts Receivable), and money paid back. Click <b>Open</b> on a line to finish it. INTERNAL – shows vendors and commission.</div>
-      <div data-h="cp">Every entry of one client still to be paid (Pending, Part paid, Returned), of any date, with the days it is pending. <b>Client copy</b> can be sent to the client – no vendor names. <b>My copy</b> also shows the vendor and is marked INTERNAL. Payments without a UTR and receipts to verify are in <b>Statements → Pending entries</b>.</div>
+      <div data-h="cp">One client, of any date, in two lists. <b>Still to be paid</b>: entries not transferred yet (Pending, Part paid, Returned). <b>Paid out, payment due from client</b>: payments already made that the client’s verified receipts do not cover yet, oldest settled first. PDF, Excel and CSV hold the list that is open. <b>Client copy</b> can be sent to the client – no vendor names. <b>My copy</b> also shows the vendor and is marked INTERNAL.</div>
       <div data-h="cr">Every client in ₹ and in each currency they deal in, for the dates chosen here. Each payment is at its own rate. INTERNAL – not for clients or vendors.</div>
       <div data-h="pl">You act as an agent: money paid out for clients is not income. Income is the commission earned (on payouts and collections) and the rate difference; the cost is the commission to vendors. Click a client or vendor in the summary to see them on their own. INTERNAL.</div>
     </div>
@@ -996,6 +996,7 @@
         <button id="cpPdf" class="primary">PDF</button>
         <details class="fMenu"><summary>Files <span aria-hidden="true">▾</span></summary><div><div class="arDl"><button id="cpXlsx">Excel</button><button id="cpCsv">CSV</button></div></div></details>
       </div>
+      <div class="toolbar arBar"><div class="seg pgTabs" id="cpTabs" role="group" aria-label="Which list"><button data-t="op">Still to be paid</button><button data-t="due">Paid out, payment due from client</button></div></div>
       <div id="cpOut"></div>
     </div>
 
@@ -3799,7 +3800,7 @@ const HELP = [
   ['report', 'Make a report and find it again', '#settings/files', ['Click <b>+ Make report…</b> and choose a pending report or a client report.', 'It is saved in <b>Settings → Report files</b>, where you can download it, open it or send it.', 'Client reports never show vendors, commission or margin.']],
 ];
 const HELP_Q = [
-  ['How do I make a detailed pending report of one client?', ['In <a href="#reports">Reports</a>, open <b>Client pending</b> and choose the client. It lists every entry still to be paid, with the days each one is pending and the total.', 'Choose <b>Client copy</b> to send it to the client (no vendor names), or <b>My copy</b> to see the vendor too. Then click <b>PDF</b>, or <b>Files</b> for Excel and CSV.']],
+  ['How do I make a detailed pending report of one client?', ['In <a href="#reports">Reports</a>, open <b>Client pending</b> and choose the client. Click <b>Still to be paid</b> for the entries not transferred yet, or <b>Paid out, payment due from client</b> for the payments the client still has to pay you for. Each shows the days pending and the total.', 'Choose <b>Client copy</b> to send it to the client (no vendor names), or <b>My copy</b> to see the vendor too. Then click <b>PDF</b>, or <b>Files</b> for Excel and CSV.']],
   ['Why is there no commission on an entry?', ['The client has no commission set, or the file had none. Click <b>not set</b> under Comm earned to add it.', 'In a file, use a <b>Commission %</b> column, or write 0.5% in the Rate column.', 'An entry with a currency rate (CAD, USD…) has no commission %: your earning is in the rate.']],
   ['Why does the app say “no commission set”?', ['It lists clients who have entries but no commission. Click <b>Set commission</b> and type the %.', 'If you don’t charge a client, choose <b>No commission needed</b> and the alert stops for them.', 'Setting the % there does not change paid entries. Use the button in the last column to add it to them.']],
   ['Why is a paid entry not counted?', ['It has no UTR or remarks yet. Click <b>Update UTR now</b> in the bar at the top, or <b>Add UTR…</b> in Accounts Payable.', 'Cash payments do not need a UTR.']],
@@ -5811,16 +5812,36 @@ $('#rcPdf').addEventListener('click', () => {
   const R = rcRows(), n = v => typeof v === 'number' ? v.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : v;
   printList({ title: 'Account reconciliation – INTERNAL (not for clients or vendors)', client: rcLast.c, from: rcLast.from, to: rcLast.to, file: rcName(), right: [5, 6, 8], head: R.head, body: R.body.map(r => r.map(n)), bold: R.bold });
 });
-// ----- Client pending: every entry of one client still to be paid, of any date. PDF, Excel and CSV: a client copy (no vendor), or your own copy with the vendor (INTERNAL) -----
+// ----- Client pending: one client, of any date, two lists behind two buttons: the entries still to be paid, and the payments made that the client still has to pay for. PDF, Excel and CSV: a client copy (no vendor), or your own copy with the vendor (INTERNAL) -----
 let cpLast = null;
+const cpDays = d => d ? Math.max(0, Math.round((new Date(todayISO() + 'T00:00') - new Date(d + 'T00:00')) / 864e5)) : 0;
+// what the client still owes for each payment, oldest settled first, in the client's own currency (as clientSettlement does in ₹)
+function cpSettleQ(c, K) {
+  const E = acctEntries().filter(e => e.client === c && e.cur === K && e.rate), back = new Set(E.filter(e => e.rev).map(e => e.revOf.ev)), D = [], out = new Map(), q = m => { const f = fxOf(m); return f && f.cur === K ? +f.qty : 0; };
+  E.filter(e => !e.rev && !back.has(e.ev)).forEach(e => D.push({ day: e.day, owed: e.cad + e.cadComm, ev: e.ev }));
+  let left = 0;
+  money.forEach(m => { if (m.party !== c) return;
+    if (m.kind === 'in' && verified(m)) { left += q(m); if (q(m) && m.cComm && +fxOf(m).rate) D.push({ day: m.on, owed: m.cComm / fxOf(m).rate }); }
+    else if (m.kind === 'ret') { if (m.col) D.push({ day: m.on, owed: q(m) }); else left -= q(m); } });
+  D.sort((a, b) => (a.day || '').localeCompare(b.day || '')).forEach(d => { const got = Math.max(0, Math.min(left, d.owed)); left -= got; if (d.ev) out.set(d.ev, { owed: r2(d.owed), got: r2(got), due: r2(d.owed - got) }); });
+  return out;
+}
+const CP_LIST = { op: { t: 'Still to be paid', day: 'Received on', got: 'Already paid', title: 'Client pending report', file: 'Client Pending', none: 'Nothing still to be paid for' },
+  due: { t: 'Paid out, payment due from client', day: 'Paid on', got: 'Already received', title: 'Payment due report', file: 'Client Payment Due', none: 'No payment due from' } };
 // amounts are [value, currency]: the client's currency when they deal only in it, else ₹ (with the currency amount beside it: fx)
 function cpData(c) {
-  const K = coOf(c), amt = (r, v) => { const q = K ? coEnQ(r, v) : null; return q == null ? [r2(v), 'INR'] : [q, K]; };
-  const L = forExport(data.filter(r => r.client === c && isOpen(r))).map(r => { const left = remaining(r), bank = payModeOf(r) === 'bank';
-    return { day: receivedDay(r), days: ageDays(r), ord: r.orderNumber || '', name: r.name || '', account: bank ? String(r.accountNumber || '') : payText(r), ifsc: bank ? r.ifsc || '' : '',
-      amt: amt(r, r.amount), got: amt(r, paidSoFar(r)), left: amt(r, left), fx: !K && isFxEntry(r) && r.amount ? [r2(left * r.fxAmt / r.amount), r.cur] : null, st: STATUS[statusOf(r)].label, who: r.vendor ? vendorLabel(r.vendor) : 'no vendor yet' }; });
-  return { who: subName(c, subNow), base: K || 'INR', L, ages: AGES.map(a => ({ label: a.label, L: L.filter(x => x.days >= a.min && x.days <= a.max) })).filter(a => a.L.length) };
+  const K = coOf(c), base = K || 'INR', amt = (r, v) => { const q = K ? coEnQ(r, v) : null; return q == null ? [r2(v), 'INR'] : [q, K]; };
+  const ent = (r, day, who) => { const bank = payModeOf(r) === 'bank'; return { day, days: cpDays(day), ord: r.orderNumber || '', name: r.name || '', account: bank ? String(r.accountNumber || '') : payText(r), ifsc: bank ? r.ifsc || '' : '', who }; };
+  const op = forExport(data.filter(r => r.client === c && isOpen(r))).map(r => { const left = remaining(r);
+    return { ...ent(r, receivedDay(r), r.vendor ? vendorLabel(r.vendor) : 'no vendor yet'), amt: amt(r, r.amount), got: amt(r, paidSoFar(r)), left: amt(r, left), fx: !K && isFxEntry(r) && r.amount ? [r2(left * r.fxAmt / r.amount), r.cur] : null, st: STATUS[statusOf(r)].label }; });
+  // payments in the books, with their commission, that the client's verified receipts do not cover yet
+  const ST = K ? cpSettleQ(c, K) : clientSettlement(), dueE = acctEntries().filter(e => e.client === c && !e.rev && ST.get(e.ev)?.due > 0.01);
+  const due = dueE.sort((a, b) => String(a.day).localeCompare(String(b.day)) || ordCmp(a.r.orderNumber, b.r.orderNumber)).map(e => { const x = ST.get(e.ev);
+    return { ...ent(e.r, e.day, payerTxt(e)), amt: [x.owed, base], got: [x.got, base], left: [x.due, base], fx: null, st: x.got > 0.005 ? 'Part received' : 'Due' }; });
+  const now = K ? clientCurBal(c).find(x => x.cur === K)?.q || 0 : balanceOf('in', c), rest = r2(now - due.reduce((t, x) => t + x.left[0], 0)); // charges that belong to no payment (commission on a receipt, money they received for us)
+  return { who: subName(c, subNow), base, op, due, note: [dueE.some(e => e.cComm > 0.005) && 'Amounts include commission.', due.length && rest > 0.01 && `Other charges in the balance, not listed: ${cpAmt([rest, base])}.`].filter(Boolean).join(' ') };
 }
+const cpAges = L => AGES.map(a => ({ label: a.label, L: L.filter(x => x.days >= a.min && x.days <= a.max) })).filter(a => a.L.length);
 const cpAmt = ([v, cur]) => cur === 'INR' ? fmtINR(v) : fmtQ(cur, v);
 // a total: one figure for each currency, never converted
 function cpTot(L, k) { const o = {}; L.forEach(x => { if (x[k]) o[x[k][1]] = r2((o[x[k][1]] || 0) + x[k][0]); }); return Object.entries(o).filter(([, v]) => Math.abs(v) > 0.005).map(([cur, v]) => [v, cur]); }
@@ -5833,32 +5854,34 @@ function renderCliPend() {
   const c = $('#cpWho').value = cs.includes(want) ? want : (cs[0] || ''), sub = subFill('#cpSub', c, true), own = settings.cpCopy === 'own';
   $('#cpCopy').value = own ? 'own' : '';
   if (!c) { cpLast = null; $('#cpOut').innerHTML = '<div class="empty" style="display:block">Choose a client.</div>'; return; }
-  const D = cpLast = subScope(c, sub, () => cpData(c)), L = D.L, fx = L.some(x => x.fx), cell = a => a && Math.abs(a[0]) > 0.005 ? esc(cpAmt(a)) : '', th = (t, k) => `<th${k ? ` class="${k}"` : ''}>${t}</th>`;
-  $('#cpOut').innerHTML = !L.length ? `<div class="empty" style="display:block">Nothing pending for ${esc(D.who)}.</div>` : `<div class="cpBal"><div class="k"><i>Still to be paid – ${cpN(L.length)}</i><b>${esc(cpTotTxt(L, 'left'))}</b></div>
-      ${D.ages.map(a => `<div><i>${a.label} – ${cpN(a.L.length)}</i><b>${esc(cpTotTxt(a.L, 'left'))}</b></div>`).join('')}</div>
-    <div class="tablewrap"><table><thead><tr>${th('No.')}${th('Received on')}${th('Days', 'cpD')}${th('Order no.')}${th('Name')}${th('Account')}${th('Amount', 'num')}${th('Already paid', 'num')}${th('Pending', 'num')}${fx ? th('In currency', 'num') : ''}${th('Status')}${own ? th('Vendor') : ''}</tr></thead>
+  const D = cpLast = subScope(c, sub, () => cpData(c)), k = D.k = settings.cpTab === 'due' ? 'due' : 'op', T = CP_LIST[k], L = D.L = D[k], fx = L.some(x => x.fx), cell = a => a && Math.abs(a[0]) > 0.005 ? esc(cpAmt(a)) : '', th = (t, k) => `<th${k ? ` class="${k}"` : ''}>${t}</th>`;
+  document.querySelectorAll('#cpTabs button').forEach(b => { const me = b.dataset.t === k; b.classList.toggle('on', me); b.setAttribute('aria-pressed', me); b.textContent = `${CP_LIST[b.dataset.t].t} (${D[b.dataset.t].length})`; });
+  $('#cpOut').innerHTML = !L.length ? `<div class="empty" style="display:block">${T.none} ${esc(D.who)}.</div>` : `<div class="cpBal"><div class="k"><i>${T.t} – ${cpN(L.length)}</i><b>${esc(cpTotTxt(L, 'left'))}</b></div>
+      ${cpAges(L).map(a => `<div><i>${a.label} – ${cpN(a.L.length)}</i><b>${esc(cpTotTxt(a.L, 'left'))}</b></div>`).join('')}</div>${k === 'due' ? `<div class="note" style="margin-bottom:6px">Verified receipts settle the oldest payments first. ${esc(D.note)}</div>` : ''}
+    <div class="tablewrap"><table><thead><tr>${th('No.')}${th(T.day)}${th('Days', 'cpD')}${th('Order no.')}${th('Name')}${th('Account')}${th('Amount', 'num')}${th(T.got, 'num')}${th('Pending', 'num')}${fx ? th('In currency', 'num') : ''}${th('Status')}${own ? th('Vendor') : ''}</tr></thead>
       <tbody>${L.map((x, i) => `<tr><td>${i + 1}</td><td style="white-space:nowrap">${dowTag(x.day)}${esc(ymdToDmy(x.day))}</td><td class="cpD">${x.days}</td><td>${esc(x.ord)}</td><td>${esc(x.name)}</td><td class="mono">${esc(x.account)}${x.ifsc ? `<div class="note mono">${esc(x.ifsc)}</div>` : ''}</td><td class="num">${esc(cpAmt(x.amt))}</td><td class="num">${cell(x.got)}</td><td class="num"><b>${esc(cpAmt(x.left))}</b></td>${fx ? `<td class="num">${cell(x.fx)}</td>` : ''}<td>${esc(x.st)}</td>${own ? `<td>${esc(x.who)}</td>` : ''}</tr>`).join('')}</tbody>
       <tfoot><tr class="total"><td colspan="6">Total – ${cpN(L.length)}</td><td class="num">${esc(cpTotTxt(L, 'amt'))}</td><td class="num">${esc(cpTotTxt(L, 'got'))}</td><td class="num">${esc(cpTotTxt(L, 'left'))}</td>${fx ? `<td class="num">${esc(cpTotTxt(L, 'fx'))}</td>` : ''}<td></td>${own ? '<td></td>' : ''}</tr></tfoot></table></div>`;
   pageFit();
 }
 // the same list for PDF, Excel and CSV
 function cpList() {
-  const { who, base, L, ages } = cpLast, own = settings.cpCopy === 'own', fx = L.some(x => x.fx), rs = t => t.replace(/₹/g, 'Rs. ').replace(/–/g, '-'), cur = base === 'INR' ? 'Rs.' : base;
-  const num = a => Math.abs(a[0]) < 0.005 ? '' : a[1] === base ? pdfNum(a[0]) : rs(cpAmt(a)), tot = k => { const T = cpTot(L, k); return T.length === 1 ? num(T[0]) : rs(T.map(cpAmt).join(' + ')); };
+  const { who, base, L, k, note } = cpLast, T = CP_LIST[k], ages = cpAges(L), own = settings.cpCopy === 'own', fx = L.some(x => x.fx), rs = t => t.replace(/₹/g, 'Rs. ').replace(/–/g, '-'), cur = base === 'INR' ? 'Rs.' : base;
+  const num = a => Math.abs(a[0]) < 0.005 ? '' : a[1] === base ? pdfNum(a[0]) : rs(cpAmt(a)), tot = f => { const S = cpTot(L, f); return S.length === 1 ? num(S[0]) : rs(S.map(cpAmt).join(' + ')); };
   const row = (a, f, st, v) => [...a, ...(fx ? [f] : []), st, ...(own ? [v] : [])], days = L.map(x => x.day).filter(Boolean).sort();
-  return { title: 'Client pending report' + (own ? ' - INTERNAL (not for clients or vendors)' : ''), client: who, from: days[0] || '', to: todayISO(), right: [7, 8, 9, ...(fx ? [10] : [])], center: [2],
-    file: exportName(who, '', todayISO(), 'Client Pending') + (own ? ' (INTERNAL)' : ' (client copy)'),
-    notes: [`Still to be paid: ${cpN(L.length)}, ${cpTotTxt(L, 'left')}`, `By days pending: ${ages.map(a => `${a.label}: ${a.L.length}, ${cpTotTxt(a.L, 'left')}`).join('  |  ')}`].map(rs),
-    head: row(['No.', 'Received on', 'Days', 'Order no.', 'Name', 'Account', 'IFSC', `Amount ${cur}`, `Already paid ${cur}`, `Pending ${cur}`], 'In currency', 'Status', 'Vendor'),
+  return { title: T.title + (own ? ' - INTERNAL (not for clients or vendors)' : ''), client: who, from: days[0] || '', to: todayISO(), right: [7, 8, 9, ...(fx ? [10] : [])], center: [2],
+    file: exportName(who, '', todayISO(), T.file) + (own ? ' (INTERNAL)' : ' (client copy)'),
+    notes: [`${T.t}: ${cpN(L.length)}, ${cpTotTxt(L, 'left')}`, `By days pending: ${ages.map(a => `${a.label}: ${a.L.length}, ${cpTotTxt(a.L, 'left')}`).join('  |  ')}`, k === 'due' && note].filter(Boolean).map(rs),
+    head: row(['No.', T.day, 'Days', 'Order no.', 'Name', 'Account', 'IFSC', `Amount ${cur}`, `${T.got} ${cur}`, `Pending ${cur}`], 'In currency', 'Status', 'Vendor'),
     body: L.map((x, i) => row([i + 1, ymdToDmy(x.day), x.days, x.ord, x.name, x.account, x.ifsc, num(x.amt), num(x.got), num(x.left)], x.fx ? cpAmt(x.fx) : '', x.st, x.who)),
     foot: row(['', '', '', '', 'Total', '', '', tot('amt'), tot('got'), tot('left')], cpTotTxt(L, 'fx'), '', '') };
 }
 ['pdf', 'xlsx', 'csv'].forEach(k => $(`#cp${k[0].toUpperCase()}${k.slice(1)}`).addEventListener('click', () => {
   if (!cpLast) return toast('Choose a client first');
-  if (!cpLast.L.length) return toast(`Nothing pending for ${cpLast.who}`);
+  if (!cpLast.L.length) return toast(`${CP_LIST[cpLast.k].none} ${cpLast.who}`);
   exportAs(k, cpList());
 }));
 $('#cpWho').addEventListener('change', e => { settings.cpWho = e.target.value; save(); renderCliPend(); });
+$('#cpTabs').addEventListener('click', e => { const t = e.target.closest('button')?.dataset.t; if (t) { settings.cpTab = t; save(); renderCliPend(); } });
 $('#cpSub').addEventListener('change', () => renderCliPend());
 $('#cpCopy').addEventListener('change', e => { settings.cpCopy = e.target.value; save(); renderCliPend(); });
 $('#rpPendCl').addEventListener('click', () => { $('#rpMakeDlg').close(); if (location.hash === '#reports') return rpShow('cp'); rpGo = 'cp'; location.hash = '#reports'; });

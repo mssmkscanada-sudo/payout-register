@@ -266,6 +266,8 @@
   tbody tr:hover td { background: #f4f7fd; }
   /* a ticked row: the whole row in lime yellow */
   tbody tr.picked td, tbody tr.picked:hover td { background: #e8ff6b !important; }
+  /* order number used again for the same client on the same day */
+  tbody tr td.ordDup, tbody tr:hover td.ordDup { background: #ffd6e7; }
   tr.click { cursor: pointer; }
   tfoot td { font-weight: 600; background: #fafbfc; }
   .pill { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; }
@@ -3219,12 +3221,13 @@ function renderPayable() {
       : s.got > 0.005 ? ` <span class="pill returned">Client part paid</span><div class="note">${fmtINR(s.due)} still due</div>`
       : ` <span class="pill pending">Client to pay</span><div class="note">${fmtINR(s.due)}</div>`;
   };
+  const dupOrd = ordRepeats();
   $('#payRows').innerHTML = L.map(e => {
     const r = e.r, st = statusOf(r), mg = e.cComm - e.vComm + (e.fx || 0);
     const fxNote = !isFxEntry(r) ? '' : `<div class="note mono">${e.part ? '' : (e.rev ? '− ' : '') + esc(entryFxBoth(r))}</div>` +
       (e.vendor && e.fx ? `<div class="note">vendor ${fmtINR(e.vAmount)}</div>` : '');
     const type = e.rev ? '<span class="pill twice">Returned (−)</span>' : e.part ? '<span class="pill returned">Part</span>' : '<span class="pill done">Full</span>';
-    return `<tr data-id="${r.id}"${e.rev ? ' style="background:#fff6f6"' : e.noUtr ? ' style="background:#fff8e6"' : ''}><td>${dowTag(receivedDay(r))}${esc(ymdToDmy(receivedDay(r)))}</td><td>${dowTag(e.ev.on)}${esc(fmtDate(new Date(e.ev.on)))}</td><td>${esc(r.client)}</td><td>${esc(r.orderNumber)}</td>
+    return `<tr data-id="${r.id}"${e.rev ? ' style="background:#fff6f6"' : e.noUtr ? ' style="background:#fff8e6"' : ''}><td>${dowTag(receivedDay(r))}${esc(ymdToDmy(receivedDay(r)))}</td><td>${dowTag(e.ev.on)}${esc(fmtDate(new Date(e.ev.on)))}</td><td>${esc(r.client)}</td><td${dupOrd.has(r.id) ? ` class="ordDup" title="${ordDupTip(dupOrd.get(r.id))}"` : ''}>${esc(r.orderNumber)}</td>
       <td>${esc(r.name)}</td><td class="mono">${esc(payModeOf(r) === 'bank' ? r.accountNumber : payText(r))}</td><td>${esc(payerTxt(e))}</td><td>${type}${clientPaid(e)}</td>
       ${n(e.amount).replace('</td>', fxNote + '</td>')}${n(e.cComm)}${n(e.vComm)}<td class="num" style="color:${mg < 0 ? 'var(--bad)' : 'var(--ok)'}">${fmtINR(mg)}${e.fx ? `<div class="note">incl. rate ${fmtINR(e.fx)}</div>` : ''}</td>
       <td>${esc(e.ev.company || '')}${e.ev.mode ? `<div class="note">${esc(PAYMODES[e.ev.mode] || '')}</div>` : ''}</td>
@@ -3905,6 +3908,17 @@ function fillSelect(sel, values, allLabel) {
   sel.value = values.includes(want) ? want : '';
 }
 
+// Order numbers used more than once for the same client on the same Work received day: entry id → how many entries share it.
+// Every entry is looked at (Day Book and Ledger, also those the filters hide). Reassigned ones are left out: their new copy keeps the number.
+function ordRepeats() {
+  const group = (L, key) => { const m = new Map(); L.forEach(r => { const k = key(r); if (m.has(k)) m.get(k).push(r); else m.set(k, [r]); }); return [...m.values()].filter(g => g.length > 1); };
+  const out = new Map(), no = r => String(r.orderNumber || '').trim().toLowerCase();
+  group(data.filter(r => no(r) && statusOf(r) !== 'xfer'), r => (r.client || '') + '\n' + no(r))
+    .forEach(g => group(g, receivedDay).forEach(d => d.forEach(r => out.set(r.id, d.length))));
+  return out;
+}
+const ordDupTip = n => `Repeated: ${n} entries of this client have this order number on this day`;
+
 function renderRegister() {
   const daybook = mode === 'daybook', payable = mode === 'payable';
   regLayout();
@@ -3959,12 +3973,13 @@ function renderRegister() {
   $('#empty').style.display = rows.length ? 'none' : 'block';
   srShow('#reg', '#search', REG_F, '#empty', !data.length ? (mode === 'daybook' ? 'No records yet. Upload a client folder or file above.' : payable ? 'Nothing confirmed by vendors yet.' : 'No ledger entries yet.')
     : mode === 'daybook' ? 'Nothing pending matches the filters.' : payable ? 'Nothing confirmed by vendors matches the filters. Mark work Done (or Part paid) in the Day Book when the vendor confirms.' : apDates().some(Boolean) ? (byRecv() ? 'No closed entries have a Work received date in these dates (work still pending is in the Day Book).' : 'No entries were completed or closed in these dates.') + ' Choose “All dates” at the top to see every entry.' : 'No ledger entries match the filters. Entries appear here once their status is Done, Cancelled, Given twice or Recovered.');
+  const dupOrd = ordRepeats();
   $('#rows').innerHTML = rows.map(r => {
     const p = isOpen(r) ? problems(r) : [];
     const st = statusOf(r), le = lastEvent(r);
     return `<tr class="${isOpen(r) ? '' : 'done'}${st === 'cancelled' ? ' cancelled' : ''}" data-id="${r.id}">
       <td><input type="checkbox" class="sel" value="${r.id}"></td>
-      <td>${esc(r.client)}${subTag(r.subClient)}</td><td class="ordCell" title="Click to change the order number" style="cursor:text">${esc(r.orderNumber) || '<span class="note">+ order no.</span>'}</td><td>${esc(r.sno)}</td>
+      <td>${esc(r.client)}${subTag(r.subClient)}</td><td class="ordCell${dupOrd.has(r.id) ? ' ordDup' : ''}" title="${dupOrd.has(r.id) ? ordDupTip(dupOrd.get(r.id)) + '. ' : ''}Click to change the order number" style="cursor:text">${esc(r.orderNumber) || '<span class="note">+ order no.</span>'}</td><td>${esc(r.sno)}</td>
       <td>${dowTag(r.workReceivedOn)}${esc(r.workReceivedOn)}${isOpen(r) ? `<div class="note"${ageDays(r) > 7 ? ' style="color:var(--bad)"' : ''}>${ageDays(r) ? ageDays(r) + ' day' + (ageDays(r) > 1 ? 's' : '') + ' old' : 'today'}</div>` : ''}</td>
       <td>${r.doneOn ? dowTag(r.doneOn) + esc(fmtDate(new Date(r.doneOn))) : isOpen(r) && paidSoFar(r) ? `<span class="note">part paid ${esc(fmtDate(new Date(payEvents(r).pop().on)))}</span>` : '<span class="note">—</span>'}</td>
       <td>${esc(r.name)}${prioPill(r)}${convNote(r)}</td>

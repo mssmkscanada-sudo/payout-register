@@ -7656,7 +7656,7 @@ function printList(s) {
     doc.autoTable({ startY: 36, head: [head], body, foot: foot ? [foot] : undefined, showFoot: 'lastPage', theme: 'grid', margin: { top: 36, bottom: 36 },
       styles: { fontSize: 8, cellPadding: 3, overflow: 'linebreak', lineColor: [150, 150, 150], lineWidth: 0.5, textColor: 30 },
       headStyles: { fillColor: [40, 40, 40], textColor: 255 }, footStyles: { fillColor: [235, 235, 235], textColor: 20, fontStyle: 'bold' }, columnStyles: colStyles,
-      didParseCell: d => { if (d.section === 'body' && s.bold?.includes(d.row.index)) d.cell.styles.fontStyle = 'bold'; } });
+      didParseCell: d => { if (d.section === 'body' && s.bold?.includes(d.row.index)) d.cell.styles.fontStyle = 'bold'; if (s.center && d.section !== 'body') d.cell.styles.halign = colStyles[d.column.index]?.halign || 'left'; } });
     // details at the end (long lines wrap)
     doc.setFontSize(9); const wrapped = info.map((t, i) => i ? doc.splitTextToSize(String(t), W - 80) : [String(t)]);
     let y = doc.lastAutoTable.finalY + 22;

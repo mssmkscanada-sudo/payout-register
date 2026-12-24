@@ -461,6 +461,7 @@
       <div class="toolbar" style="margin:0 0 10px">
         <h2 style="margin:0 12px 0 0" id="nxTitle">Client account report</h2>
         <label><b>Client</b> <select id="nxClient" style="min-width:180px"></select></label>
+        <label class="subWrap" style="display:none"><b>Sub-client</b> <select id="nxSub" autocomplete="off"></select></label>
         <label><b>Dates</b> <select id="nxPer" autocomplete="off"><option value="">All dates</option><option value="today">Today</option><option value="yesterday">Yesterday</option><option value="month">This month</option><option value="lastmonth">Last month</option><option value="fy">This year (Apr–Mar)</option><option value="custom">Choose dates…</option></select></label>
         <span id="nxDates" hidden><label>From <input type="date" max="2099-12-31" id="nxFrom" autocomplete="off"></label> <label>To <input type="date" max="2099-12-31" id="nxTo" autocomplete="off"></label></span>
         <span class="note grow" id="nxAsOf"></span>
@@ -935,6 +936,7 @@
       <div class="toolbar arBar oneLine">
         <div class="seg" id="csSide"><button data-s="c">Client</button><button data-s="v">Vendor</button></div>
         <select id="csClient"></select>
+        <select id="csSub" title="All clients of the group together, or one on its own" aria-label="Sub-client" autocomplete="off" style="display:none"></select>
         <select id="csFmt" title="Statement format – remembered for each client" aria-label="Statement format" autocomplete="off"><option value="1">Full statement – ₹ and currency</option><option value="2">Ledger – currency only</option></select>
         <select id="csBy" title="Which date the work is placed on in the statement – remembered for each client" aria-label="Date type" autocomplete="off"><option value="">Work completed on</option><option value="recv">Work received on</option></select>
         <select id="csPer" title="Period" autocomplete="off"><option value="since">Since last statement</option><option value="today">Daily (today)</option><option value="yesterday">Yesterday</option><option value="month">Monthly (this month)</option><option value="lastmonth">Last month</option><option value="all">All dates</option><option value="custom">Choose dates…</option></select>
@@ -1593,6 +1595,7 @@
 <dialog id="mnDlg" style="max-width:560px">
   <h3 id="mnTitle">Receipt from client</h3>
   <label class="f" id="mnPartyLbl">Client</label><select id="mnParty"></select>
+  <div class="subWrap" style="display:none; margin-top:4px"><label class="note">Sub-client <select id="mnSub" autocomplete="off"></select></label></div>
   <div class="note" id="mnBal" style="margin-top:4px"></div>
   <div id="mnDirWrap" style="display:none"><label class="f">Type</label>
     <select id="mnDir"><option value="to">Paid to vendor</option><option value="from">Received from vendor (collection handed over)</option></select></div>
@@ -1663,6 +1666,7 @@
   <div id="rtBankWrap"><label class="f">Paid from bank</label><select id="rtBank" class="bkSel" style="width:100%"></select><div class="bkInfo" id="rtBankInfo"></div></div>
   <label class="f">Reference (optional)</label><input id="rtRef" autocomplete="off">
   <label class="f">Note (optional)</label><input id="rtNote" list="rtNoteList" autocomplete="off"><datalist id="rtNoteList"></datalist>
+  <div class="subWrap" style="display:none; margin-top:8px"><label class="note">Sub-client it was paid back to <select id="rtSub" autocomplete="off"></select></label></div>
   <div class="actions"><button id="rtDel" class="danger" style="margin-right:auto">Delete</button><button id="rtCancel">Cancel</button><button id="rtSave" class="ok">Save</button></div>
 </dialog>
 <dialog id="bkDlg" style="max-width:520px">
@@ -1696,7 +1700,7 @@
   <h3 id="neTitle">Add entry to Day Book</h3>
   <div class="note" id="neEditInfo" style="display:none; margin-bottom:6px"></div>
   <div class="grid2" style="grid-template-columns:1fr 1fr; gap:0 12px">
-    <div><label class="f">Client</label><select id="neClient"></select><div id="neNoComm" class="note" style="display:none; margin-top:4px; color:var(--bad)"></div></div>
+    <div><label class="f">Client</label><select id="neClient"></select><div class="subWrap" style="display:none; margin-top:4px"><label class="note">Sub-client <select id="neSub" autocomplete="off"></select></label></div><div id="neNoComm" class="note" style="display:none; margin-top:4px; color:var(--bad)"></div></div>
     <div><label class="f">Client Order No. <span class="note" id="neOrdNote"></span></label><input id="neOrder" placeholder="blank = next from the series"></div>
     <div><label class="f">S.No <span class="note">(after the last entry)</span></label><input id="neSno"></div>
     <div><label class="f">Work Received on</label><input id="neRecv" type="date" max="2099-12-31"></div>
@@ -2056,7 +2060,7 @@ function colSync() {
     let x = money.find(y => y.col === id); const f = fxOf(m), keep = x ? (x.party === m.toClient ? { si: x.si, sv: x.sv } : {}) : m.toSi?.p === m.toClient ? { si: m.toSi.si, sv: m.toSi.sv } : {};
     if (!x) money.push(x = {});
     Object.keys(x).forEach(k => delete x[k]); delete m.toSi;
-    Object.assign(x, { id: id + '~c', kind: 'ret', col: id, from: m.party, party: m.toClient, on: m.on, mode: m.mode, ref: m.ref || '', note: '', by: m.by || '', at: m.at, amount: m.amount });
+    Object.assign(x, { id: id + '~c', kind: 'ret', col: id, from: m.party, party: m.toClient, on: m.on, mode: m.mode, ref: m.ref || '', note: '', by: m.by || '', at: m.at, amount: m.amount, ...(m.subTo ? { subParty: m.subTo } : {}) });
     if (f) Object.assign(x, { cur: f.cur, fxQty: +f.qty, fxRate: +m.toRate || +f.rate, amount: r2(+f.qty * (+m.toRate || +f.rate)) });
     if (keep.si) { x.si = keep.si; x.sv = keep.sv; }
   });
@@ -2071,6 +2075,25 @@ const groupHit = c => { const G = settings.clientMain; if (!G || !c) return ''; 
 const mainOf = c => { const k = groupHit(c); return k ? settings.clientMain[k] : c; };
 const subsOf = c => Object.keys(settings.clientMain || {}).filter(k => settings.clientMain[k] === c).sort();
 const subTag = n => n ? `<div class="note" title="Grouped under this main client (Settings → Clients)">from ${esc(n)}</div>` : '';
+// ---------- one client of a group on its own: '' = the whole group, '-' = the main client's own entries, else the client's name ----------
+// While fn runs, only that client's entries and receipts are there. For drawing and files only: nothing is saved inside it.
+let subNow = '', subLate = false;
+const subName = (c, sub) => !sub ? c : sub === '-' ? `${c} only` : sub;
+function subScope(c, sub, fn) {
+  if (!sub || subNow) return fn();
+  const D = data, M = money, A = acMemo, mine = n => sub === '-' ? !n : n === sub;
+  data = D.filter(r => r.client === c && mine(r.subClient)); acMemo = null; subNow = sub;
+  money = M.filter(m => m.kind !== 'out' && ((m.party === c && mine(m.subParty)) || (m.toClient === c && mine(m.subTo))))
+    .map(m => m.kind === 'in' && m.party === c && !mine(m.subParty) ? { ...m, party: m.subParty || c + ' ' } : m); // paid by another client of the group, received by this one: only the receiving side is theirs
+  try { return fn(); } finally { data = D; money = M; acMemo = A; subNow = ''; if (subLate) { subLate = false; save(); } }
+}
+const inSub = (st, fn) => subScope(st?.c, st?.sub || '', fn);
+// the choice beside a client list: hidden when the client has no group
+function subFill(sel, c, all, keep = $(sel).value) {
+  const L = c ? subsOf(c) : [], o = L.length ? [...(all ? [['', 'All together'], ['-', `${c} only`]] : [['', `${c} (itself)`]]), ...L.map(k => [k, k])] : [];
+  $(sel).innerHTML = o.map(([v, t]) => `<option value="${esc(v)}">${esc(t)}</option>`).join(''); $(sel).value = o.some(([v]) => v === keep) ? keep : o.length ? '' : null;
+  ($(sel).closest('.subWrap') || $(sel)).style.display = o.length ? '' : 'none'; return $(sel).value || '';
+}
 function groupSync() {
   const memo = new Map(), hit = c => { let k = memo.get(c); if (k === undefined) memo.set(c, k = groupHit(c)); return k; };
   const fix = (o, f, sub) => {
@@ -2086,6 +2109,7 @@ function groupSync() {
     ['lastClient', 'dbClient'].forEach(k => { if (settings[k]) settings[k] = mainOf(settings[k]); }); }
 }
 function save() {
+  if (subNow) { subLate = true; return; } // only part of the data is there now: saved right after
   groupSync(); // grouped clients are filed under their main client
   colSync(); // the other side of receipts another client collected
   if (window.rtReady) rtValue(); // the ₹ value of money paid back follows the receipts it came from
@@ -3526,7 +3550,7 @@ emBox.addEventListener('click', e => { const d = e.target.closest('[data-i]'); i
 
 // ---------- Daily Entry page (was Testing): one form, every part stays on the screen ----------
 // Pay = a pending Day Book entry (the note is its name); Receive = a receipt to verify. Practice: nothing is saved (settings.tsReal turns it off)
-const tsNew = () => ({ kind: '', c: '', isNew: false, on: todayISO(), cur: '', inInr: false, amt: '', rate: '', got: '', cc: '', cr: '', cInv: false, cv: null, cMore: false, v: null, note: '', more: false, add: false, find: '', miss: [] });
+const tsNew = () => ({ kind: '', c: '', sub: '', isNew: false, on: todayISO(), cur: '', inInr: false, amt: '', rate: '', got: '', cc: '', cr: '', cInv: false, cv: null, cMore: false, v: null, note: '', more: false, add: false, find: '', miss: [] });
 let ts = tsNew(), tsLast = null, tsKeepC = false; // tsLast: the last thing saved, for Undo; tsKeepC: keep the client for the next entry
 const TS_STEPS = ['kind', 'c', 'on', 'amt', 'got', 'conv', 'v', 'note']; // who collected the converted amount is no longer asked (you)
 const tsRate = cur => +(cur === 'USDT' ? settings.lastUsdtRate : settings.fxRates?.[cur]) || '';
@@ -3579,7 +3603,7 @@ const TS_ME = '\u0001me'; // Which vendor will pay? → Me: you pay it yourself 
 const tsWho = v => v && v !== TS_ME ? vendorLabel(v) : 'Me';
 const tsVTxt = () => ts.v === TS_ME ? 'Paid by me' : ts.v ? vendorLabel(ts.v) : 'No vendor yet';
 const tsConvTxt = () => { const v = tsConv(); return v ? `${v.cur} ${fmtNum(v.amt)} (${convRate(v)})` : ''; };
-const tsSumTxt = () => [ts.kind === 'pay' ? 'Pay' : 'Receive', ts.c, ymdToDmy(ts.on), tsAmtTxt(), ts.got !== null && `Collected by ${tsWho(ts.got)}`, tsConv() && `Converted to ${tsConvTxt()}`, ts.kind === 'pay' && tsVTxt(), ts.note.trim()].filter(Boolean).join(' · ');
+const tsSumTxt = () => [ts.kind === 'pay' ? 'Pay' : 'Receive', ts.sub ? `${ts.c} (${ts.sub})` : ts.c, ymdToDmy(ts.on), tsAmtTxt(), ts.got !== null && `Collected by ${tsWho(ts.got)}`, tsConv() && `Converted to ${tsConvTxt()}`, ts.kind === 'pay' && tsVTxt(), ts.note.trim()].filter(Boolean).join(' · ');
 function renderTs(force, next) {
   const pr = !settings.tsReal; $('#tsPr').checked = pr; $('#tsPrWrap').classList.toggle('on', pr); $('#tsPrTxt').textContent = pr ? 'on – nothing is saved' : 'off – entries are saved';
   if (!force && $('#tsBox').contains(document.activeElement) && document.activeElement.matches('input')) return; // typing: leave the box alone
@@ -3590,7 +3614,7 @@ function renderTs(force, next) {
   const s1 = `<div class="tsBig"><button type="button" data-a="pick" data-s="kind" data-v="pay" class="${pay ? 'on' : ''}" aria-pressed="${pay}">Pay<small>Work to pay for a client</small></button><button type="button" data-a="pick" data-s="kind" data-v="in" class="${rec ? 'on' : ''}" aria-pressed="${rec}">Receive<small>Money from a client</small></button></div>`;
   // 2 · client
   const L = settings.clients.filter(c => !ts.find || c.toLowerCase().includes(ts.find.toLowerCase()));
-  const s2 = `<div class="tsBtns c">${L.map(c => B('c', c, c, c === ts.c ? 'on' : '')).join('')}${ts.isNew && ts.c ? B('c', ts.c, ts.c + ' (new)', 'on') : ''}${B('c', '', '+ New client', 'new', 'add')}</div>${!settings.clients.length && !rec ? '<p class="note">No clients yet – add them in Settings → Clients.</p>' : ''}
+  const s2 = `<div class="tsBtns c">${L.map(c => B('c', c, c, c === ts.c ? 'on' : '')).join('')}${ts.isNew && ts.c ? B('c', ts.c, ts.c + ' (new)', 'on') : ''}${B('c', '', '+ New client', 'new', 'add')}</div>${!settings.clients.length && !rec ? '<p class="note">No clients yet – add them in Settings → Clients.</p>' : ''}${subsOf(ts.c).length ? `<div class="note" style="margin:10px 0 4px">Which client of ${esc(ts.c)}?</div><div class="tsBtns">${B('sub', '', ts.c + ' (itself)', ts.sub ? '' : 'on')}${subsOf(ts.c).map(k => B('sub', k, k, k === ts.sub ? 'on' : '')).join('')}</div>` : ''}
     ${ts.add ? `<label class="f" for="tsNewC">New client name</label><div class="tsRow"><div><input id="tsNewC" autocomplete="off"></div><button type="button" class="primary" data-a="addOk" style="min-height:40px">Add</button></div>` : ''}`;
   const find = settings.clients.length > 20 ? `<span class="grow"></span><input id="tsFind" placeholder="Search client…" autocomplete="off" value="${esc(ts.find)}" aria-label="Search client">` : '';
   // 3 · date
@@ -3648,9 +3672,9 @@ function tsFocusNext() {
 }
 // a new value was chosen: on to the first part still open
 function tsGo() { ts.more = ts.add = false; ts.addV = ''; ts.find = ''; renderTs(true, true); }
-function tsClient(c, isNew) { if (c !== ts.c) { ts.c = c; ts.cur = ''; tsSetCur(tsCurs()[0]); } ts.isNew = isNew; if (!ts.cur) tsSetCur(tsCurs()[0]); tsGo(); }
+function tsClient(c, isNew) { if (c !== ts.c) { ts.c = c; ts.sub = ''; ts.cur = ''; tsSetCur(tsCurs()[0]); } ts.isNew = isNew; if (!ts.cur) tsSetCur(tsCurs()[0]); tsGo(); }
 // after saving: Pay / Receive and the date stay, the client too if asked
-function tsAfter() { const o = ts; ts = tsNew(); ts.kind = o.kind; ts.on = o.on; if (tsKeepC) Object.assign(ts, { c: o.c, isNew: o.isNew && !settings.clients.includes(o.c), cur: o.cur, rate: o.rate, inInr: o.inInr }); }
+function tsAfter() { const o = ts; ts = tsNew(); ts.kind = o.kind; ts.on = o.on; if (tsKeepC) Object.assign(ts, { c: o.c, sub: o.sub, isNew: o.isNew && !settings.clients.includes(o.c), cur: o.cur, rate: o.rate, inInr: o.inInr }); }
 function tsReceipt() { // as the receipt window would save it: the client's and vendor's last commission, the bank of that currency
   const x = tsAmt(), cur = ts.cur, mode = cur === 'USDT' ? 'USDT' : 'E-Transfer', c = ts.c, K = settings.rcHow?.[c]?.[cur], zero = { rate: 0, type: 'pct' };
   const m = { id: 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), kind: 'in', party: c, on: ts.on, amount: x.inr, mode, ref: '', note: ts.note.trim(), by: settings.me || '', at: new Date().toISOString(), unverified: true, source: 'Daily Entry' };
@@ -3674,11 +3698,11 @@ function tsSave() {
     o = { id: crypto.randomUUID(), client: ts.c, workReceivedOn: ymdToDmy(ts.on), sno: nextSno(), orderNumber: takeOrder(ts.c, ts.on), name, accountNumber: '', ifsc: '', payMode: 'bank', upi: '', amount: x.inr, priority: '', remarks: '', doneBy: '', doneOn: '', utr: '',
       source: 'Daily Entry', importedAt: new Date().toISOString(), history: [] };
     if (fx) Object.assign(o, { cur, fxAmt: x.q, fxRate: x.rt, vRate: x.rt });
-    if (ts.got !== null) o.gotBy = ts.got; const cv = tsConv(); if (cv) o.conv = cv;
+    if (ts.sub) o.subClient = ts.sub; if (ts.got !== null) o.gotBy = ts.got; const cv = tsConv(); if (cv) o.conv = cv;
     if (ts.v === TS_ME) o.byMe = true; derive(o); if (ts.v && ts.v !== TS_ME) assignVendor([o], ts.v, todayISO());
     o.addedAt = new Date().toISOString(); o.addedBy = settings.me || ''; data.push(o); settings.lastSno = parseInt(o.sno);
     more = [o.orderNumber && `Order ${o.orderNumber}`, 'in the Day Book, pending – add the bank details there'].filter(Boolean).join(' · ');
-  } else { o = tsReceipt(); money.push(o); more = 'in the Day Book under Receipts to verify – Verify it there and it goes to Accounts Receivable'; }
+  } else { o = tsReceipt(); if (ts.sub) o.subParty = ts.sub; money.push(o); more = 'in the Day Book under Receipts to verify – Verify it there and it goes to Accounts Receivable'; }
   acMemo = null; save();
   // only the settings this entry changed (order numbers, rates, a new client) go back with Undo
   // (one by one inside a group: this client's order number goes back even when another client's changed since)
@@ -3718,6 +3742,7 @@ $('#tsBox').addEventListener('click', e => {
   else if (a !== 'pick') return;
   else if (s === 'kind') { if (ts.kind !== v) { ts.kind = v; ts.v = null; if (ts.c) { ts.cur = ''; tsSetCur(tsCurs()[0]); } } tsGo(); }
   else if (s === 'c') tsClient(v, false);
+  else if (s === 'sub') { ts.sub = v; renderTs(true); }
   else if (s === 'on') { ts.on = v; tsGo(); }
   else if (s === 'conv') { if (v !== ts.cc) tsSetConv(v); renderTs(true); (v ? $('#tsCr') : $('#tsBox [data-s="conv"].on'))?.focus({ preventScroll: true }); if (v) $('#tsCr').scrollIntoView({ block: 'center' }); }
   else if (s === 'got' || s === 'cv' || s === 'v') { ts[s] = v; tsGo(); }
@@ -6076,7 +6101,7 @@ function openWhatsApp(code, mode = 'list') {
   $('#waExcel').textContent = 'Download Excel';
   if (!$('#waDlg').open) $('#waDlg').showModal();
 }
-$('#waFull').addEventListener('change', e => { $('#waText').value = waMode === 'daily' ? dailyMessage(waCode, e.target.checked) : waMode === 'stmt' ? statementMessage(csLastSt, e.target.checked) : waMode === 'client' ? clientMessage(waCode, e.target.checked) : waMode === 'pending' ? pendingMessage(waReport, waCode, e.target.checked) : reminderMessage(waCode, e.target.checked); });
+$('#waFull').addEventListener('change', e => { $('#waText').value = waMode === 'daily' ? dailyMessage(waCode, e.target.checked) : waMode === 'stmt' ? inSub(csLastSt, () => statementMessage(csLastSt, e.target.checked)) : waMode === 'client' ? clientMessage(waCode, e.target.checked) : waMode === 'pending' ? pendingMessage(waReport, waCode, e.target.checked) : reminderMessage(waCode, e.target.checked); });
 // ----- WhatsApp with a pending report: the entries that came back, with the reason -----
 let waReport = null;
 const pendingRowsFor = (p, code) => p.rows.filter(x => !code || (x.vendor || p.vendor) === code).sort(rpCmp);
@@ -6156,7 +6181,7 @@ $('#waSend').addEventListener('click', () => {
 });
 $('#waExcel').addEventListener('click', () => {
   if (waMode === 'pending') return exportReport(waReport, 'xlsx'); // the pending report's own file, to attach in WhatsApp
-  if (waMode === 'stmt') return statementPdf(csLastSt); // the statement PDF, to attach in WhatsApp
+  if (waMode === 'stmt') return inSub(csLastSt, () => statementPdf(csLastSt)); // the statement PDF, to attach in WhatsApp
   if (waMode === 'daily') return statementXlsx(clientStatement(waCode, '', '')); // full statement up to today, to attach
   if (waMode === 'client' && coOf(waCode)) return statementXlsx(clientStatement(waCode, acLast.from, acLast.to));
   if (waMode === 'client') { // statement of payouts done for this client in the Accounts period
@@ -6216,7 +6241,7 @@ const pwAfterLbl = v => v < -0.005 ? 'Advance left after work' : v > 0.005 ? 'To
 // settings.stmts[client] = [{id, no, from, to, at, by, how: ['PDF'], base (the statement before it), open, close (₹), oq, q (per currency), n}]
 // each payment / receipt already sent to the client carries the statement's id (si) and the ₹ it counted for then (sv)
 // vs = a vendor: the same in settings.vStmts[vendor code], with marks of its own (vsi, vsv), so one entry can be in a client's and in a vendor's statement
-const siList = (c, vs) => settings[vs ? 'vStmts' : 'stmts']?.[c] || [], siLast = (c, vs) => siList(c, vs).at(-1) || null;
+const siList = (c, vs) => subNow && !vs ? [] : settings[vs ? 'vStmts' : 'stmts']?.[c] || [], siLast = (c, vs) => siList(c, vs).at(-1) || null;
 const siKeys = vs => vs ? ['vsi', 'vsv'] : ['si', 'sv'];
 // was this payment / receipt sent in a statement of this client (or vendor)? Not when it was moved here from another one
 function siSent(c, vs) { const ids = new Set(siList(c, vs).map(x => x.id)), [k] = siKeys(vs); return x => !!x[k] && ids.has(x[k]); }
@@ -6301,7 +6326,7 @@ function clientStatement(c, from, to, o = {}) {
   const curs = clientCurSummary(c, from, to, lines, payouts, view ? siQB(view.oq) : base ? siQB(base.q) : null, by);
   const k0 = curs[0] || {}, bq = Object.fromEntries(curs.map(x => [x.cur, x.openQ])); let bal = open;
   lines.forEach(l => { l.bal = bal = r2(bal + (l.chg || 0) - (l.pay || 0)); if (l.qc) l.balQ = bq[l.qc] = r2((bq[l.qc] || 0) + (l.chgQ || 0) - (l.payQ || 0)); }); // running balance
-  return { side: 'c', c, who: c, by, from, to, base, view, adj, no: view ? view.no : base ? base.no + 1 : 0, open, lines, paid, chg, period, close, work, pw: view ? null : clientPendingWork(c, to, close, curs), nPay: lines.filter(l => l.pay && !l.adj).length, nChg: lines.filter(l => l.chg && !l.adj).length,
+  return { side: 'c', c, sub: subNow, who: subName(c, subNow), by, from, to, base, view, adj, no: view ? view.no : base ? base.no + 1 : 0, open, lines, paid, chg, period, close, work, pw: view ? null : clientPendingWork(c, to, close, curs), nPay: lines.filter(l => l.pay && !l.adj).length, nChg: lines.filter(l => l.chg && !l.adj).length,
     curs, cur: k0.cur || '', openQ: k0.openQ || 0, paidQ: k0.paidQ || 0, chgQ: k0.chgQ || 0, periodQ: k0.periodQ || 0, closeQ: k0.closeQ || 0, payoutsQ: k0.payoutsQ || 0, recdQ: k0.recdQ || 0,
     ninr: curs.length ? M.filter(m => isIn(m.on, m) && !fxOf(m)).length : 0,
     nOut: payouts.length, out: r2(payouts.reduce((s, e) => s + e.amount, 0)), comm,
@@ -6364,7 +6389,7 @@ const workCurTxt = (w, c) => c === 'INR' ? `INR ${fmtINR(w.by[c].amt)}` : `${fmt
 // labels: a client statement, or a vendor statement (the vendor sees only their own figures)
 const stL = st => st.side === 'v'
   ? { title: 'Vendor Statement' + (st.no ? ` No. ${st.no}` : ''), who: 'Vendor', pay: 'Paid to you', chg: 'Work done + commission', due: 'payable to you', adv: 'advance with you', paidOut: 'Work done by you', recd: 'Paid to you', phone: vendorBy(st.c)?.phone || '' }
-  : { title: 'Client Statement' + (st.no ? ` No. ${st.no}` : ''), who: 'Client', pay: 'You paid', chg: 'Paid for you / charges', due: 'will pay', adv: 'has paid in advance', paidOut: 'Paid out for you', recd: st.ret ? 'Received from you, less paid back' : 'Received from you', phone: settings.clientPhone?.[st.c] || '' };
+  : { title: 'Client Statement' + (st.no ? ` No. ${st.no}` : ''), who: 'Client', pay: 'You paid', chg: 'Paid for you / charges', due: 'will pay', adv: 'has paid in advance', paidOut: 'Paid out for you', recd: st.ret ? 'Received from you, less paid back' : 'Received from you', phone: settings.clientPhone?.[st.sub] || settings.clientPhone?.[st.c] || '' };
 // what a line shows in the charges column: the amount, then "+ Comm", then the currency amount
 const lineChg = (l, rs, br) => !(l.chg || l.pay) ? '' : (l.amt !== undefined ? rs(l.amt) + (l.comm ? `${br}${l.comm < 0 ? '−' : '+'} Comm ${rs(Math.abs(l.comm))}` : '') + (l.qc && l.amtQ ? `${br}${fmtQ(l.qc, l.amtQ)}` : '')
   : rs(l.chg || l.pay) + (l.qc && (l.chgQ || l.payQ) ? `${br}${fmtQ(l.qc, l.chgQ || l.payQ)}` : ''));
@@ -6390,24 +6415,24 @@ const coBal = (v, K) => Math.abs(v) < 0.005 ? 'Settled' : `${pdfNum(Math.abs(v))
 function coHtml(st) {
   const x = coStmt(st), n = v => v ? pdfNum(v) : '', sg = v => v < -0.005 ? `(${pdfNum(-v)})` : pdfNum(Math.abs(v)), ph = stL(st).phone;
   return `<div class="cs"><div class="cs-head"><div><div class="biz">${esc(settings.bizName || settings.me || 'Statement')}</div>${settings.bizPhone ? `<div class="note">Mobile: ${esc(settings.bizPhone)}</div>` : ''}</div>
-      <div class="r">Created on: ${esc(fmtDateTime(new Date().toISOString()))}<br>Client: <b>${esc(st.c)}</b><br>Mobile: ${esc(ph)}</div></div>
+      <div class="r">Created on: ${esc(fmtDateTime(new Date().toISOString()))}<br>Client: <b>${esc(st.who)}</b><br>Mobile: ${esc(ph)}</div></div>
     <h3>${stL(st).title}</h3><div class="per">${csPeriodTxt(st)} · amounts in ${esc(x.K)}</div>
     <div class="cs-cards"><div class="cs-card net${x.close > 0.005 ? ' adv' : ''}" style="grid-column:1 / -1"><div class="k">Balance</div><div class="v">${esc(coBal(x.close, x.K))}</div><div class="s">As of ${dLong(st.to || todayISO())}</div></div></div>
     <table><thead><tr><th style="width:110px">Date</th><th>Details</th><th class="n">In ${esc(x.K)}</th><th class="n">Out ${esc(x.K)}</th><th class="n">Balance ${esc(x.K)}</th></tr></thead><tbody>
       <tr class="bd"><td>${st.from ? dLong(st.from) : ''}</td><td>${esc(obLbl(st))}</td><td></td><td></td><td class="n">${sg(x.open)}</td></tr>
       ${x.rows.map(l => `<tr><td>${dLong(l.day)}</td><td>${esc(l.note)}${l.sub ? `<div class="sub">${esc(l.sub)}</div>` : ''}</td><td class="n">${n(l.inn)}</td><td class="n">${n(l.out)}</td><td class="n">${sg(l.bal)}</td></tr>`).join('')}
       <tr class="bd"><td></td><td>Balance carried down</td><td class="n">${n(x.inn)}</td><td class="n">${n(x.out)}</td><td class="n">${sg(x.close)}</td></tr></tbody></table></div>
-    ${x.other ? `<p class="note" style="color:var(--warn)">${x.other} line(s) of ${esc(st.c)} in another currency are not in this ${esc(x.K)} statement. (Only you see this note.)</p>` : ''}`;
+    ${x.other ? `<p class="note" style="color:var(--warn)">${x.other} line(s) of ${esc(st.who)} in another currency are not in this ${esc(x.K)} statement. (Only you see this note.)</p>` : ''}`;
 }
 function coSpec(st) {
   const x = coStmt(st), [from, to] = csSpan(st), n = v => v ? pdfNum(v) : '', sg = v => v < -0.005 ? `(${pdfNum(-v)})` : pdfNum(Math.abs(v));
-  return { title: stL(st).title, client: st.c, from, to, sub: `Amounts in ${x.K}`, file: csName(st), pageLbl: stPageLbl(st), right: [2, 3, 4], head: ['Date', 'Details', `In ${x.K}`, `Out ${x.K}`, `Balance ${x.K}`],
+  return { title: stL(st).title, client: st.who, from, to, sub: `Amounts in ${x.K}`, file: csName(st), pageLbl: stPageLbl(st), right: [2, 3, 4], head: ['Date', 'Details', `In ${x.K}`, `Out ${x.K}`, `Balance ${x.K}`],
     body: [[st.from ? ymdToDmy(st.from) : '', obLbl(st), '', '', sg(x.open)], ...x.rows.map(l => [ymdToDmy(l.day), [l.note, l.sub].filter(Boolean).join(' · '), n(l.inn), n(l.out), sg(l.bal)])],
     foot: ['', `Balance carried down – ${coBal(x.close, x.K)}`, n(x.inn), n(x.out), sg(x.close)] };
 }
 function coMessage(st, full) {
   const x = coStmt(st);
-  return [`*Statement${st.no ? ` No. ${st.no}` : ''} – ${st.c}* (${x.K})`, csPeriodTxt(st), '', ...(Math.abs(x.open) > 0.005 ? [`${obLbl(st)}: ${coBal(x.open, x.K)}`] : []), `In: ${pdfNum(x.inn)} ${x.K}`, `Out: ${pdfNum(x.out)} ${x.K}`, `*Balance: ${coBal(x.close, x.K)}*`,
+  return [`*Statement${st.no ? ` No. ${st.no}` : ''} – ${st.who}* (${x.K})`, csPeriodTxt(st), '', ...(Math.abs(x.open) > 0.005 ? [`${obLbl(st)}: ${coBal(x.open, x.K)}`] : []), `In: ${pdfNum(x.inn)} ${x.K}`, `Out: ${pdfNum(x.out)} ${x.K}`, `*Balance: ${coBal(x.close, x.K)}*`,
     ...(full && x.rows.length ? ['', ...x.rows.map(l => `${ymdToDmy(l.day)} · ${[l.note, l.sub].filter(Boolean).join(' · ')} · ${l.inn ? 'in ' + pdfNum(l.inn) : 'out ' + pdfNum(l.out)} · balance ${pdfNum(l.bal)}`)] : []), '', 'Thank you.'].join('\n');
 }
 function statementHtml(st) {
@@ -6426,7 +6451,7 @@ function statementHtml(st) {
       <div class="cs-card"><div class="k">Total work</div>${W.curs.map(c => `<div class="qv">${esc(workCurTxt(W, c))} <small>· ${W.by[c].n} entr${W.by[c].n === 1 ? 'y' : 'ies'}</small></div>`).join('')}
         <div style="margin-top:6px; padding-top:6px; border-top:1px solid #dde1e5; font-weight:700">Total entries: ${W.n} · ${fmtINR(W.amt)}</div><div class="s">${csPeriodTxt(st)}</div></div>
       <div class="cs-card net${st.close < -0.005 ? ' adv' : ''}"><div class="k">Net balance</div><div class="v ${cls(st.close)}">${fmtINR(Math.abs(st.close))} <small>${dueTxt(st.close)}</small></div>${kb('closeQ')}
-        <div class="s">As of ${dLong(st.to || todayISO())} · ${st.close > 0.005 ? (st.side === 'v' ? L.due : `${esc(st.c)} ${L.due}`) : st.close < -0.005 ? (st.side === 'v' ? L.adv : `${esc(st.c)} ${L.adv}`) : 'nothing to pay'}</div></div>
+        <div class="s">As of ${dLong(st.to || todayISO())} · ${st.close > 0.005 ? (st.side === 'v' ? L.due : `${esc(st.who)} ${L.due}`) : st.close < -0.005 ? (st.side === 'v' ? L.adv : `${esc(st.who)} ${L.adv}`) : 'nothing to pay'}</div></div>
       ${st.pw ? (() => { const P = st.pw, fq = P.curs.filter(x => Math.abs(x.pendQ) > 0.005 || Math.abs(x.afterQ) > 0.005);
         return `<div class="cs-card" style="grid-column:1 / -1; display:flex; flex-wrap:wrap; gap:6px 28px; align-items:baseline"><div class="k" style="width:100%">After pending work</div>
         <span>Work pending (${P.n} entr${P.n === 1 ? 'y' : 'ies'}): <b>${fmtINR(P.amt)}</b>${fq.filter(x => x.pendQ > 0.005).map(x => ` <span class="q" style="display:inline">· ${fmtQ(x.cur, x.pendQ)}</span>`).join('')}</span>
@@ -6466,13 +6491,15 @@ function renderStatement() {
   $('#csClient').value = cs.includes(want) ? want : (cs[0] || ''); $('#csClient').dataset.side = side;
   $('#csHint').textContent = vs ? 'A statement for the vendor: the work they did with their commission on each entry, money paid to them, what they collected for you, and the balance. Client names, client rates, your commission and margin are never shown. Leave From and To blank for all dates. “Work completed on” puts each entry on the day it was done; “Work received on” on the day the work came in (only work that is done counts; work done later comes into a later statement). The choice is remembered for each vendor.'
     : 'A simple statement for the client: what you paid out for them with your commission on each entry, what they paid you, and what is due. Vendor names and vendor rates are never shown. Leave From and To blank for all dates. “Work completed on” puts each entry on the day it was done; “Work received on” on the day the work came in (only work that is done counts; the rest is listed as pending and comes into a later statement). The choice is remembered for each client.';
-  const c = $('#csClient').value, st = csCurrent();
+  const c = $('#csClient').value, sub = subFill('#csSub', vs ? '' : c, true), st = csCurrent();
   { const K = !vs && c ? coOf(c) || clientMainCur(c) : ''; $('#csFmt').style.display = K ? '' : 'none'; if (K) { $('#csFmt').value = stFmt(c); $('#csFmt').options[1].text = `Ledger – ${K} only`; $('#csFmt').options[0].text = `Full statement – ₹ and ${K}`; } }
   $('#csBy').style.display = c ? '' : 'none'; $('#csBy').value = st?.view ? st.by : stBy(c, vs); $('#csBy').disabled = !!st?.view;
-  $('#csView').innerHTML = st ? statementHtml(st) : '';
+  $('#csView').innerHTML = st ? inSub(st, () => statementHtml(st)) : '';
   renderCurReport();
   if (st?.view) [$('#csFrom').value, $('#csTo').value] = [st.from, st.to];
-  csMonthsDraw(c, st); siLog(c, st); peDraw(c, st);
+  if (sub) { $('#csMonths').innerHTML = ''; $('#csLog').innerHTML = `<div class="box"><b>${esc(subName(c, sub))}</b> on its own. To record a statement as sent, choose “All together”.</div>`; $('#csLog').dataset.c = ''; }
+  else { csMonthsDraw(c, st); siLog(c, st); }
+  subScope(c, sub, () => peDraw(c, st));
   pageFit();
 }
 // ----- Pending entries, beside the statement: what does not count yet for this client or vendor. On the screen only, never in a file or message -----
@@ -6508,10 +6535,10 @@ function peDraw(c, st) {
   if (!on) { box.innerHTML = ''; return; }
   const inP = x => peAll || peIn(x, st), rc = A.rc.filter(inP), nu = A.nu.filter(inP), op = A.op.filter(inP), out = n - rc.length - nu.length - op.length;
   const k = x => `${x} entr${x === 1 ? 'y' : 'ies'}`, sum = (L, f) => r2(L.reduce((s, x) => s + f(x), 0)), [now, after] = peBal(c, vs, rc, nu);
-  peLast = { ar: rc.map(x => x.m), nu: [...new Set(nu.map(x => x.r))] }; peTick = new Set([...peTick].filter(id => peLast.ar.some(m => m.id === id)));
+  peLast = { ar: rc.map(x => money.find(m => m.id === x.m.id && !m.col) || x.m), nu: [...new Set(nu.map(x => x.r))] }; peTick = new Set([...peTick].filter(id => peLast.ar.some(m => m.id === id)));
   const day = d => `${dowTag(d)}${esc(ymdToDmy(d))}`, to = r => esc(payModeOf(r) === 'bank' ? r.accountNumber : payText(r)), other = (r, v) => esc(vs ? r.client : v ? vendorLabel(v) : 'no vendor yet');
   const left = r => vs ? toVendor(r, remaining(r)) : remaining(r), head = h => `<thead><tr>${h.map(t => `<th${/₹|^Commission$/.test(t) ? ' class="num"' : ''}>${t}</th>`).join('')}</tr></thead>`;
-  box.innerHTML = `<div class="peBal">${esc(vs ? vendorLabel(c) : c)}: balance now <b>${esc(now)}</b>${rc.length || nu.length ? ` → once the ${k(rc.length + nu.length)} ${rc.length && nu.length ? 'to verify or without a UTR are' : rc.length ? `to verify ${rc.length === 1 ? 'is' : 'are'}` : `without a UTR ${nu.length === 1 ? 'is' : 'are'}`} confirmed <b>${esc(after)}</b>` : ''}${op.length ? `<div class="note">Still to be paid, not in these balances: ${k(op.length)}, ${fmtINR(sum(op, x => left(x.r)))}</div>` : ''}</div>
+  box.innerHTML = `<div class="peBal">${esc(vs ? vendorLabel(c) : subName(c, subNow))}: balance now <b>${esc(now)}</b>${rc.length || nu.length ? ` → once the ${k(rc.length + nu.length)} ${rc.length && nu.length ? 'to verify or without a UTR are' : rc.length ? `to verify ${rc.length === 1 ? 'is' : 'are'}` : `without a UTR ${nu.length === 1 ? 'is' : 'are'}`} confirmed <b>${esc(after)}</b>` : ''}${op.length ? `<div class="note">Still to be paid, not in these balances: ${k(op.length)}, ${fmtINR(sum(op, x => left(x.r)))}</div>` : ''}</div>
     ${out || peAll ? `<div class="note keepN peOut">${peAll ? 'Showing pending entries of all dates.' : `${out} more pending, outside these dates.`}<button type="button" class="link peAllB">${peAll ? 'Only the dates chosen' : 'Show them'}</button></div>` : ''}
     <div class="toolbar arBar"><div class="seg pgTabs" id="peTabs"><button data-t="ar"${peTab === 'ar' ? ' class="on"' : ''}>Accounts Receivable (${rc.length})</button><button data-t="ap"${peTab === 'ap' ? ' class="on"' : ''}>Accounts Payable (${nu.length + op.length})</button></div><span class="grow"></span>
       ${peTab === 'ar' ? `${rc.length ? '<button class="ok" id="peVerT" disabled>Verify ticked</button>' : ''}<button class="primary" id="peIn">+ Receipt from client</button>` : '<button class="primary" id="peNew">+ New entry</button><button id="peOut">+ Payment to / from vendor</button>'}</div>
@@ -6552,10 +6579,10 @@ function peTicks() {
   a.checked = L.length === peLast.ar.length; a.indeterminate = !!L.length && !a.checked;
 }
 // a missing order or receipt, from the statement or Pending entries: the client (or vendor) shown there is already chosen
-function csNewOrder() { const c = $('#csClient').value, vs = csSideNow() === 'v'; openNewEntry({ pe: true, client: vs ? '' : c, vendor: vs ? c : '' }); }
+function csNewOrder() { const c = $('#csClient').value, vs = csSideNow() === 'v'; openNewEntry({ pe: true, sub: csSubNow(), client: vs ? '' : c, vendor: vs ? c : '' }); }
 function csNewReceipt() {
   const c = $('#csClient').value; openMoney('in');
-  if (csSideNow() === 'v') { mnByFill('vendor', c); mnSync('v'); } else { $('#mnParty').value = c; $('#mnParty').dispatchEvent(new Event('change')); }
+  if (csSideNow() === 'v') { mnByFill('vendor', c); mnSync('v'); } else { $('#mnParty').value = c; $('#mnParty').dispatchEvent(new Event('change')); subFill('#mnSub', c, false, csSubNow()); }
 }
 $('#csAdd').addEventListener('click', e => { const a = e.target.dataset.a; if (a === 'o') csNewOrder(); else if (a === 'r') csNewReceipt(); });
 $('#csShow').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.p) { if (!peOn) peShow(''); } else { peOn = false; peHi = ''; renderStatement(); } });
@@ -6666,7 +6693,7 @@ function siIssue(st, how, over) {
 // after a PDF, Excel or WhatsApp: was it sent, or only checked?
 let siWait = null;
 function siAsk(sts, how) {
-  const A = sts.filter(Boolean), vs = A[0]?.side === 'v', seen = A.filter(st => st.view); // all of one side
+  const A = sts.filter(st => st && !st.sub), vs = A[0]?.side === 'v', seen = A.filter(st => st.view); // all of one side
   if (seen.length) { seen.forEach(st => { const x = siList(st.c, vs).find(y => y.id === st.view.id); if (x && !x.how.includes(how)) x.how.push(how); }); save(); renderStatement(); return; }
   const ok = A.filter(st => { const L = siLast(st.c, vs); return st.base || !L || !st.to || st.to > L.to; });
   if (!ok.length) { if (A.length) toast('These dates are inside a statement already issued – not recorded again'); return; }
@@ -7044,7 +7071,7 @@ $('#plXlsx').addEventListener('click', () => exportAs('xlsx', applyCopy(plSpec()
 $('#plCsv').addEventListener('click', () => exportAs('csv', applyCopy(plSpec(), 'internal')));
 // first and last day of the statement: the period, or the first entry when the period has no start
 const csSpan = st => [st.from || spanOf((st.lines || []).map(l => l.day))[0], st.to || todayISO()];
-const csName = st => exportName(st.side === 'v' ? st.who : st.c, ...csSpan(st), (st.side === 'v' ? 'Vendor Statement' : 'Statement') + (st.no ? ' ' + st.no : ''));
+const csName = st => exportName(st.who || st.c, ...csSpan(st), (st.side === 'v' ? 'Vendor Statement' : 'Statement') + (st.no ? ' ' + st.no : ''));
 // "Page 1 of 3" at the bottom right of every page, once the whole PDF is made; lbl = what the PDF is, at the bottom left
 function pdfPages(doc, lbl = '') {
   const n = doc.internal.getNumberOfPages(), { pageSize: p } = doc.internal;
@@ -7091,7 +7118,7 @@ function statementPdf(st) {
   doc.setFontSize(11); doc.setTextColor(31, 95, 168); Wk.curs.forEach((c, i) => doc.text(`${workCurTxt(Wk, c).replace(/₹/g, 'Rs. ')} · ${Wk.by[c].n} entr${Wk.by[c].n === 1 ? 'y' : 'ies'}`, 48, 164 + 16 * i));
   doc.setFontSize(12); doc.setTextColor(30); doc.text(`Total entries: ${Wk.n} · ${rs(Wk.amt)}`, 48, 168 + 16 * Wk.curs.length);
   doc.setFont(undefined, 'normal'); doc.setFontSize(8.5); doc.setTextColor(100); doc.text(csPeriodTxt(st), 48, 186 + 16 * n);
-  card(54 + (W - 90) / 2, 'Net balance', st.close, `As of ${dLong(st.to || todayISO())}${st.close > 0.005 ? ` · ${st.side === 'v' ? SL.due : st.c + ' ' + SL.due}` : st.close < -0.005 ? ' · ' + SL.adv : ''}`, st.close < -0.005 ? [229, 246, 234] : [253, 232, 228], 'closeQ');
+  card(54 + (W - 90) / 2, 'Net balance', st.close, `As of ${dLong(st.to || todayISO())}${st.close > 0.005 ? ` · ${st.side === 'v' ? SL.due : st.who + ' ' + SL.due}` : st.close < -0.005 ? ' · ' + SL.adv : ''}`, st.close < -0.005 ? [229, 246, 234] : [253, 232, 228], 'closeQ');
   // after pending work: a full-width box under the two cards
   let tY = 210 + 16 * n;
   if (st.pw) {
@@ -7187,16 +7214,19 @@ function statementMessage(st, full) {
 }
 let csLastSt = null;
 const csFor = (c, from, to, vs) => settings.csPeriod === 'since' ? siMake(c, ...siDates(c, vs), { base: siLast(c, vs), by: stBy(c, vs) }, vs) : siMake(c, from, to, { base: siGapBase(c, from, vs), by: stBy(c, vs) }, vs);
-const csCurrent = () => { const [from, to] = csDates(), vs = csSideNow() === 'v', c = $('#csClient').value, v = siOpen?.c === c && siList(c, vs).find(x => x.id === siOpen.id); return !c ? null : v ? siView(c, v, vs) : csFor(c, from, to, vs); };
+const csSubNow = () => csSideNow() === 'v' ? '' : $('#csSub').value || '';
+const csCurrent = () => subScope($('#csClient').value, csSubNow(), csCurrentIn);
+const csCurrentIn = () => { const [from, to] = csDates(), vs = csSideNow() === 'v', c = $('#csClient').value, v = siOpen?.c === c && siList(c, vs).find(x => x.id === siOpen.id); return !c ? null : v ? siView(c, v, vs) : csFor(c, from, to, vs); };
 $('#csSide').addEventListener('click', e => { if (e.target.dataset.s) { siOpen = null; peAll = false; peTick.clear(); settings.csSide = e.target.dataset.s; save(); renderStatement(); } });
 $('#csBy').addEventListener('change', e => { const c = $('#csClient').value, K = csSideNow() === 'v' ? 'vStBy' : 'stBy'; siOpen = null; if (e.target.value) (settings[K] ||= {})[c] = 'recv'; else delete settings[K]?.[c]; save(); renderStatement(); });
 $('#csPer').addEventListener('change', e => { siOpen = null; settings.csPeriod = e.target.value; save(); renderStatement(); });
 ['#csFrom', '#csTo'].forEach(s => $(s).addEventListener('change', () => { siOpen = null; settings.csPeriod = 'custom'; save(); renderStatement(); }));
 $('#csFmt').addEventListener('change', e => { const c = $('#csClient').value; if (c) { (settings.stFmt ||= {})[c] = e.target.value; save(); renderStatement(); } });
 $('#csClient').addEventListener('change', e => { siOpen = null; peAll = false; peTick.clear(); if (csSideNow() === 'v') settings.csLastV = e.target.value; else settings.csLast = e.target.value; save(); renderStatement(); });
-$('#csPdf').addEventListener('click', () => { const st = csCurrent(); if (st) { statementPdf(st); siAsk([st], 'PDF'); } });
-$('#csXlsx').addEventListener('click', () => { const st = csCurrent(); if (st) { statementXlsx(st); siAsk([st], 'Excel'); } });
-$('#csCsv').addEventListener('click', () => { const st = csCurrent(); if (st) { statementXlsx(st, 'csv'); siAsk([st], 'CSV'); } });
+$('#csSub').addEventListener('change', () => { siOpen = null; peAll = false; peTick.clear(); renderStatement(); });
+$('#csPdf').addEventListener('click', () => { const st = csCurrent(); if (st) { inSub(st, () => statementPdf(st)); siAsk([st], 'PDF'); } });
+$('#csXlsx').addEventListener('click', () => { const st = csCurrent(); if (st) { inSub(st, () => statementXlsx(st)); siAsk([st], 'Excel'); } });
+$('#csCsv').addEventListener('click', () => { const st = csCurrent(); if (st) { inSub(st, () => statementXlsx(st, 'csv')); siAsk([st], 'CSV'); } });
 $('#csAll').addEventListener('click', () => {
   const [from, to] = csDates(), vs = csSideNow() === 'v';
   const sts = (vs ? csVendors() : csClients()).map(c => csFor(c, from, to, vs)).filter(st => st.lines.length || Math.abs(st.close) > 0.005);
@@ -7211,7 +7241,7 @@ $('#csWa').addEventListener('click', () => {
   $('#waTitle').textContent = `Statement to ${st.who || st.c}`;
   $('#waTo').textContent = ph ? '+' + normPhone(ph) : `No number saved – WhatsApp will ask you to pick a contact. Add it in Settings → ${st.side === 'v' ? 'Vendors' : 'Clients'}.`;
   $('#waFullWrap').style.display = ''; $('#waFullLbl').textContent = 'Include every entry (date, details, amount)'; $('#waFull').checked = false;
-  $('#waText').value = statementMessage(st, false);
+  $('#waText').value = inSub(st, () => statementMessage(st, false));
   $('#waSend').textContent = 'Open in WhatsApp';
   $('#waExcel').textContent = 'Download PDF';
   $('#waDlg').showModal();
@@ -7426,7 +7456,7 @@ let exDir = null, exQ = Promise.resolve(), exNo = 0;
 // only a file made FOR a client or vendor goes to their folder; everything else is for your own use
 function exPath(name) {
   const own = /\(INTERNAL\)/.test(name), v = !own && (/^(Vendor Statement|Work|Pending Work)\b/.test(name) || /\(vendor copy\)/.test(name)), c = !own && !v && (/^(Statement|Client Report|Payouts)\b/.test(name) || /\(client copy\)/.test(name));
-  const L = v ? settings.vendors.map(x => vendorLabel(x.code)).concat(data.map(r => r.vendor).filter(x => x && !vendorBy(x))) : c ? settings.clients : [];
+  const L = v ? settings.vendors.map(x => vendorLabel(x.code)).concat(data.map(r => r.vendor).filter(x => x && !vendorBy(x))) : c ? settings.clients.flatMap(x => subsOf(x).length ? [x, `${x} only`, ...subsOf(x)] : [x]) : [];
   const who = [...new Set(L.map(exClean))].filter(x => x && name.includes(` - ${x} - `)).sort((a, b) => b.length - a.length)[0];
   return who ? [v ? 'Vendors' : 'Clients', /^(con|prn|aux|nul|com\d|lpt\d)$/i.test(who) ? who + '_' : who] : [EX_INT];
 }
@@ -8254,7 +8284,7 @@ function openMoney(kind, edit) {
     if (kind === 'in' && !f && edit.cRate?.type !== 'fixed' && +edit.cRate?.rate) $('#mnRate').value = +edit.cRate.rate; // INR receipt: rate box = commission %
     if (kind === 'in' && !f) $('#mnQty').value = edit.amount; // INR receipt: "Amount in INR" = the amount received
   }
-  $('#mnSave').textContent = edit ? 'Save changes' : 'Save';
+  $('#mnSave').textContent = edit ? 'Save changes' : 'Save'; subFill('#mnSub', kind === 'in' && edit ? edit.party : '', false, edit?.subParty || '');
   mnSync(!edit);
   qaPrev = { mnParty: $('#mnParty').value, mnBy: $('#mnBy').value }; // "+ New…" cancelled → back to these
   dowSync(); $('#mnDlg').showModal(); $('#mnParty').focus();
@@ -8331,7 +8361,7 @@ function colTxt(party, toC, cur, q, amt, ccQ, ccR) {
 let mnWho = 'bank';
 function mnByFill(who, val = $('#mnBy').value) {
   mnWho = who; const el = $('#mnBy'), payer = $('#mnParty').value;
-  const L = who === 'client' ? [...new Set([...csClients(), mnEdit?.toClient].filter(c => c && c !== payer))].sort((a, b) => a.localeCompare(b)).map(c => [COL + c, c])
+  const L = who === 'client' ? [...new Set([...csClients(), mnEdit?.toClient].filter(c => c && (c !== payer || c === mnEdit?.toClient)))].sort((a, b) => a.localeCompare(b)).map(c => [COL + c, c])
     : who === 'vendor' ? [...new Set([...settings.vendors.map(v => v.code), mnEdit?.collector].filter(Boolean))].map(c => [c, vendorLabel(c)]) : [];
   el.innerHTML = '<option value="">Choose…</option>' + L.map(([v, t]) => `<option value="${esc(v)}">${esc(t)}</option>`).join('') + (who === 'bank' ? '' : QA_NEW(who));
   el.value = L.some(([v]) => v === val) ? val : ''; qaPrev.mnBy = el.value; el.dataset.k = who + '|' + payer; el.classList.toggle('vTint', who === 'vendor');
@@ -8415,7 +8445,7 @@ function balanceOf(kind, p) {
   return x ? x.close : 0;
 }
 $('#mnParty').addEventListener('change', e => {
-  const p = e.target.value; if (!mnEdit) keepStart(mnKind, p);
+  const p = e.target.value; if (!mnEdit) keepStart(mnKind, p); subFill('#mnSub', mnKind === 'in' ? p : '');
   const cb = p && mnKind === 'in' ? curBalText(clientCurBal(p)) : '';
   $('#mnBal').textContent = p ? `Balance ${mnKind === 'in' ? 'due from this client' : 'due to this vendor'}: ${fmtINR(balanceOf(mnKind, p))}${cb ? ' · ' + cb : ''}` : '';
   const co = mnKind === 'in' && coOf(p);
@@ -8541,6 +8571,7 @@ $('#mnSave').addEventListener('click', async () => {
   const m = { id: mnEdit?.id || 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), kind: mnKind, party, on, amount, mode, ref: $('#mnRef').value.trim(), note: $('#mnNote').value.trim(), by: mnEdit?.by ?? settings.me, at: mnEdit ? mnEdit.at : new Date().toISOString() };
   if (mnEdit) { m.at = mnEdit.at; m.editedAt = new Date().toISOString(); m.editedBy = settings.me || ''; ['unverified', 'verifiedAt', 'verifiedBy', 'entryId', 'cb', 'source', 'si', 'sv', 'vsi', 'vsv', 'toSi', 'conv', 'noRate'].forEach(k => { if (mnEdit[k] !== undefined) m[k] = mnEdit[k]; }); }
   else { m.at = new Date().toISOString(); if (mnKind === 'in') m.unverified = true; } // a new receipt counts once it is verified in Accounts Receivable
+  if (mnKind === 'in') { if ($('#mnSub').value) m.subParty = $('#mnSub').value; if (toC && mnEdit?.subTo && mnEdit.toClient === toC) m.subTo = mnEdit.subTo; }
   if (mode === 'USDT') { m.usdt = parseFloat($('#mnQty').value) || 0; m.usdtRate = parseFloat($('#mnRate').value) || 0; if (!ccOn() || !ccSaved(cur)) settings.lastUsdtRate = m.usdtRate; }
   else if (fxCur) { m.cur = cur; m.fxQty = parseFloat($('#mnQty').value) || 0; m.fxRate = parseFloat($('#mnRate').value) || 0; if (!ccOn() || !ccSaved(cur)) (settings.fxRates ||= {})[cur] = m.fxRate; }
   (settings.lastMode ||= {})[mnKind] = mode;
@@ -8750,7 +8781,7 @@ function neClientOpts(extra) {
 function openEditEntry(r) {
   neMode(r);
   neClientOpts(r.client);
-  $('#neClient').value = r.client || '';
+  $('#neClient').value = r.client || ''; subFill('#neSub', r.client, false, r.subClient || '');
   $('#neRecv').value = dayKey(r.workReceivedOn) || receivedDay(r); keepNote('ne', '');
   $('#nePay').value = payModeOf(r);
   $('#neSno').value = r.sno ?? ''; $('#neOrder').value = r.orderNumber || '';
@@ -8780,7 +8811,7 @@ function openNewEntry(o) { // o.pe: from Pending entries in Reports, with the cl
   neAdded = 0; neMode(null);
   const cs = settings.clients;
   neClientOpts(o?.pe ? o.client : undefined);
-  $('#neClient').value = o?.pe ? o.client : cs.includes(settings.lastClient) ? settings.lastClient : '';
+  $('#neClient').value = o?.pe ? o.client : cs.includes(settings.lastClient) ? settings.lastClient : ''; subFill('#neSub', $('#neClient').value, false, o?.sub || '');
   keepTyped = false; keepStart('ne', $('#neClient').value);
   neVendorOpts(o?.pe ? o.vendor : ''); $('#neVendor').disabled = false;
   $('#nePay').value = 'bank';
@@ -9031,7 +9062,7 @@ function neSectApply(r, s) {
     said.push(evOk(ev, r) ? 'Done → Accounts Payable' : 'Done → Accounts Payable (No UTR – not counted yet)');
   }
   if (s.rc) {
-    const m = { ...s.rc, entryId: r.id, note: [r.orderNumber && 'Order ' + r.orderNumber, r.name].filter(Boolean).join(' – ') };
+    const m = { ...s.rc, ...(r.subClient && s.rc.party === r.client ? { subParty: r.subClient } : {}), entryId: r.id, note: [r.orderNumber && 'Order ' + r.orderNumber, r.name].filter(Boolean).join(' – ') };
     if (m.mode === 'USDT') settings.lastUsdtRate = m.usdtRate;
     if (m.mode === 'Other currency') (settings.fxRates ||= {})[m.cur] = m.fxRate;
     (settings.lastMode ||= {}).in = m.mode;
@@ -9341,6 +9372,7 @@ function neCheck() {
 }
 ['#neClient', '#neRecv'].forEach(s => $(s).addEventListener('change', neRefresh));
 $('#neClient').addEventListener('change', neNoComm);
+$('#neClient').addEventListener('change', () => subFill('#neSub', $('#neClient').value));
 // a commission client starts on INR (the rate box = commission %); a currency carried over from the last entry is cleared
 $('#neClient').addEventListener('change', () => {
   if (chargeBy($('#neClient').value) === 'comm' && !(neEdit && isFxEntry(neEdit)) && cNorm($('#neCur').value) !== 'INR') { $('#neCur').value = ''; $('#neRate').value = ''; $('#neVRate').value = ''; }
@@ -9573,7 +9605,7 @@ function neSave(more) {
   const typedBank = pm === 'bank' ? $('#neBankName').value.trim() : '';
   const bankFix = typedBank && typedBank !== bankName(ifsc) ? typedBank : ''; // only kept when it differs from the IFSC's bank
   const sect = neSectRead(c); if (!sect) return;
-  if (neEdit) return neSaveEdit(sect, { client: c, workReceivedOn: ymdToDmy(ymd), sno: $('#neSno').value.trim(), orderNumber: $('#neOrder').value.trim(), name,
+  if (neEdit) return neSaveEdit(sect, { client: c, subClient: $('#neSub').value || '', workReceivedOn: ymdToDmy(ymd), sno: $('#neSno').value.trim(), orderNumber: $('#neOrder').value.trim(), name,
     payMode: pm, accountNumber: pm === 'bank' ? acct : '', ifsc: pm === 'bank' ? ifsc : '', bankName: bankFix, upi: pm === 'upi' ? upi : '',
     amount, ...fxFields, priority: $('#nePrio').value, remarks: $('#neRem').value.trim() }, cur === 'INR' ? inrPct : null);
   const typed = $('#neOrder').value.trim();
@@ -9581,6 +9613,7 @@ function neSave(more) {
     name, accountNumber: pm === 'bank' ? acct : '', ifsc: pm === 'bank' ? ifsc : '', payMode: pm, upi: pm === 'upi' ? upi : '', amount, priority: $('#nePrio').value, remarks: $('#neRem').value.trim(), doneBy: '', doneOn: '', utr: '',
     source: 'Manual entry', importedAt: new Date().toISOString(), history: [] };
   if (bankFix) rec.bankName = bankFix;
+  if ($('#neSub').value) rec.subClient = $('#neSub').value;
   if (fx) Object.assign(rec, fxFields);
   if (inrPct) { rec.entCharge = 'comm'; rec.entComm = { rate: inrPct, type: 'pct' }; }
   derive(rec);
@@ -9596,7 +9629,7 @@ function neSave(more) {
   renderAll();
 }
 // save an edit: only changed fields, each kept in the entry's edit log (old → new)
-const EDIT_LABELS = { charge: 'Charged by', date: 'Date', client: 'Client', workReceivedOn: 'Work received', sno: 'S.No', orderNumber: 'Order No.', name: 'Name', payMode: 'Pay by', accountNumber: 'Account No.',
+const EDIT_LABELS = { charge: 'Charged by', date: 'Date', client: 'Client', subClient: 'Sub-client', workReceivedOn: 'Work received', sno: 'S.No', orderNumber: 'Order No.', name: 'Name', payMode: 'Pay by', accountNumber: 'Account No.',
   ifsc: 'IFSC', bankName: 'Bank name', upi: 'UPI ID', cur: 'Currency', fxAmt: 'Foreign amount', fxRate: 'Client rate', vRate: 'Vendor rate', amount: 'Amount', priority: 'Priority', remarks: 'Remarks', payments: 'Payments' };
 async function neSaveEdit(sect, nv, inrPct = null) { // inrPct: INR chosen → commission % typed (0 = none, the client's own applies); null = another currency
   const r = neEdit, vendNew = $('#neVendor').value, vend = isOpen(r) && vendNew !== (r.vendor || '') ? (vendNew || '-') : ''; // '-' = vendor removed
@@ -9629,7 +9662,7 @@ async function neSaveEdit(sect, nv, inrPct = null) { // inrPct: INR chosen → c
     const oc = changes.find(x => x.f === 'orderNumber'); if (oc) oc.to = nv.orderNumber; else changes.push({ f: 'orderNumber', from: r.orderNumber, to: nv.orderNumber });
   }
   changes.forEach(x => { r[x.f] = nv[x.f]; });
-  if (!r.bankName) delete r.bankName;
+  if (!r.bankName) delete r.bankName; if (!r.subClient) delete r.subClient;
   if (!r.cur) { delete r.cur; delete r.fxAmt; delete r.fxRate; delete r.vRate; }
   if (changes.length) (r.edits ||= []).push({ on: new Date().toISOString(), by: settings.me || '', changes: changes.map(x => ({ ...x, from: show(x.f, x.from), to: show(x.f, x.to) })) });
   if (vend) assignVendor([r], vend === '-' ? '' : vend, todayISO());
@@ -9867,7 +9900,7 @@ function exSpec() {
 // Figures to date. Margin, vendor commission and vendors are INTERNAL – left out of a client copy.
 // from / to: work by its received date, payouts by the date paid, receipts by the date received; pending work and observations are always today's
 function nxCalc(c, from = '', to = '') {
-  const today = todayISO(), tDmy = ymdToDmy(today), per = !!(from || to), inP = d => (!from || d >= from) && (!to || d <= to), got1 = r => inP(receivedDay(r));
+  const who = subName(c, subNow), today = todayISO(), tDmy = ymdToDmy(today), per = !!(from || to), inP = d => (!from || d >= from) && (!to || d <= to), got1 = r => inP(receivedDay(r));
   const rs = data.filter(r => r.client === c), stOf = statusOf;
   const live = rs.filter(r => !['cancelled', 'xfer'].includes(stOf(r)));
   const main = clientMainCur(c), defRate = main ? +(settings.fxRates?.[main] || 0) : 0;
@@ -9929,17 +9962,17 @@ function nxCalc(c, from = '', to = '') {
     const vals = rates.map(x => x[1]).filter(x => x > 0);
     if (vals.length > 1 && Math.max(...vals) / Math.min(...vals) > 1.1)
       O.push({ t: `${main} conversion rates don't match.`, s: `Rates used range from ${fmtNum(Math.min(...vals))} to ${fmtNum(Math.max(...vals))} INR/${main}: ${rates.slice(0, 6).map(([k, v]) => `${k} ${fmtNum(v)}`).join(', ')}. Check the rate entered on each entry.` }); }
-  if (bal < -0.005) O.push({ t: `Advance of ${fmtINR(-bal)} to settle.`, s: `Agree with ${c} whether to refund it or hold it for the next order, and record the decision.` });
-  else if (bal > 0.005) { const u = clientUnpaid(7)[c]; O.push({ t: `${fmtINR(bal)} due from ${c}.`, s: (u ? `Oldest unpaid payment ${ymdToDmy(u.oldest)}` + (u.overdue > 0.005 ? `; ${fmtINR(u.overdue)} is over 7 days old` : '') + '. ' : '') + 'Ask for payment and record it in Accounts Receivable.' }); }
+  if (bal < -0.005) O.push({ t: `Advance of ${fmtINR(-bal)} to settle.`, s: `Agree with ${who} whether to refund it or hold it for the next order, and record the decision.` });
+  else if (bal > 0.005) { const u = clientUnpaid(7)[c]; O.push({ t: `${fmtINR(bal)} due from ${who}.`, s: (u ? `Oldest unpaid payment ${ymdToDmy(u.oldest)}` + (u.overdue > 0.005 ? `; ${fmtINR(u.overdue)} is over 7 days old` : '') + '. ' : '') + 'Ask for payment and record it in Accounts Receivable.' }); }
   if (unver.length) O.push({ t: `${unver.length} receipt(s) of ${fmtINR(unver.reduce((s, m) => s + m.amount, 0))} to verify.`, s: 'They are not counted in the balance until verified in Accounts Receivable.' });
   if (toX > 0.005) { const old = open.reduce((m, r) => Math.max(m, ageDays(r)), 0); if (old > 2) O.push({ t: `${fmtINR(toX)} still to transfer.`, s: `${open.length} entr${open.length === 1 ? 'y' : 'ies'}; the oldest is ${old} day(s) old.` }); }
   const ret = rs.filter(r => stOf(r) === 'returned'); if (ret.length) O.push({ t: `${ret.length} entr${ret.length === 1 ? 'y' : 'ies'} returned by the bank.`, s: 'Pay again with corrected details, or send the money back.' });
   if (twice.length) O.push({ t: `${fmtINR(twice.reduce((s, r) => s + r.amount, 0))} paid twice – to recover.`, s: twice.map(r => r.orderNumber || r.name).join(', ') });
   if (noVendor.length) O.push({ t: `${noVendor.length} pending entr${noVendor.length === 1 ? 'y has' : 'ies have'} no vendor.`, s: 'Assign them in the Day Book.', internal: true });
   vendors.filter(x => x.pend && !x.phone).forEach(x => O.push({ t: `${vendorLabel(x.v)} has no WhatsApp number.`, s: 'Add one in Settings → Vendors so pending-work reminders can be sent.', internal: true }));
-  if (margin < -0.005) O.push({ t: `Loss of ${fmtINR(-margin)} on ${c}.`, s: 'Vendor commission is higher than the commission earned – check the rates.', internal: true });
-  const next = bal < -0.005 ? `Settle or carry forward ${c}'s advance` : bal > 0.005 ? `Collect ${fmtINR(bal)} from ${c}` : toX > 0.005 ? `Transfer the remaining ${fmtINR(toX)}` : '';
-  return { c, today, tDmy, ret: r2(retAmt - heldAmt), held: heldAmt, main, k, rs: rst, Q, xfer: r2(xfer), xferF, full, partN, open, toX, toXF, total, totalF, canc, twice, todayEv, confirmed, nPay: eCount(E), got, commE, commP, fx, margin, bal, pendComm, pendCommF, after,
+  if (margin < -0.005) O.push({ t: `Loss of ${fmtINR(-margin)} on ${who}.`, s: 'Vendor commission is higher than the commission earned – check the rates.', internal: true });
+  const next = bal < -0.005 ? `Settle or carry forward ${who}'s advance` : bal > 0.005 ? `Collect ${fmtINR(bal)} from ${who}` : toX > 0.005 ? `Transfer the remaining ${fmtINR(toX)}` : '';
+  return { c, who, sub: subNow, today, tDmy, ret: r2(retAmt - heldAmt), held: heldAmt, main, k, rs: rst, Q, xfer: r2(xfer), xferF, full, partN, open, toX, toXF, total, totalF, canc, twice, todayEv, confirmed, nPay: eCount(E), got, commE, commP, fx, margin, bal, pendComm, pendCommF, after,
     unver, months, vendors, noVendor, O, next, from, to, per, nWork: work.length, opening, hasToday: inP(today), isNow: !to || to >= today };
 }
 // the report as sections (used by the screen and by PDF / Excel / CSV); client copy = nothing about vendors or margin
@@ -9956,10 +9989,10 @@ function nxSections(x, copy) {
   const afterRows = !x.isNow ? [] : [[`Work pending (${x.open.length} entr${x.open.length === 1 ? 'y' : 'ies'})`, n(x.toX), ...qf(x.toXF)],
     ...(x.pendComm > 0.005 ? [['Commission on pending work', n(x.pendComm), ...qf(x.pendCommF)]] : []),
     [afterLbl, n(Math.abs(x.after)), ...qf(Q ? Math.abs(Q.after) : null)]];
-  const key = [[`Total work received from ${x.c}`, n(x.total), ...qf(x.totalF)], ['Confirmed payouts', n(x.confirmed), ...qf(Q?.confirmed)], ['Still to transfer' + asT, n(x.toX), ...qf(x.toXF)], [`Received from ${x.c}${x.ret ? ', less paid back' : ''}${x.held ? `, less received for ${x.c} from others` : ''}`, n(x.got), ...qf(Q?.got)], [`Commission earned from ${x.c}`, n(x.commE), ...qf(Q?.commE)],
+  const key = [[`Total work received from ${x.who}`, n(x.total), ...qf(x.totalF)], ['Confirmed payouts', n(x.confirmed), ...qf(Q?.confirmed)], ['Still to transfer' + asT, n(x.toX), ...qf(x.toXF)], [`Received from ${x.who}${x.ret ? ', less paid back' : ''}${x.held ? `, less received for ${x.who} from others` : ''}`, n(x.got), ...qf(Q?.got)], [`Commission earned from ${x.who}`, n(x.commE), ...qf(Q?.commE)],
     ...(I ? [['Comm payable to vendors', n(x.commP), ...qf(Q?.commP)], ...(Math.abs(x.fx) > 0.005 ? [['Exchange / rate difference', n(x.fx), ...qf(Q?.fx)]] : []), ['Net margin', n(x.margin), ...qf(Q?.margin)]] : []),
     ...rateRows, ...(x.from ? [[opLbl, n(Math.abs(x.opening)), ...qf(Q ? Math.abs(Q.opening) : null)]] : []),
-    [(x.bal < -0.005 ? `Advance held for ${x.c}` : x.bal > 0.005 ? `Balance due from ${x.c}` : `${x.c} balance`) + onTo, n(Math.abs(x.bal)), ...qf(Q ? Math.abs(Q.bal) : null)],
+    [(x.bal < -0.005 ? `Advance held for ${x.who}` : x.bal > 0.005 ? `Balance due from ${x.who}` : `${x.who} balance`) + onTo, n(Math.abs(x.bal)), ...qf(Q ? Math.abs(Q.bal) : null)],
     ...afterRows];
   const st = [['Transferred', xfLabel, n(x.xfer), ...(x.main ? [F(x.xferF)] : [])], ['To transfer' + (x.open.some(r => paidSoFar(r) > 0) ? ' (part-paid)' : ''), String(x.open.length), n(x.toX), ...(x.main ? [F(x.toXF)] : [])],
     ['Total work', String(x.full + x.open.length), n(x.total), ...(x.main ? [F(x.totalF)] : [])],
@@ -9976,19 +10009,19 @@ function nxSections(x, copy) {
     ...(Q ? [qn(mS(m => m.qa)), qn(mS(m => m.qE)), ...(I ? [qn(mS(m => m.qP))] : [])] : [])];
   const qneg = v => Q ? [`(${pdfNum(r2(v))})`] : [];
   const bl = [...(x.from ? [[opLbl, x.opening > 0.005 ? neg(x.opening) : x.opening < -0.005 ? n(-x.opening) : '0.00', ...(Q ? [Q.opening > 0.005 ? `(${pdfNum(r2(Q.opening))})` : Q.opening < -0.005 ? pdfNum(r2(-Q.opening)) : '0.00'] : [])]] : []),
-    [`Received from ${x.c}${x.ret ? ', less paid back' : ''}${x.held ? `, less received for ${x.c} from others` : ''}`, n(x.got), ...qf(Q?.got)], ['Less: confirmed payouts', neg(x.confirmed), ...qneg(Q?.confirmed)], [`Less: commission charged to ${x.c}`, neg(x.commE), ...qneg(Q?.commE)],
-    [(x.bal < -0.005 ? `Advance held (payable to ${x.c})` : x.bal > 0.005 ? `Balance due (receivable from ${x.c})` : `${x.c} balance – settled`) + onTo, x.bal < -0.005 ? n(-x.bal) : x.bal > 0.005 ? neg(x.bal) : '0.00',
+    [`Received from ${x.who}${x.ret ? ', less paid back' : ''}${x.held ? `, less received for ${x.who} from others` : ''}`, n(x.got), ...qf(Q?.got)], ['Less: confirmed payouts', neg(x.confirmed), ...qneg(Q?.confirmed)], [`Less: commission charged to ${x.who}`, neg(x.commE), ...qneg(Q?.commE)],
+    [(x.bal < -0.005 ? `Advance held (payable to ${x.who})` : x.bal > 0.005 ? `Balance due (receivable from ${x.who})` : `${x.who} balance – settled`) + onTo, x.bal < -0.005 ? n(-x.bal) : x.bal > 0.005 ? neg(x.bal) : '0.00',
       ...(Q ? [x.bal < -0.005 ? pdfNum(r2(-Q.bal)) : x.bal > 0.005 ? `(${pdfNum(r2(Q.bal))})` : '0.00'] : [])],
     // this table shows what the client owes in brackets: the pending work and its commission add to it
     ...(!x.isNow ? [] : [[`Less: work pending (${x.open.length} entr${x.open.length === 1 ? 'y' : 'ies'})`, x.toX > 0.005 ? neg(x.toX) : '0.00', ...(Q ? [x.toXF > 0.005 ? `(${pdfNum(r2(x.toXF))})` : '0.00'] : [])],
     ...(x.pendComm > 0.005 ? [['Less: commission on pending work', neg(x.pendComm), ...qneg(x.pendCommF)]] : []),
-    [afterLbl + (x.after > 0.005 ? ` (receivable from ${x.c})` : x.after < -0.005 ? ` (payable to ${x.c})` : ''), x.after < -0.005 ? n(-x.after) : x.after > 0.005 ? neg(x.after) : '0.00',
+    [afterLbl + (x.after > 0.005 ? ` (receivable from ${x.who})` : x.after < -0.005 ? ` (payable to ${x.who})` : ''), x.after < -0.005 ? n(-x.after) : x.after > 0.005 ? neg(x.after) : '0.00',
       ...(Q ? [Q.after < -0.005 ? pdfNum(r2(-Q.after)) : Q.after > 0.005 ? `(${pdfNum(r2(Q.after))})` : '0.00'] : [])]])];
   const S = [
     { h: 'Executive summary', head: ['Key figure', 'Amount (Rs.)', ...(Q ? [`Amount (${qc})`] : [])], body: key, right: Q ? [1, 2] : [1], bold: [key.length - 1 - afterRows.length, key.length - 1] },
     { h: 'Work status', head: ['Status', 'Entries', 'Amount (Rs.)', ...fxCol], body: st, right: x.main ? [2, 3] : [2], bold: [P ? 0 : 2], note: ta },
     { h: 'Financial performance', head: mHead, body: mRows.length ? [...mRows, mTot] : [mHead.map((_, i) => i ? '' : P ? 'No confirmed payouts on these dates' : 'No confirmed payouts yet')], right: mHead.map((_, i) => i).slice(1), bold: mRows.length ? [mRows.length] : [] },
-    { h: `${x.c} balance`, head: ['Item', 'Amount (Rs.)', ...(Q ? [`Amount (${qc})`] : [])], body: bl, right: Q ? [1, 2] : [1], bold: [x.from ? 4 : 3, bl.length - 1] }];
+    { h: `${x.who} balance`, head: ['Item', 'Amount (Rs.)', ...(Q ? [`Amount (${qc})`] : [])], body: bl, right: Q ? [1, 2] : [1], bold: [x.from ? 4 : 3, bl.length - 1] }];
   if (I) {
     const vr = x.vendors.map(v => [vendorLabel(v.v), v.pend ? `${v.pend}${v.part ? ` (${v.part} part paid)` : ''}` : '0', n(v.pendAmt), v.done + (v.part ? ` + ${v.part} part` : ''), n(v.doneAmt), n(v.today),
       v.pend ? (v.phone ? 'WhatsApp number saved' : 'Not sent; no WhatsApp number') : '–']);
@@ -9998,7 +10031,7 @@ function nxSections(x, copy) {
   const obs = x.O.filter(o => I || !o.internal), shown = x;
   if (P) x = nxCalc(x.c); // what to act on is always today's position
   const lead = obs.length ? `${['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine'][obs.length] || obs.length} item${obs.length === 1 ? ' needs' : 's need'} attention.` +
-    (x.bal < -0.005 ? ` ${x.c} is in credit by ${fmtINR(-x.bal)}.` : x.bal > 0.005 ? ` ${x.c} owes ${fmtINR(x.bal)}.` : ` ${x.c}'s account is settled.`) : `Nothing needs attention.` + (x.bal < -0.005 ? ` ${x.c} is in credit by ${fmtINR(-x.bal)}.` : '');
+    (x.bal < -0.005 ? ` ${x.who} is in credit by ${fmtINR(-x.bal)}.` : x.bal > 0.005 ? ` ${x.who} owes ${fmtINR(x.bal)}.` : ` ${x.who}'s account is settled.`) : `Nothing needs attention.` + (x.bal < -0.005 ? ` ${x.who} is in credit by ${fmtINR(-x.bal)}.` : '');
   return { S, obs, lead, next: x.next, obsH: 'Observations and actions' + (shown.per ? ' – as of today' : '') };
 }
 const nxPerTxt = x => !x.per ? '' : x.from && x.from === x.to ? ymdToDmy(x.from) : x.from ? `${ymdToDmy(x.from)} to ${ymdToDmy(x.to || x.today)}` : `Up to ${ymdToDmy(x.to)}`;
@@ -10021,9 +10054,9 @@ function renderNxIn() {
   $('#nxClient').value = clients.includes(want) ? want : clients[0] || '';
   const c = $('#nxClient').value;
   if (!c) { $('#nxOut').innerHTML = '<div class="empty" style="display:block">No clients yet.</div>'; nxLast = null; return; }
-  const x = nxCalc(c, ...nxDates()), R = nxSections(x, 'internal');
+  const sub = subFill('#nxSub', c, true), [x, R] = subScope(c, sub, () => { const x = nxCalc(c, ...nxDates()); return [x, nxSections(x, 'internal')]; });
   nxLast = x;
-  $('#nxTitle').textContent = `${c} Client Account Report`;
+  $('#nxTitle').textContent = `${x.who} Client Account Report`;
   $('#nxAsOf').textContent = (x.per ? nxPerTxt(x) : `To date, as of ${x.tDmy}`) + (x.main ? ` · ${x.main} amounts at the rate on each entry` : '');
   const intCols = new Set(['Comm payable (Rs.)', 'Margin (Rs.)', ...(x.k ? [`Comm payable (${x.k.cur})`] : [])]), intRows = new Set(['Comm payable to vendors', 'Net margin', 'Exchange / rate difference']);
   const tag = ' <span class="int">internal</span>';
@@ -10035,14 +10068,16 @@ function renderNxIn() {
     (R.next ? `<p><b>Next step:</b> ${esc(R.next)}</p>` : '') +
     `<p class="note">“internal” marks figures that are left out of a client copy. Confirmed payouts count only payments with a UTR or remarks; receipts count once verified.${x.per ? ' Work is counted by its received date, payouts by the date paid and receipts by the date received. “As of today” figures do not follow the dates.' : ''}</p>`;
 }
+$('#nxSub').addEventListener('change', () => renderNx());
 $('#nxClient').addEventListener('change', e => { settings.nxLast = e.target.value; save(); renderNx(); });
-function nxExport(kind) {
+function nxExport(kind) { return inSub(nxLast, () => nxExportIn(kind)); }
+function nxExportIn(kind) {
   const x = nxLast; if (!x) return toast('Nothing to export');
   if (coOf(x.c) && $('#nxCopy').value !== 'internal') { toast(`${x.c} deals only in ${coOf(x.c)} – the client copy is the ${coOf(x.c)} statement`); return statementPdfOr(kind, clientStatement(x.c, x.from, x.to)); }
   const copy = $('#nxCopy').value, R = nxSections(x, copy), int = copy === 'internal';
   const firstDay = [...acctEntries().filter(e => e.client === x.c).map(e => e.day), ...data.filter(r => r.client === x.c).map(r => toYmd(r.workReceivedOn))].filter(Boolean).sort()[0] || '';
-  const title = `${x.c} Client Account Report`, perT = x.per ? `Dates: ${nxPerTxt(x)}` : '', file = exportName(x.c, x.from || firstDay, x.to || x.today, 'Executive Summary') + (int ? ' (INTERNAL)' : ' (client copy)');
-  const info = listDetails({ title: title + (int ? ' – INTERNAL (not for clients or vendors)' : ''), client: x.c, from: x.from || firstDay, to: x.to || x.today, sub: 'Amounts in Rs. · ' + (x.per ? 'figures for these dates; pending work and observations as of today' : 'figures to date') });
+  const title = `${x.who} Client Account Report`, perT = x.per ? `Dates: ${nxPerTxt(x)}` : '', file = exportName(x.who, x.from || firstDay, x.to || x.today, 'Executive Summary') + (int ? ' (INTERNAL)' : ' (client copy)');
+  const info = listDetails({ title: title + (int ? ' – INTERNAL (not for clients or vendors)' : ''), client: x.who, from: x.from || firstDay, to: x.to || x.today, sub: 'Amounts in Rs. · ' + (x.per ? 'figures for these dates; pending work and observations as of today' : 'figures to date') });
   const obsLines = [R.lead, ...R.obs.map((o, i) => `${i + 1}. ${o.t} ${o.s}`), ...(R.next ? ['Next step: ' + R.next] : [])];
   if (kind === 'pdf') {
     if (!(window.jspdf?.jsPDF && window.jspdf.jsPDF.API?.autoTable)) return toast('The PDF tool could not load – check the internet connection and reload');
@@ -10141,7 +10176,7 @@ function cbSync(e) {
   const m = same ? old : { id: 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), at: new Date().toISOString(), by: settings.me || '', ...(want.kind === 'in' ? { unverified: true } : {}) };
   if (old && !same) money = money.filter(x => x !== old);
   Object.assign(m, { kind: want.kind, party: want.party, on: e.on, amount: r2(e.inr), mode, ref: e.ref || '', note: ['Cash Book', e.note].filter(Boolean).join(' – '), cb: e.id });
-  ['cur', 'fxQty', 'fxRate', 'usdt', 'usdtRate', 'dir'].forEach(k => delete m[k]);
+  ['cur', 'fxQty', 'fxRate', 'usdt', 'usdtRate', 'dir', 'subParty'].forEach(k => delete m[k]); if (want.kind === 'in' && groupHit(e.party)) m.subParty = groupHit(e.party);
   if (e.acct === 'bank' && e.bankId) m.bank = e.bankId; else delete m.bank;
   if (mode === 'USDT') { m.usdt = +e.qty; m.usdtRate = +e.rate; } else if (e.cur && e.cur !== 'INR') { m.cur = e.cur; m.fxQty = +e.qty; m.fxRate = +e.rate; }
   if (want.kind === 'out') { m.dir = want.dir; delete m.cRate; delete m.cComm; delete m.collector; }
@@ -10584,7 +10619,7 @@ function rtValue() {
 }
 let rtFor = '', rtEd = null;
 function openRt(c, edit) {
-  rtFor = c; rtEd = edit || null; const H = rtHeld(c, edit), f = edit && fxOf(edit); if (!H.length) return toast(`You hold no balance for ${c}`);
+  subFill('#rtSub', c, false, edit?.subParty || ''); rtFor = c; rtEd = edit || null; const H = rtHeld(c, edit), f = edit && fxOf(edit); if (!H.length) return toast(`You hold no balance for ${c}`);
   $('#rtTitle').textContent = edit ? `Change the payment back to ${c}` : `Pay back ${c}`;
   $('#rtCur').innerHTML = H.map(x => `<option>${esc(x.cur)}</option>`).join(''); $('#rtCur').value = edit ? f?.cur || 'INR' : H.some(x => x.cur === coOf(c)) ? coOf(c) : H[0].cur;
   $('#rtOn').value = edit?.on || todayISO(); $('#rtMode').value = edit?.mode || ($('#rtCur').value === 'USDT' ? 'USDT' : 'E-Transfer'); $('#rtRef').value = edit?.ref || ''; $('#rtNote').value = edit?.note || ''; noteSuggest('#rtNoteList', 'ret');
@@ -10608,6 +10643,7 @@ $('#rtSave').addEventListener('click', async () => {
   if (left < -0.005 && !confirm(`This is ${bkAmt(-left, cur)} more than you hold for ${rtFor}. ${rtFor} will then owe you that amount.\n\nSave it anyway?`)) return;
   if (rtEd && !(await cbPwOk('save the changes into the books'))) return;
   const m = { id: rtEd?.id || 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), kind: 'ret', party: rtFor, on, mode: $('#rtMode').value, ref: $('#rtRef').value.trim(), note: $('#rtNote').value.trim(), by: rtEd ? rtEd.by : settings.me || '', at: rtEd?.at || new Date().toISOString(), amount: cur === 'INR' ? r2(q) : r2(q * (ccSaved(cur) || 0)), ...(cur === 'INR' ? {} : { cur, fxQty: q, fxRate: ccSaved(cur) || 0 }), ...(bank ? { bank } : {}) };
+  if ($('#rtSub').value) m.subParty = $('#rtSub').value;
   if (rtEd) { if (rtEd.si) { m.si = rtEd.si; m.sv = rtEd.sv; } m.editedAt = new Date().toISOString(); m.editedBy = settings.me || ''; money[money.indexOf(rtEd)] = m; } else { m.at ||= new Date().toISOString(); money.push(m); }
   save(); $('#rtDlg').close(); renderAll(); toast(`${bkAmt(q, cur)} paid back to ${rtFor} · ${left > 0.005 ? bkAmt(left, cur) + ' still to return' : left < -0.005 ? bkAmt(-left, cur) + ' due from ' + rtFor : cur + ' settled'}`);
 });

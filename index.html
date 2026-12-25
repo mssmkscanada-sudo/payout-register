@@ -5718,8 +5718,8 @@ function rcData(c, k) {
     recd: r2(Mv.reduce((s, m) => s + fq(m), 0) - rets.reduce((s, m) => s + fq(m), 0)), close: qb(to), now: qb('') };
   return { c, k, from, to, B, K, Q, now: balanceOf('in', c), op, nu: E.filter(e => e.noUtr && !e.rev), pd: E.filter(e => !e.noUtr), tv: ins.filter(m => !verified(m)), vd: ins.filter(m => verified(m)), rets, gone, paidStat };
 }
-function rcMonths(c) {
-  const M = new Set([rcMonthOf(todayISO())]);
+function rcMonths(c, only) { // only: the months that have something, not this month on its own
+  const M = new Set(only ? [] : [rcMonthOf(todayISO())]);
   data.forEach(r => { if (r.client === c) { M.add(rcMonthOf(receivedDay(r))); payEvents(r).forEach(ev => M.add(rcMonthOf(dayKey(ev.on)))); (r.history || []).forEach(ev => { if (ev.status === 'returned') M.add(rcMonthOf(dayKey(ev.on))); }); } });
   money.forEach(m => { if ((m.kind === 'in' && (m.party === c || m.toClient === c)) || (m.kind === 'ret' && m.party === c)) M.add(rcMonthOf(m.on)); });
   return [...M].filter(k => /^\d{4}-\d\d$/.test(k)).sort().reverse();
@@ -5728,11 +5728,11 @@ function renderRecon() {
   const cs = csClients(), want = $('#rcClient').value || settings.rcClient || settings.csLast || cs[0] || '';
   $('#rcClient').innerHTML = cs.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('') || '<option value="">Add clients in Settings first</option>';
   const c = $('#rcClient').value = cs.includes(want) ? want : (cs[0] || '');
-  const Ms = c ? rcMonths(c) : [], wm = $('#rcMonth').dataset.c === c && $('#rcMonth').value || settings.rcMonth || rcMonthOf(todayISO());
+  const sub = c ? subFill('#rcSub', c, true, settings.rcSub?.[c] || '') : '', Ms = !c ? [] : sub ? (L => L.length ? L : [rcMonthOf(todayISO())])(subScope(c, sub, () => rcMonths(c, true))) : rcMonths(c), wm = $('#rcMonth').dataset.c === c && $('#rcMonth').value || settings.rcMonth || rcMonthOf(todayISO());
   $('#rcMonth').innerHTML = Ms.map(k => `<option value="${k}">${MONTHS[+k.slice(5) - 1]} ${k.slice(0, 4)}</option>`).join('');
   $('#rcMonth').value = Ms.includes(wm) ? wm : (Ms[0] || ''); $('#rcMonth').dataset.c = c;
   if (!c || !$('#rcMonth').value) { rcLast = null; $('#rcOut').innerHTML = '<div class="empty" style="display:block">Choose a client.</div>'; return; }
-  const sub = subFill('#rcSub', c, true, settings.rcSub?.[c] || ''), D = rcLast = { ...subScope(c, sub, () => rcData(c, $('#rcMonth').value)), sub }, sum = (L, f) => r2(L.reduce((s, x) => s + (f(x) || 0), 0)), k = n => `${n} entr${n === 1 ? 'y' : 'ies'}`;
+  const D = rcLast = { ...subScope(c, sub, () => rcData(c, $('#rcMonth').value)), sub }, sum = (L, f) => r2(L.reduce((s, x) => s + (f(x) || 0), 0)), k = n => `${n} entr${n === 1 ? 'y' : 'ies'}`;
   const day = d => `${dowTag(d)}${esc(ymdToDmy(d))}`, to = r => esc(payModeOf(r) === 'bank' ? r.accountNumber : payText(r)), bal = v => `${fmtINR(Math.abs(v))} <small>${dueTxt(v)}</small>`;
   const head = h => `<thead><tr>${h.map(t => `<th${/₹|^Commission$/.test(t) ? ' class="num"' : ''}>${t}</th>`).join('')}</tr></thead>`, go = (g, id) => `<button class="rcGo" data-go="${g}" data-id="${esc(id || '')}">Open</button>`, tk = (k, id) => `<td><input type="checkbox" class="rcT" data-k="${k}" value="${esc(id)}" aria-label="Tick"></td>`, ed = (k, id) => ` <button class="rcEd" data-k="${k}" data-id="${esc(id)}">Edit</button>`;
   const K = D.K, qE = (e, k = 'cad') => K && e.cur === K && e.rate ? e[k] : null, qR = r => K && isFxEntry(r) && r.cur === K && +r.fxRate ? r2(remaining(r) / +r.fxRate) : null, qM = m => { const f = fxOf(m); return K && f && f.cur === K ? +f.qty : null; };

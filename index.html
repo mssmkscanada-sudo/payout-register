@@ -979,6 +979,7 @@
     <div data-rpt="rc">
       <div class="toolbar arBar oneLine">
         <select id="rcClient" title="Client" aria-label="Client"></select>
+        <select id="rcSub" title="All clients of the group together, or one on its own" aria-label="Sub-client" autocomplete="off" style="display:none"></select>
         <select id="rcMonth" title="Month" aria-label="Month"></select>
         <span class="grow"></span>
         <button id="rcPdf" class="primary">PDF</button>
@@ -5731,7 +5732,7 @@ function renderRecon() {
   $('#rcMonth').innerHTML = Ms.map(k => `<option value="${k}">${MONTHS[+k.slice(5) - 1]} ${k.slice(0, 4)}</option>`).join('');
   $('#rcMonth').value = Ms.includes(wm) ? wm : (Ms[0] || ''); $('#rcMonth').dataset.c = c;
   if (!c || !$('#rcMonth').value) { rcLast = null; $('#rcOut').innerHTML = '<div class="empty" style="display:block">Choose a client.</div>'; return; }
-  const D = rcLast = rcData(c, $('#rcMonth').value), sum = (L, f) => r2(L.reduce((s, x) => s + (f(x) || 0), 0)), k = n => `${n} entr${n === 1 ? 'y' : 'ies'}`;
+  const sub = subFill('#rcSub', c, true, settings.rcSub?.[c] || ''), D = rcLast = { ...subScope(c, sub, () => rcData(c, $('#rcMonth').value)), sub }, sum = (L, f) => r2(L.reduce((s, x) => s + (f(x) || 0), 0)), k = n => `${n} entr${n === 1 ? 'y' : 'ies'}`;
   const day = d => `${dowTag(d)}${esc(ymdToDmy(d))}`, to = r => esc(payModeOf(r) === 'bank' ? r.accountNumber : payText(r)), bal = v => `${fmtINR(Math.abs(v))} <small>${dueTxt(v)}</small>`;
   const head = h => `<thead><tr>${h.map(t => `<th${/₹|^Commission$/.test(t) ? ' class="num"' : ''}>${t}</th>`).join('')}</tr></thead>`, go = (g, id) => `<button class="rcGo" data-go="${g}" data-id="${esc(id || '')}">Open</button>`, tk = (k, id) => `<td><input type="checkbox" class="rcT" data-k="${k}" value="${esc(id)}" aria-label="Tick"></td>`, ed = (k, id) => ` <button class="rcEd" data-k="${k}" data-id="${esc(id)}">Edit</button>`;
   const K = D.K, qE = (e, k = 'cad') => K && e.cur === K && e.rate ? e[k] : null, qR = r => K && isFxEntry(r) && r.cur === K && +r.fxRate ? r2(remaining(r) / +r.fxRate) : null, qM = m => { const f = fxOf(m); return K && f && f.cur === K ? +f.qty : null; };
@@ -5769,11 +5770,12 @@ function rcCoOnly(K) {
   o.querySelector('.rcBal + .note')?.remove();
 }
 $('#rcClient').addEventListener('change', e => { settings.rcClient = e.target.value; save(); renderRecon(); });
+$('#rcSub').addEventListener('change', e => { (settings.rcSub ||= {})[$('#rcClient').value] = e.target.value; save(); renderRecon(); }); // a sub-client of the group on its own, or all together
 $('#rcMonth').addEventListener('change', e => { settings.rcMonth = e.target.value; save(); renderRecon(); });
 // Open: the line in Pending entries of the client's statement for that month, where it can be finished
 $('#rcOut').addEventListener('click', e => {
   const b = e.target.closest('.rcGo'); if (!b || !rcLast) return;
-  siOpen = null; peAll = false; peTick.clear(); settings.csSide = 'c'; settings.csLast = rcLast.c; $('#csClient').dataset.side = '';
+  siOpen = null; peAll = false; peTick.clear(); settings.csSide = 'c'; settings.csLast = rcLast.c; $('#csClient').dataset.side = ''; subFill('#csSub', rcLast.c, true, rcLast.sub || '');
   settings.csPeriod = 'custom'; $('#csFrom').value = rcLast.from; $('#csTo').value = rcLast.to; save();
   rpShow('cs'); renderStatement(); peShow(b.dataset.go, b.dataset.go === 'ar' ? '' : b.dataset.id);
 });
@@ -5796,11 +5798,11 @@ function rcRows() {
   part(`Cancelled, reassigned or given twice (${D.gone.length})`, D.gone.map(r => ['', ymdToDmy(receivedDay(r)), r.orderNumber || '', r.name, acc(r), r.amount, '', STATUS[statusOf(r)].label]));
   return { head: ['Part', 'Date', 'Order / Mode', 'Name / Ref', 'Account / Details', 'Amount Rs.', 'Commission', 'Status / Note', ...(K ? ['Amount ' + K] : [])], body, bold };
 }
-const rcName = () => exportName(rcLast.c, rcLast.from, rcLast.to, 'Reconciliation') + ' (INTERNAL)';
+const rcName = () => exportName(subName(rcLast.c, rcLast.sub),  rcLast.from, rcLast.to, 'Reconciliation') + ' (INTERNAL)';
 function rcExport(kind) {
   if (!rcLast) return toast('Choose a client first');
   if (kind === 'xlsx' && typeof XLSX === 'undefined') return toast('The Excel tool could not load – check the internet connection and reload');
-  const R = rcRows(), aoa = [R.head, ...R.body, [], ...listDetails({ title: 'Account reconciliation – INTERNAL', client: rcLast.c, from: rcLast.from, to: rcLast.to }).map(t => [t])];
+  const R = rcRows(), aoa = [R.head, ...R.body, [], ...listDetails({ title: 'Account reconciliation – INTERNAL', client: subName(rcLast.c, rcLast.sub), from: rcLast.from, to: rcLast.to }).map(t => [t])];
   if (kind === 'csv') return saveCsv(aoa, rcName() + '.csv');
   const ws = XLSX.utils.aoa_to_sheet(aoa); ws['!cols'] = [30, 12, 16, 24, 30, 14, 12, 40, 14].map(w => ({ wch: w }));
   const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Reconciliation'); saveXlsx(wb, rcName() + '.xlsx');
@@ -5810,7 +5812,7 @@ $('#rcCsv').addEventListener('click', () => rcExport('csv'));
 $('#rcPdf').addEventListener('click', () => {
   if (!rcLast) return toast('Choose a client first');
   const R = rcRows(), n = v => typeof v === 'number' ? v.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : v;
-  printList({ title: 'Account reconciliation – INTERNAL (not for clients or vendors)', client: rcLast.c, from: rcLast.from, to: rcLast.to, file: rcName(), right: [5, 6, 8], head: R.head, body: R.body.map(r => r.map(n)), bold: R.bold });
+  printList({ title: 'Account reconciliation – INTERNAL (not for clients or vendors)', client: subName(rcLast.c, rcLast.sub), from: rcLast.from, to: rcLast.to, file: rcName(), right: [5, 6, 8], head: R.head, body: R.body.map(r => r.map(n)), bold: R.bold });
 });
 // ----- Client pending: one client, of any date, two lists behind two buttons: the entries still to be paid, and the payments made that the client still has to pay for. PDF, Excel and CSV: a client copy (no vendor), or your own copy with the vendor (INTERNAL) -----
 let cpLast = null;

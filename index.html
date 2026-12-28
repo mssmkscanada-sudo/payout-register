@@ -362,6 +362,7 @@
   /* client lists light blue, vendor lists light orange; a little stronger once one is chosen. vTint: a list that is showing vendors just now */
   :is(#fClient, #assignClient, #arClient, #csClient, #plParty, #clClient, #dbClient, #nxClient, #rpClientF, #rpClNowC, #bdClient, #upClient, #neClient, #mnParty, #mnBy) { background-color: #edf4ff; border-color: #c3d6f8; }
   :is(#fClient, #assignClient, #arClient, #csClient, #plParty, #clClient, #dbClient, #nxClient, #rpClientF, #rpClNowC, #bdClient, #upClient, #neClient, #mnParty, #mnBy):has(option:checked:not([value=""])) { background-color: #d5e4ff; border-color: #9dbcf2; }
+  button[data-hot]::after { content: attr(data-hot); margin-left: 7px; font-size: 11px; font-weight: 500; opacity: .7; } @media (hover: none) { button[data-hot]::after { content: none; } } /* its shortcut; not on a phone */
   select.subHi { background-color: #fff1b8; border-color: #e0a800; box-shadow: 0 0 0 3px #ffe08a; font-weight: 600; } /* opened from a statement: the sub-client to check */
   :is(#fVendor, #assignVendor, #rpVendor, #bdVendor, #neVendor, #arBy, #dTo, #doneDlg .pVen, select.vTint:is(#csClient, #plParty, #mnParty, #mnBy)) { background-color: #fff4e8; border-color: #f3d2ab; }
   :is(#fVendor, #assignVendor, #rpVendor, #bdVendor, #neVendor, #arBy, #dTo, #doneDlg .pVen, select.vTint:is(#csClient, #plParty, #mnParty, #mnBy)):has(option:checked:not([value=""])) { background-color: #ffe2c2; border-color: #ecb477; }
@@ -782,7 +783,7 @@
       <h2 style="margin:0 8px 0 0" id="regTitle">Day Book</h2>
       <div class="seg pgTabs" id="payTabs"><button data-t="ent">Paid entries</button><button data-t="pm">Payments</button><button data-t="bal">Vendor balances</button></div>
       <div class="seg pgTabs" id="lgTabs"><button data-t="ent">Entries</button><button data-t="bal">Daily balance</button></div>
-      <span id="drop"><button class="primary" id="pickFolder">Upload folder…</button><button id="pickFiles">Upload file(s)…</button><button id="addEntryBtn" class="ok">+ Add entry</button></span>
+      <span id="drop"><button class="primary" id="pickFolder">Upload folder…</button><button id="pickFiles">Upload file(s)…</button><button id="addEntryBtn" data-hot="Alt+O" class="ok">+ Add entry</button></span>
       <input type="file" id="fileIn" accept=".xlsx,.xls,.csv,.pdf" multiple hidden>
       <input type="file" id="folderIn" webkitdirectory multiple hidden>
       <span class="grow"></span>
@@ -964,7 +965,7 @@
       <div class="toolbar arBar" id="csViewBar"><div class="seg pgTabs" id="csShow" role="group" aria-label="Statement or pending entries"><button data-p="">Statement</button><button data-p="1">Pending entries</button></div><button type="button" id="csFull" title="See the statement on the whole screen, then make the PDF"><span aria-hidden="true">⛶</span> Full screen</button></div>
       <div id="csPend" hidden></div>
       <div id="csMonths" class="note" role="group" aria-label="Months not recorded yet"></div>
-      <div class="mBar" id="csAdd" role="group" aria-label="Add what is missing" hidden><button type="button" data-a="o" title="A new entry for the Day Book, for this client or vendor (Ctrl+O)">+ Order</button><button type="button" data-a="r" title="Money received – it waits to be verified (Ctrl+R)">+ Receipt</button></div>
+      <div class="mBar" id="csAdd" role="group" aria-label="Add what is missing" hidden><button type="button" data-a="o" title="A new entry for the Day Book, for this client or vendor" data-hot="Alt+O">+ Order</button><button type="button" data-a="r" title="Money received – it waits to be verified" data-hot="Alt+R">+ Receipt</button></div>
       <div id="csLog"></div>
       <div id="peWarn" hidden></div>
       <input type="range" id="csBar" min="0" max="0" value="0" hidden title="Slide to see the rest of the statement" aria-label="Scroll the statement sideways">
@@ -989,8 +990,8 @@
         <select id="rcSub" title="All clients of the group together, or one on its own" aria-label="Sub-client" autocomplete="off" style="display:none"></select>
         <span class="rcMon"><button type="button" id="rcPrev" title="Earlier month" aria-label="Earlier month">‹</button><select id="rcMonth" title="Month" aria-label="Month"></select><button type="button" id="rcNext" title="Later month" aria-label="Later month">›</button></span>
         <span class="grow"></span>
-        <button type="button" id="rcOrd" title="A new entry for the Day Book, for this client">+ Order</button>
-        <button type="button" id="rcRec" title="Money received from this client – it waits to be verified">+ Receipt</button>
+        <button type="button" id="rcOrd" data-hot="Alt+O" title="A new entry for the Day Book, for this client">+ Order</button>
+        <button type="button" id="rcRec" data-hot="Alt+R" title="Money received from this client – it waits to be verified">+ Receipt</button>
         <button id="rcPdf" class="primary" title="The whole month: the balances and every list">PDF</button>
         <details class="fMenu"><summary>Files <span aria-hidden="true">▾</span></summary><div><div class="arDl"><button id="rcXlsx">Excel</button><button id="rcCsv">CSV</button></div></div></details>
       </div>
@@ -1078,7 +1079,7 @@
       <label class="note arDate">From <input type="date" max="2099-12-31" id="arFrom"></label>
       <label class="note arDate">To <input type="date" max="2099-12-31" id="arTo"></label>
       <select id="arPer" title="Period" autocomplete="off"><option value="today">Today</option><option value="month">This month</option><option value="lastmonth">Last month</option><option value="all">All dates</option><option value="custom">Choose dates…</option></select>
-      <button id="arAdd" class="primary">+ Receipt from client</button>
+      <button id="arAdd" data-hot="Alt+R" class="primary">+ Receipt from client</button>
     </div>
     <div class="srchBar" id="arSrch">
       <div class="srchBox"><input id="arSearch" placeholder="Search client, received from, amount, date, reference, note, collected by…" aria-label="Search receipts" autocomplete="off" spellcheck="false" title="Type words in any order, e.g. nikhil 5000 or cad cash dec. All dates are searched. Press / to come here, Esc to clear."><button type="button" class="srchX" title="Clear the search (Esc)" aria-label="Clear the search" hidden>✕</button></div>
@@ -1145,7 +1146,7 @@
       <label class="note">To <input type="date" max="2099-12-31" id="acTo"></label>
       <span class="grow"></span>
       <button id="acRemindAll" class="ok" style="display:none">WhatsApp payment reminder</button>
-      <button id="acIn" class="primary">+ Receipt from client</button>
+      <button id="acIn" title="Alt+R" class="primary">+ Receipt from client</button>
       <button id="acOut">+ Payment to / from vendor</button>
     </div>
     <div class="stats" id="acStats"></div>
@@ -1205,7 +1206,7 @@
       <label class="note">From <input type="date" max="2099-12-31" id="bpFrom"></label>
       <label class="note">To <input type="date" max="2099-12-31" id="bpTo"></label>
       <span class="grow" style="min-width:0"></span>
-      <button id="bpIn" class="primary">+ Receipt from client</button><button id="bpAdd">+ Bank account</button>
+      <button id="bpIn" data-hot="Alt+R" class="primary">+ Receipt from client</button><button id="bpAdd">+ Bank account</button>
     </div>
     <div class="ivHold" id="bpCards"></div>
     <div class="empty card" id="bpEmpty">Add your bank accounts with “+ Bank account”. Then choose one on each receipt, and every transaction adds up here under that bank.</div>
@@ -3820,7 +3821,7 @@ const HELP = [
   ['payable', 'See it in Accounts Payable and the Ledger', '#payable', ['Paid work is now in <b>Accounts Payable</b>, with your commission, the vendor’s commission and your margin.', 'A payment without a UTR or remarks shows <b>No UTR</b> and is not counted until you add one.', 'The <b>Ledger</b> holds every closed entry.']],
   ['receipt', 'Enter the money received from the client', '#receivable', ['Click <b>+ Receipt from client</b>. Under <b>Received by</b>, choose <b>Bank</b>, <b>Client</b> or <b>Vendor</b>, fill in the amount and save. In <b>Received from</b> you can type the name of the person who paid; it shows in the reports.', 'Check it in your bank, then click <b>Verify</b>. It counts only after that.', 'It then settles the client’s oldest payments first.']],
   ['vpay', 'Enter the payment to the vendor', '#accounts', ['In Accounts, click <b>+ Payment to / from vendor</b> and choose the vendor.', 'Fill in the amount, the date and the reference, then save.', 'What you owe the vendor goes down at once.']],
-  ['statement', 'Make the client or vendor statement', '#reports', ['In Reports, choose <b>Client</b> or <b>Vendor</b>, then the name.', 'Choose the dates. <b>Since last statement</b> starts where the last one ended and brings its balance down.', 'Click <b>Full screen</b> to check it on the whole screen. Something missing? <b>Ctrl+R</b> opens a receipt and <b>Ctrl+O</b> an order, for the client or vendor shown.', 'If all is okay, click <b>PDF</b> or <b>WhatsApp</b>. The app then asks whether to record it as sent.']],
+  ['statement', 'Make the client or vendor statement', '#reports', ['In Reports, choose <b>Client</b> or <b>Vendor</b>, then the name.', 'Choose the dates. <b>Since last statement</b> starts where the last one ended and brings its balance down.', 'Click <b>Full screen</b> to check it on the whole screen. Something missing? <b>Alt+R</b> opens a receipt and <b>Alt+O</b> an order, for the client or vendor shown. These keys work on every page.', 'If all is okay, click <b>PDF</b> or <b>WhatsApp</b>. The app then asks whether to record it as sent.']],
   ['report', 'Make a report and find it again', '#settings/files', ['Click <b>+ Make report…</b> and choose a pending report or a client report.', 'It is saved in <b>Settings → Report files</b>, where you can download it, open it or send it.', 'Client reports never show vendors, commission or margin.']],
 ];
 const HELP_Q = [
@@ -6700,7 +6701,7 @@ function peDraw(c, st) {
   box.innerHTML = `<div class="peBal">${esc(vs ? vendorLabel(c) : subName(c, subNow))}: balance now <b>${esc(now)}</b>${rc.length || nu.length ? ` → once the ${k(rc.length + nu.length)} ${rc.length && nu.length ? 'to verify or without a UTR are' : rc.length ? `to verify ${rc.length === 1 ? 'is' : 'are'}` : `without a UTR ${nu.length === 1 ? 'is' : 'are'}`} confirmed <b>${esc(after)}</b>` : ''}${op.length ? `<div class="note">Still to be paid, not in these balances: ${k(op.length)}, ${fmtINR(sum(op, x => left(x.r)))}</div>` : ''}</div>
     ${out || peAll ? `<div class="note keepN peOut">${peAll ? 'Showing pending entries of all dates.' : `${out} more pending, outside these dates.`}<button type="button" class="link peAllB">${peAll ? 'Only the dates chosen' : 'Show them'}</button></div>` : ''}
     <div class="toolbar arBar"><div class="seg pgTabs" id="peTabs"><button data-t="ar"${peTab === 'ar' ? ' class="on"' : ''}>Accounts Receivable (${rc.length})</button><button data-t="ap"${peTab === 'ap' ? ' class="on"' : ''}>Accounts Payable (${nu.length + op.length})</button></div><span class="grow"></span>
-      ${peTab === 'ar' ? `${rc.length ? '<button class="ok" id="peVerT" disabled>Verify ticked</button>' : ''}<button class="primary" id="peIn">+ Receipt from client</button>` : '<button class="primary" id="peNew">+ New entry</button><button id="peOut">+ Payment to / from vendor</button>'}</div>
+      ${peTab === 'ar' ? `${rc.length ? '<button class="ok" id="peVerT" disabled>Verify ticked</button>' : ''}<button class="primary" id="peIn" data-hot="Alt+R">+ Receipt from client</button>` : '<button class="primary" id="peNew" data-hot="Alt+O">+ New entry</button><button id="peOut">+ Payment to / from vendor</button>'}</div>
     ${peTab === 'ar' ? (rc.length ? `<div class="tablewrap"><table>${head(['<input type="checkbox" id="peTickA" aria-label="Tick all">', 'Date', 'Client', 'Mode', 'Amount ₹', 'Ref / Cheque / TxID', 'Received by', 'Commission', 'Note', ''])}<tbody>${rc.map(({ m }) => `<tr data-m="${esc(m.id)}"><td><input type="checkbox" class="peT" aria-label="Tick this receipt"${peTick.has(m.id) ? ' checked' : ''}></td><td>${day(m.on)}</td><td>${esc(m.party)}${fromNote(m)}</td><td>${esc(m.mode === 'Other currency' ? m.cur || 'Other' : m.mode || 'E-Transfer')}${fxText(m) ? `<div class="note">${esc(fxText(m))}</div>` : ''}</td><td class="num"><b>${fmtINR(m.amount)}</b></td><td class="mono">${esc(m.ref || '')}</td><td>${esc(colWho(m))}${m.bank ? `<div class="note">${esc(bkName(m.bank))}</div>` : ''}</td><td class="num">${vs ? m.vComm ? fmtINR(m.vComm) : '' : m.cComm && m.party === c ? fmtINR(m.cComm) : ''}</td><td>${esc(m.note || '')}</td><td style="white-space:nowrap"><button class="ok peVer">Verify</button></td></tr>`).join('')}</tbody>
         <tfoot><tr class="total"><td></td><td colspan="3">Total – ${rc.length} to verify</td><td class="num">${fmtINR(sum(rc, x => x.m.amount))}</td><td colspan="5"></td></tr></tfoot></table></div>` : `<div class="tablewrap"><div class="empty">No receipts to verify${peAll ? '' : ' in these dates'}.</div></div>`)
     : `<h3>Paid, but no UTR yet (${nu.length})${nu.length > 1 ? '<button class="peUtrA">Add UTR to all…</button>' : ''}</h3>
@@ -6765,14 +6766,16 @@ function csNewReceipt(c = $('#csClient').value, vs = csSideNow() === 'v', sub) {
     mnByFill(m.toClient ? 'client' : m.collector ? 'vendor' : 'bank', m.toClient ? COL + m.toClient : m.collector || ''); mnSync('v'); }
   csLight('#mnSub');
 }
-// Ctrl+R = receipt, Ctrl+O = order, while a statement is on the screen (also Full screen and Pending entries), in place of the browser's refresh and open file.
-// With another window already open they do nothing: a refresh there would lose what was typed
+// Alt+O = order, Alt+R = receipt, on every page: like the button of the page shown (its client is chosen), else a blank window.
+// With another window already open they do nothing, so nothing typed is lost. The buttons show the keys (data-hot)
 addEventListener('keydown', e => {
-  const k = e.key.toLowerCase(); if (!e.ctrlKey || e.altKey || e.metaKey || e.shiftKey || (k !== 'r' && k !== 'o')) return;
-  if ($('#cloudGate') || !$('#csViewBar').offsetParent) return;
+  if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || (e.code !== 'KeyO' && e.code !== 'KeyR') || $('#cloudGate')) return;
   e.preventDefault(); e.stopImmediatePropagation();
   if (e.repeat || document.querySelector('dialog[open]:not(#csFullDlg)')) return;
-  if (k === 'r') csNewReceipt(); else csNewOrder();
+  const o = e.code === 'KeyO', on = s => $(s).offsetParent;
+  if (on('#csViewBar')) return o ? csNewOrder() : csNewReceipt();
+  const b = (o ? ['#rcOrd'] : ['#rcRec', '#arAdd', '#bpIn']).find(on);
+  if (b && (b[1] !== 'r' || rcLast)) $(b).click(); else if (o) openNewEntry(); else openMoney('in');
 }, true);
 $('#csAdd').addEventListener('click', e => { const a = e.target.dataset.a; if (a === 'o') csNewOrder(); else if (a === 'r') csNewReceipt(); });
 $('#csShow').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.p) { if (!peOn) peShow(''); } else { peOn = false; peHi = ''; renderStatement(); } });

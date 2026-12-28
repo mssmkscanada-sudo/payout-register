@@ -364,7 +364,7 @@
   /* client lists light blue, vendor lists light orange; a little stronger once one is chosen. vTint: a list that is showing vendors just now */
   :is(#fClient, #assignClient, #arClient, #csClient, #plParty, #clClient, #dbClient, #nxClient, #rpClientF, #rpClNowC, #bdClient, #upClient, #neClient, #mnParty, #mnBy) { background-color: #edf4ff; border-color: #c3d6f8; }
   :is(#fClient, #assignClient, #arClient, #csClient, #plParty, #clClient, #dbClient, #nxClient, #rpClientF, #rpClNowC, #bdClient, #upClient, #neClient, #mnParty, #mnBy):has(option:checked:not([value=""])) { background-color: #d5e4ff; border-color: #9dbcf2; }
-  .hk { text-decoration: underline; text-underline-offset: 2px; pointer-events: none; } /* the letter of its shortcut: Alt+O, Alt+R */
+  .hk { text-decoration: underline; text-underline-offset: 2px; pointer-events: none; } /* the letter of its shortcut: Alt+O, Alt+R, Alt+S */
   select.subHi { background-color: #fff1b8; border-color: #e0a800; box-shadow: 0 0 0 3px #ffe08a; font-weight: 600; } /* opened from a statement: the sub-client to check */
   :is(#fVendor, #assignVendor, #rpVendor, #bdVendor, #neVendor, #arBy, #dTo, #doneDlg .pVen, select.vTint:is(#csClient, #plParty, #mnParty, #mnBy)) { background-color: #fff4e8; border-color: #f3d2ab; }
   :is(#fVendor, #assignVendor, #rpVendor, #bdVendor, #neVendor, #arBy, #dTo, #doneDlg .pVen, select.vTint:is(#csClient, #plParty, #mnParty, #mnBy)):has(option:checked:not([value=""])) { background-color: #ffe2c2; border-color: #ecb477; }
@@ -3730,7 +3730,7 @@ function tsSync() {
     `<div class="tsSum"><h3>Summary</h3>${rows.length ? `<dl>${rows.map(([l, v]) => `<dt>${l}</dt><dd>${esc(v)}</dd>`).join('')}</dl>` : '<p class="note" style="margin:0">Nothing chosen yet.</p>'}
     ${open.length ? `<div class="tsMiss">Still to fill: <b>${open.map(tsName).join(', ')}</b></div>` : ''}
     <p class="note" style="margin:10px 0 0">${where}</p>
-    <button type="button" class="ok tsGo" data-a="save">${pr ? 'Try it (not saved)' : 'Save'}</button>
+    <button type="button" class="ok tsGo" data-a="save" title="Alt+S">${pr ? 'Try it (not saved)' : '<u class="hk">S</u>ave'}</button>
     <div class="tsLinks"><button type="button" class="link" data-a="reset">Clear form</button><label class="tsKeep"><input type="checkbox" id="tsKeep"${tsKeepC ? ' checked' : ''}> Keep client for next</label></div></div>`;
 }
 // the cursor goes to the first part still open (or to Save when all is filled)
@@ -3847,11 +3847,11 @@ const HELP = [
   ['payable', 'See it in Accounts Payable and the Ledger', '#payable', ['Paid work is now in <b>Accounts Payable</b>, with your commission, the vendor’s commission and your margin.', 'A payment without a UTR or remarks shows <b>No UTR</b> and is not counted until you add one.', 'The <b>Ledger</b> holds every closed entry.']],
   ['receipt', 'Enter the money received from the client', '#receivable', ['Click <b>+ Receipt from client</b>. Under <b>Received by</b>, choose <b>Bank</b>, <b>Client</b> or <b>Vendor</b>, fill in the amount and save. In <b>Received from</b> you can type the name of the person who paid; it shows in the reports.', 'Check it in your bank, then click <b>Verify</b>. It counts only after that.', 'It then settles the client’s oldest payments first.']],
   ['vpay', 'Enter the payment to the vendor', '#accounts', ['In Accounts, click <b>+ Payment to / from vendor</b> and choose the vendor.', 'Fill in the amount, the date and the reference, then save.', 'What you owe the vendor goes down at once.']],
-  ['statement', 'Make the client or vendor statement', '#reports', ['In Reports, choose <b>Client</b> or <b>Vendor</b>, then the name.', 'Choose the dates. <b>Since last statement</b> starts where the last one ended and brings its balance down.', 'Click <b>Full screen</b> to check it on the whole screen. Something missing? <b>Alt+R</b> opens a receipt and <b>Alt+O</b> an order, for the client or vendor shown. These keys work on every page.', 'If all is okay, click <b>PDF</b> or <b>WhatsApp</b>. The app then asks whether to record it as sent.']],
+  ['statement', 'Make the client or vendor statement', '#reports', ['In Reports, choose <b>Client</b> or <b>Vendor</b>, then the name.', 'Choose the dates. <b>Since last statement</b> starts where the last one ended and brings its balance down.', 'Click <b>Full screen</b> to check it on the whole screen. Something missing? <b>Alt+R</b> opens a receipt and <b>Alt+O</b> an order, for the client or vendor shown. These keys work on every page, and <b>Alt+S</b> saves.', 'If all is okay, click <b>PDF</b> or <b>WhatsApp</b>. The app then asks whether to record it as sent.']],
   ['report', 'Make a report and find it again', '#settings/files', ['Click <b>+ Make report…</b> and choose a pending report or a client report.', 'It is saved in <b>Settings → Report files</b>, where you can download it, open it or send it.', 'Client reports never show vendors, commission or margin.']],
 ];
 const HELP_Q = [
-  ['How do I find entries without an account number and fill them in?', ['In <a href="#reports">Reports</a>, open <b>Account no. missing</b>. Type the number (and IFSC) beside each entry; Enter goes to the next one. Then click <b>Save</b>.', 'Many at once: click <b>Paste many…</b> and paste the cells from Excel. If the lines have the order number or name, each number goes to that entry. To put one number on several entries, tick them.', 'To ask the client for the numbers, choose the client and send the <b>Excel</b> file from <b>Files</b>. When it comes back filled in, copy its rows and paste them in <b>Paste many…</b>.']],
+  ['How do I find entries without an account number and fill them in?', ['In <a href="#reports">Reports</a>, open <b>Account no. missing</b>. Type the number (and IFSC) beside each entry; Enter goes to the next one. Then click <b>Save</b> or press <b>Alt+S</b>.', 'Many at once: click <b>Paste many…</b> and paste the cells from Excel. If the lines have the order number or name, each number goes to that entry. To put one number on several entries, tick them.', 'To ask the client for the numbers, choose the client and send the <b>Excel</b> file from <b>Files</b>. When it comes back filled in, copy its rows and paste them in <b>Paste many…</b>.']],
   ['How do I make a detailed pending report of one client?', ['In <a href="#reports">Reports</a>, open <b>Client pending</b> and choose the client. Click <b>Still to be paid</b> for the entries not transferred yet, or <b>Paid out, payment due from client</b> for the payments the client still has to pay you for. Each shows the days pending and the total.', 'Choose <b>Client copy</b> to send it to the client (no vendor names), or <b>My copy</b> to see the vendor too. Then click <b>PDF</b>, or <b>Files</b> for Excel and CSV.']],
   ['Why is there no commission on an entry?', ['The client has no commission set, or the file had none. Click <b>not set</b> under Comm earned to add it.', 'In a file, use a <b>Commission %</b> column, or write 0.5% in the Rate column.', 'An entry with a currency rate (CAD, USD…) has no commission %: your earning is in the rate.']],
   ['Why does the app say “no commission set”?', ['It lists clients who have entries but no commission. Click <b>Set commission</b> and type the %.', 'If you don’t charge a client, choose <b>No commission needed</b> and the alert stops for them.', 'Setting the % there does not change paid entries. Use the button in the last column to add it to them.']],
@@ -6920,6 +6920,21 @@ addEventListener('keydown', e => {
   if (c) return o ? csNewOrder(c, false, '') : csNewReceipt(c, false, '');
   const b = (o ? ['#rcOrd'] : ['#rcRec', '#arAdd', '#bpIn']).find(on);
   if (b && (b[1] !== 'r' || rcLast)) $(b).click(); else if (o) openNewEntry(); else openMoney('in');
+}, true);
+// Alt+S = the Save button of the window open on top, else of the page shown: the same as clicking it (checks and password too)
+const SV_BTN = ['#neSave', '#mnSave', '#rtSave', '#bkSave', '#beSave', '#reSave', '#utrSave', '#ncSave', '#cpSave', '#dSave', '#amSave', '#cbSave', '#ivSave', '#cbsSave'], SV_ALL = [...SV_BTN, '.tsGo'].join(', ');
+function svMark(b) { const t = b.firstChild; if (t?.nodeType !== 3 || !t.data.startsWith('Save')) return; const u = document.createElement('u'); u.className = 'hk'; u.textContent = 'S'; t.data = t.data.slice(1); b.prepend(u); }
+SV_BTN.forEach(s => { const b = $(s); b.title ||= 'Alt+S'; svMark(b); new MutationObserver(() => svMark(b)).observe(b, { childList: true }); }); // the text of some changes: "Save changes", "Save 5 account numbers"
+addEventListener('keydown', e => {
+  if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.code !== 'KeyS' || $('#cloudGate')) return;
+  e.preventDefault(); e.stopImmediatePropagation();
+  if (e.repeat || $('#pwIn')) return; // the password is being asked already
+  const box = [...document.querySelectorAll('dialog[open]')].pop() || document, el = document.activeElement, find = () => [...box.querySelectorAll(SV_ALL)].find(b => b.offsetParent);
+  if (!find()) return;
+  if (el && el !== document.body) el.blur(); // the box being typed in is finished first, as with a click
+  const b = find(); if (!b) return;
+  if (b.disabled) toast('Nothing to save yet'); else b.click();
+  if (document.activeElement === document.body && el?.isConnected && el.offsetParent) el.focus(); // not saved: carry on typing there
 }, true);
 $('#csAdd').addEventListener('click', e => { const a = e.target.dataset.a; if (a === 'o') csNewOrder(); else if (a === 'r') csNewReceipt(); });
 $('#csShow').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.p) { if (!peOn) peShow(''); } else { peOn = false; peHi = ''; renderStatement(); } });

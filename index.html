@@ -359,6 +359,7 @@
   /* client lists light blue, vendor lists light orange; a little stronger once one is chosen. vTint: a list that is showing vendors just now */
   :is(#fClient, #assignClient, #arClient, #csClient, #plParty, #clClient, #dbClient, #nxClient, #rpClientF, #rpClNowC, #bdClient, #upClient, #neClient, #mnParty, #mnBy) { background-color: #edf4ff; border-color: #c3d6f8; }
   :is(#fClient, #assignClient, #arClient, #csClient, #plParty, #clClient, #dbClient, #nxClient, #rpClientF, #rpClNowC, #bdClient, #upClient, #neClient, #mnParty, #mnBy):has(option:checked:not([value=""])) { background-color: #d5e4ff; border-color: #9dbcf2; }
+  select.subHi { background-color: #fff1b8; border-color: #e0a800; box-shadow: 0 0 0 3px #ffe08a; font-weight: 600; } /* opened from a statement: the sub-client to check */
   :is(#fVendor, #assignVendor, #rpVendor, #bdVendor, #neVendor, #arBy, #dTo, #doneDlg .pVen, select.vTint:is(#csClient, #plParty, #mnParty, #mnBy)) { background-color: #fff4e8; border-color: #f3d2ab; }
   :is(#fVendor, #assignVendor, #rpVendor, #bdVendor, #neVendor, #arBy, #dTo, #doneDlg .pVen, select.vTint:is(#csClient, #plParty, #mnParty, #mnBy)):has(option:checked:not([value=""])) { background-color: #ffe2c2; border-color: #ecb477; }
   .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
@@ -6712,10 +6713,32 @@ function peTicks() {
   a.checked = L.length === peLast.ar.length; a.indeterminate = !!L.length && !a.checked;
 }
 // a missing order or receipt, from the statement or Pending entries: the client (or vendor) shown there is already chosen
-function csNewOrder() { const c = $('#csClient').value, vs = csSideNow() === 'v'; openNewEntry({ pe: true, sub: csSubNow(), client: vs ? '' : c, vendor: vs ? c : '' }); }
+// Both windows start like the last one entered for this client: its sub-client, and its currency and pay-by (order) or mode, currency and Received by (receipt).
+// Never the name, account, amount, rate or reference: those belong to one payment. Only the Sub-client box is lit up, with the cursor in it
+const csLastOf = (L, at) => L.reduce((a, x) => !a || String(at(x)) >= String(at(a)) ? x : a, null);
+const csLastE = c => csLastOf(data.filter(r => r.client === c), r => r.addedAt || r.importedAt || '');
+const csLastM = c => csLastOf(money.filter(m => m.kind === 'in' && !m.col && m.party === c), m => m.at || '');
+function csLastSub(c) { // of the entry or receipt entered last; the sub-client chosen on the statement comes first
+  if ($('#csSub').value) return csSubNow();
+  const e = csLastE(c), m = csLastM(c); return (m && (!e || String(m.at || '') > String(e.addedAt || e.importedAt || '')) ? m.subParty : e?.subClient) || '';
+}
+function csLight(sel) { if ($(sel).options.length) { $(sel).classList.add('subHi'); $(sel).focus(); } }
+['#neDlg', '#mnDlg'].forEach(d => $(d).addEventListener('close', () => document.querySelectorAll('.subHi').forEach(x => x.classList.remove('subHi'))));
+function csNewOrder() {
+  const c = $('#csClient').value, vs = csSideNow() === 'v'; openNewEntry({ pe: true, sub: vs ? '' : csLastSub(c), client: vs ? '' : c, vendor: vs ? c : '' }); if (vs || !$('#neDlg').open) return;
+  const e = csLastE(c);
+  if (e) { $('#nePay').value = payModeOf(e); $('#nePay').dispatchEvent(new Event('change')); $('#neCur').value = isFxEntry(e) ? e.cur : 'INR'; neFxSync(true); }
+  csLight('#neSub');
+}
 function csNewReceipt() {
-  const c = $('#csClient').value; openMoney('in');
-  if (csSideNow() === 'v') { mnByFill('vendor', c); mnSync('v'); } else { $('#mnParty').value = c; $('#mnParty').dispatchEvent(new Event('change')); subFill('#mnSub', c, false, csSubNow()); }
+  const c = $('#csClient').value; openMoney('in'); if (!$('#mnDlg').open) return;
+  if (csSideNow() === 'v') { mnByFill('vendor', c); mnSync('v'); return; }
+  const m = csLastM(c), go = (s, v, ev) => { $(s).value = v; $(s).dispatchEvent(new Event(ev)); };
+  go('#mnParty', c, 'change'); subFill('#mnSub', c, false, csLastSub(c));
+  if (m) { const cur = fxOf(m)?.cur || 'INR', co = coOf(c);
+    if (!co || co === cur) { go('#mnMode', m.mode || 'E-Transfer', 'change'); if (mnCurOf() !== cur) go('#mnCur', cur, 'input'); mnSync(true); }
+    mnByFill(m.toClient ? 'client' : m.collector ? 'vendor' : 'bank', m.toClient ? COL + m.toClient : m.collector || ''); mnSync('v'); }
+  csLight('#mnSub');
 }
 // Ctrl+R = receipt, Ctrl+O = order, while a statement is on the screen (also Full screen and Pending entries), in place of the browser's refresh and open file.
 // With another window already open they do nothing: a refresh there would lose what was typed

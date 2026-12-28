@@ -186,6 +186,9 @@
   /* client statement (customer-statement style) */
   .cs { max-width: 900px; background: #fff; border: 1px solid #e3e6ea; border-radius: 8px; overflow: auto; max-height: var(--arH, 70vh); margin-bottom: 12px; }
   @media print { .cs { max-height: none; overflow: visible; } }
+  #csFullDlg { position: fixed; inset: 0; width: 100%; max-width: none; height: 100vh; height: 100dvh; max-height: none; margin: 0; padding: 0; border: 0; border-radius: 0; background: #fff; } #csFullDlg[open] { display: flex; flex-direction: column; }
+  #csFullDlg .bar { flex: none; display: flex; align-items: center; gap: 8px; padding: 10px 16px; border-bottom: 1px solid var(--line); } #csFullDlg .bar h3 { flex: 1; min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #csFullDlg .bar button { flex: none; }
+  #csFullView { flex: 1; min-height: 0; } #csFullView .cs { box-sizing: border-box; height: 100%; max-width: none; max-height: none; margin: 0; padding-bottom: 88px; border: 0; border-radius: 0; } /* the last line clears the calculator button */
   #csBar { display: block; width: 100%; max-width: 900px; height: 22px; margin: 0 0 6px; padding: 0; border: 0; background: none; -webkit-appearance: none; appearance: none; cursor: pointer; touch-action: none; } #csBar[hidden] { display: none; }
   #csBar::-webkit-slider-runnable-track { height: 10px; border-radius: 5px; background: #e3e6ea; } #csBar::-moz-range-track { height: 10px; border-radius: 5px; background: #e3e6ea; }
   #csBar::-webkit-slider-thumb { -webkit-appearance: none; width: 90px; height: 10px; border-radius: 5px; background: #8a94a3; } #csBar::-moz-range-thumb { width: 90px; height: 10px; border: 0; border-radius: 5px; background: #8a94a3; }
@@ -954,7 +957,7 @@
           <button id="csAll" title="One PDF for every client (or vendor) with entries in this period">PDF for all</button>
         </div></details>
       </div>
-      <div class="toolbar arBar" id="csViewBar"><div class="seg pgTabs" id="csShow" role="group" aria-label="Statement or pending entries"><button data-p="">Statement</button><button data-p="1">Pending entries</button></div></div>
+      <div class="toolbar arBar" id="csViewBar"><div class="seg pgTabs" id="csShow" role="group" aria-label="Statement or pending entries"><button data-p="">Statement</button><button data-p="1">Pending entries</button></div><button type="button" id="csFull" title="See the statement on the whole screen, then make the PDF"><span aria-hidden="true">⛶</span> Full screen</button></div>
       <div id="csPend" hidden></div>
       <div id="csMonths" class="note" role="group" aria-label="Months not recorded yet"></div>
       <div class="mBar" id="csAdd" role="group" aria-label="Add what is missing" hidden><button type="button" data-a="o" title="A new entry for the Day Book, for this client or vendor">+ Order</button><button type="button" data-a="r" title="Money received – it waits to be verified">+ Receipt</button></div>
@@ -1660,6 +1663,9 @@
 </dialog>
 
 <!-- Add a client / vendor without leaving the receipt -->
+<!-- the statement on the whole screen, to check it before the PDF -->
+<dialog id="csFullDlg" aria-labelledby="csFullT"><div class="bar"><h3 id="csFullT"></h3><button type="button" id="csFullX">Close</button><button type="button" id="csFullWa" class="ok">WhatsApp</button><button type="button" id="csFullPdf" class="primary">PDF</button></div><div id="csFullView"></div></dialog>
+
 <!-- statements issued to clients -->
 <dialog id="siDlg" style="max-width:520px">
   <h3 id="siTitle">Are you sending this to the client?</h3>
@@ -3805,7 +3811,7 @@ const HELP = [
   ['payable', 'See it in Accounts Payable and the Ledger', '#payable', ['Paid work is now in <b>Accounts Payable</b>, with your commission, the vendor’s commission and your margin.', 'A payment without a UTR or remarks shows <b>No UTR</b> and is not counted until you add one.', 'The <b>Ledger</b> holds every closed entry.']],
   ['receipt', 'Enter the money received from the client', '#receivable', ['Click <b>+ Receipt from client</b>. Under <b>Received by</b>, choose <b>Bank</b>, <b>Client</b> or <b>Vendor</b>, fill in the amount and save. In <b>Received from</b> you can type the name of the person who paid; it shows in the reports.', 'Check it in your bank, then click <b>Verify</b>. It counts only after that.', 'It then settles the client’s oldest payments first.']],
   ['vpay', 'Enter the payment to the vendor', '#accounts', ['In Accounts, click <b>+ Payment to / from vendor</b> and choose the vendor.', 'Fill in the amount, the date and the reference, then save.', 'What you owe the vendor goes down at once.']],
-  ['statement', 'Make the client or vendor statement', '#reports', ['In Reports, choose <b>Client</b> or <b>Vendor</b>, then the name.', 'Choose the dates. <b>Since last statement</b> starts where the last one ended and brings its balance down.', 'Click <b>PDF</b> or <b>WhatsApp</b>. The app then asks whether to record it as sent.']],
+  ['statement', 'Make the client or vendor statement', '#reports', ['In Reports, choose <b>Client</b> or <b>Vendor</b>, then the name.', 'Choose the dates. <b>Since last statement</b> starts where the last one ended and brings its balance down.', 'Click <b>Full screen</b> to check it on the whole screen.', 'If all is okay, click <b>PDF</b> or <b>WhatsApp</b>. The app then asks whether to record it as sent.']],
   ['report', 'Make a report and find it again', '#settings/files', ['Click <b>+ Make report…</b> and choose a pending report or a client report.', 'It is saved in <b>Settings → Report files</b>, where you can download it, open it or send it.', 'Client reports never show vendors, commission or margin.']],
 ];
 const HELP_Q = [
@@ -6621,6 +6627,7 @@ function renderStatement() {
   { const K = !vs && c ? coOf(c) || clientMainCur(c) : ''; $('#csFmt').style.display = K ? '' : 'none'; if (K) { $('#csFmt').value = stFmt(c); $('#csFmt').options[1].text = `Ledger – ${K} only`; $('#csFmt').options[0].text = `Full statement – ₹ and ${K}`; } }
   $('#csBy').style.display = c ? '' : 'none'; $('#csBy').value = st?.view ? st.by : stBy(c, vs); $('#csBy').disabled = !!st?.view;
   $('#csView').innerHTML = st ? inSub(st, () => statementHtml(st)) : '';
+  if ($('#csFullDlg').open) csFullDraw(st); // entries changed on another device meanwhile
   renderCurReport();
   if (st?.view) [$('#csFrom').value, $('#csTo').value] = [st.from, st.to];
   if (sub) { $('#csMonths').innerHTML = ''; $('#csLog').innerHTML = `<div class="box"><b>${esc(subName(c, sub))}</b> on its own. To record a statement as sent, choose “All together”.</div>`; $('#csLog').dataset.c = ''; }
@@ -6652,7 +6659,7 @@ function peBal(c, vs, rc, nu) {
 function peDraw(c, st) {
   const vs = csSideNow() === 'v', box = $('#csPend'), on = peOn && !!st;
   $('#csViewBar').style.display = st ? '' : 'none'; box.hidden = !on; $('#csAdd').hidden = on || !st || !!st.view;
-  ['#csMonths', '#csLog', '#csView', '#csWa', '#csPdf'].forEach(s => { $(s).style.display = on ? 'none' : ''; }); $('#csWa').parentElement.querySelector('.fMenu').style.display = on ? 'none' : '';
+  ['#csMonths', '#csLog', '#csView', '#csFull', '#csWa', '#csPdf'].forEach(s => { $(s).style.display = on ? 'none' : ''; }); $('#csWa').parentElement.querySelector('.fMenu').style.display = on ? 'none' : '';
   if (!st) { box.innerHTML = ''; return; }
   const A = peList(c, vs, st.by), n = A.rc.length + A.nu.length + A.op.length;
   document.querySelectorAll('#csShow button').forEach(b => { const me = !!b.dataset.p === on; b.classList.toggle('on', me); b.setAttribute('aria-pressed', me); });
@@ -7358,6 +7365,16 @@ $('#csFmt').addEventListener('change', e => { const c = $('#csClient').value; if
 $('#csClient').addEventListener('change', e => { siOpen = null; peAll = false; peTick.clear(); if (csSideNow() === 'v') settings.csLastV = e.target.value; else settings.csLast = e.target.value; save(); renderStatement(); });
 $('#csSub').addEventListener('change', () => { siOpen = null; peAll = false; peTick.clear(); renderStatement(); });
 $('#csPdf').addEventListener('click', () => { const st = csCurrent(); if (st) { inSub(st, () => statementPdf(st)); siAsk([st], 'PDF'); } });
+// the statement on the whole screen: check it, then PDF or WhatsApp from there (the same as the buttons on the page)
+function csFullDraw(st) {
+  if (!st) return $('#csFullDlg').close();
+  const old = $('#csFullView .cs'), x = old?.scrollLeft || 0, y = old?.scrollTop || 0;
+  $('#csFullT').textContent = st.who || st.c; $('#csFullView').innerHTML = inSub(st, () => statementHtml(st));
+  $('#csFullView .cs').scrollTo(x, y);
+}
+$('#csFull').addEventListener('click', () => { const st = csCurrent(); if (!st) return; $('#csFullView').innerHTML = ''; csFullDraw(st); $('#csFullDlg').showModal(); });
+$('#csFullX').addEventListener('click', () => $('#csFullDlg').close());
+[['#csFullPdf', '#csPdf'], ['#csFullWa', '#csWa']].forEach(([a, b]) => $(a).addEventListener('click', () => { $('#csFullDlg').close(); $(b).click(); }));
 $('#csXlsx').addEventListener('click', () => { const st = csCurrent(); if (st) { inSub(st, () => statementXlsx(st)); siAsk([st], 'Excel'); } });
 $('#csCsv').addEventListener('click', () => { const st = csCurrent(); if (st) { inSub(st, () => statementXlsx(st, 'csv')); siAsk([st], 'CSV'); } });
 $('#csAll').addEventListener('click', () => {

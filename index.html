@@ -6502,6 +6502,13 @@ function stWork(es, amtOf) {
   const curs = Object.keys(by).filter(c => by[c].n || Math.abs(by[c].amt) > 0.005).sort((a, b) => (b === 'INR') - (a === 'INR') || a.localeCompare(b)); // INR first
   return { n, amt, by, curs };
 }
+// payments received from the client, counted by the currency each came in (USDT, CAD … or INR); K: only that currency (the currency-only ledger)
+function stRecd(st, K) {
+  const by = {}, L = st.side === 'c' ? st.lines.filter(l => l.recd && (!K || l.qc === K)) : [];
+  L.forEach(l => { const c = l.qc || 'INR', x = by[c] ||= { cur: c, n: 0, amt: 0, q: 0 }; x.n++; x.amt = r2(x.amt + l.pay); x.q = r2(x.q + (l.payQ || 0)); });
+  return { n: L.length, amt: r2(L.reduce((s, l) => s + l.pay, 0)), curs: Object.values(by).sort((a, b) => (b.cur === 'INR') - (a.cur === 'INR') || a.cur.localeCompare(b.cur)) };
+}
+const recdTxt = x => `${x.cur === 'INR' ? `INR ${fmtINR(x.amt)}` : `${fmtQ(x.cur, x.q)} (${fmtINR(x.amt)})`} · ${cpN(x.n)}`;
 const workCurTxt = (w, c) => c === 'INR' ? `INR ${fmtINR(w.by[c].amt)}` : `${fmtQ(c, w.by[c].q)} (${fmtINR(w.by[c].amt)})`;
 // labels: a client statement, or a vendor statement (the vendor sees only their own figures)
 const stL = st => st.side === 'v'
@@ -6527,8 +6534,9 @@ function coStmt(st) { // balance: + = held for the client, − = due from the cl
   const rows = st.lines.filter(l => l.qc === K).map(l => { const inn = r2(l.payQ || 0), out = r2(l.chgQ || 0); b = r2(b + inn - out);
     return { day: l.day, adj: l.adj, note: l.note, sub: String(l.sub || '').split(' · ').filter(t => t && !fxT.test(t)).join(' · '), inn, out, bal: b }; });
   const S = k => r2(rows.reduce((s, r) => s + r[k], 0)), E = rows.filter(r => !r.adj), nIn = E.filter(r => r.inn).length; // a correction line is not an entry
-  return { K, n: E.length, nIn, nOut: E.length - nIn, open: r2(-x.openQ), rows, inn: S('inn'), out: S('out'), close: r2(b), other: st.lines.filter(l => l.qc !== K && !l.adj).length };
+  return { K, rc: stRecd(st, K), n: E.length, nIn, nOut: E.length - nIn, open: r2(-x.openQ), rows, inn: S('inn'), out: S('out'), close: r2(b), other: st.lines.filter(l => l.qc !== K && !l.adj).length };
 }
+const coRecd = x => x.rc.n ? `Payments received: ${fmtQ(x.K, x.rc.curs[0].q)} · ${cpN(x.rc.n)}` : '';
 const coCount = x => `${x.n}${x.n ? ` (${x.nIn} in, ${x.nOut} out)` : ''}`;
 const coBal = (v, K) => Math.abs(v) < 0.005 ? 'Settled' : `${pdfNum(Math.abs(v))} ${K} ${v > 0 ? 'held for you' : 'due from you'}`;
 function coHtml(st) {
@@ -6536,7 +6544,7 @@ function coHtml(st) {
   return `<div class="cs"><div class="cs-head"><div><div class="biz">${esc(settings.bizName || settings.me || 'Statement')}</div>${settings.bizPhone ? `<div class="note">Mobile: ${esc(settings.bizPhone)}</div>` : ''}</div>
       <div class="r">Created on: ${esc(fmtDateTime(new Date().toISOString()))}<br>Client: <b>${esc(st.who)}</b><br>Mobile: ${esc(ph)}</div></div>
     <h3>${stL(st).title}</h3><div class="per">${csPeriodTxt(st)} · amounts in ${esc(x.K)}</div>
-    <div class="cs-cards"><div class="cs-card net${x.close > 0.005 ? ' adv' : ''}" style="grid-column:1 / -1"><div class="k">Balance</div><div class="v">${esc(coBal(x.close, x.K))}</div><div class="s">As of ${dLong(st.to || todayISO())} · Total entries: <b>${coCount(x)}</b></div></div></div>
+    <div class="cs-cards"><div class="cs-card net${x.close > 0.005 ? ' adv' : ''}" style="grid-column:1 / -1"><div class="k">Balance</div><div class="v">${esc(coBal(x.close, x.K))}</div><div class="s">As of ${dLong(st.to || todayISO())} · Total entries: <b>${coCount(x)}</b></div>${x.rc.n ? `<div class="s"><b>${esc(coRecd(x))}</b></div>` : ''}</div></div>
     <table><thead><tr><th style="width:110px">Date</th><th>Details</th><th class="n">In ${esc(x.K)}</th><th class="n">Out ${esc(x.K)}</th><th class="n">Balance ${esc(x.K)}</th></tr></thead><tbody>
       <tr class="bd"><td>${st.from ? dLong(st.from) : ''}</td><td>${esc(obLbl(st))}</td><td></td><td></td><td class="n">${sg(x.open)}</td></tr>
       ${x.rows.map(l => `<tr><td>${dLong(l.day)}</td><td>${esc(l.note)}${l.sub ? `<div class="sub">${esc(l.sub)}</div>` : ''}</td><td class="n">${n(l.inn)}</td><td class="n">${n(l.out)}</td><td class="n">${sg(l.bal)}</td></tr>`).join('')}
@@ -6545,13 +6553,13 @@ function coHtml(st) {
 }
 function coSpec(st) {
   const x = coStmt(st), [from, to] = csSpan(st), n = v => v ? pdfNum(v) : '', sg = v => v < -0.005 ? `(${pdfNum(-v)})` : pdfNum(Math.abs(v));
-  return { title: stL(st).title, client: st.who, from, to, sub: `Total entries: ${coCount(x)} · Amounts in ${x.K}`, file: csName(st), pageLbl: stPageLbl(st), right: [2, 3, 4], head: ['Date', 'Details', `In ${x.K}`, `Out ${x.K}`, `Balance ${x.K}`],
+  return { title: stL(st).title, client: st.who, from, to, sub: `Total entries: ${coCount(x)} · Amounts in ${x.K}`, notes: [coRecd(x)].filter(Boolean), file: csName(st), pageLbl: stPageLbl(st), right: [2, 3, 4], head: ['Date', 'Details', `In ${x.K}`, `Out ${x.K}`, `Balance ${x.K}`],
     body: [[st.from ? ymdToDmy(st.from) : '', obLbl(st), '', '', sg(x.open)], ...x.rows.map(l => [ymdToDmy(l.day), [l.note, l.sub].filter(Boolean).join(' · '), n(l.inn), n(l.out), sg(l.bal)])],
     foot: ['', `Balance carried down – ${coBal(x.close, x.K)}`, n(x.inn), n(x.out), sg(x.close)] };
 }
 function coMessage(st, full) {
   const x = coStmt(st);
-  return [`*Statement${st.no ? ` No. ${st.no}` : ''} – ${st.who}* (${x.K})`, csPeriodTxt(st), '', ...(Math.abs(x.open) > 0.005 ? [`${obLbl(st)}: ${coBal(x.open, x.K)}`] : []), `Total entries: ${coCount(x)}`, `In: ${pdfNum(x.inn)} ${x.K}`, `Out: ${pdfNum(x.out)} ${x.K}`, `*Balance: ${coBal(x.close, x.K)}*`,
+  return [`*Statement${st.no ? ` No. ${st.no}` : ''} – ${st.who}* (${x.K})`, csPeriodTxt(st), '', ...(Math.abs(x.open) > 0.005 ? [`${obLbl(st)}: ${coBal(x.open, x.K)}`] : []), `Total entries: ${coCount(x)}`, ...(x.rc.n ? [coRecd(x)] : []), `In: ${pdfNum(x.inn)} ${x.K}`, `Out: ${pdfNum(x.out)} ${x.K}`, `*Balance: ${coBal(x.close, x.K)}*`,
     ...(full && x.rows.length ? ['', ...x.rows.map(l => `${ymdToDmy(l.day)} · ${[l.note, l.sub].filter(Boolean).join(' · ')} · ${l.inn ? 'in ' + pdfNum(l.inn) : 'out ' + pdfNum(l.out)} · balance ${pdfNum(l.bal)}`)] : []), '', 'Thank you.'].join('\n');
 }
 function statementHtml(st) {
@@ -6571,6 +6579,8 @@ function statementHtml(st) {
         <div style="margin-top:6px; padding-top:6px; border-top:1px solid #dde1e5; font-weight:700">Total entries: ${W.n} · ${fmtINR(W.amt)}</div><div class="s">${csPeriodTxt(st)}</div></div>
       <div class="cs-card net${st.close < -0.005 ? ' adv' : ''}"><div class="k">Net balance</div><div class="v ${cls(st.close)}">${fmtINR(Math.abs(st.close))} <small>${dueTxt(st.close)}</small></div>${kb('closeQ')}
         <div class="s">As of ${dLong(st.to || todayISO())} · ${st.close > 0.005 ? (st.side === 'v' ? L.due : `${esc(st.who)} ${L.due}`) : st.close < -0.005 ? (st.side === 'v' ? L.adv : `${esc(st.who)} ${L.adv}`) : 'nothing to pay'}</div></div>
+      ${(R => R.n ? `<div class="cs-card" style="grid-column:1 / -1; display:flex; flex-wrap:wrap; gap:6px 28px; align-items:baseline"><div class="k" style="width:100%">Payments received</div>
+        ${R.curs.map(x => `<span class="qv">${esc(recdTxt(x))}</span>`).join('')}<span><b>Total received: ${R.n} · ${fmtINR(R.amt)}</b></span></div>` : '')(stRecd(st))}
       ${st.pw ? (() => { const P = st.pw, fq = P.curs.filter(x => Math.abs(x.pendQ) > 0.005 || Math.abs(x.afterQ) > 0.005);
         return `<div class="cs-card" style="grid-column:1 / -1; display:flex; flex-wrap:wrap; gap:6px 28px; align-items:baseline"><div class="k" style="width:100%">After pending work</div>
         <span>Work pending (${P.n} entr${P.n === 1 ? 'y' : 'ies'}): <b>${fmtINR(P.amt)}</b>${fq.filter(x => x.pendQ > 0.005).map(x => ` <span class="q" style="display:inline">· ${fmtQ(x.cur, x.pendQ)}</span>`).join('')}</span>
@@ -7246,9 +7256,18 @@ function statementPdf(st) {
   doc.setFont(undefined, 'normal'); doc.setFontSize(8.5); doc.setTextColor(100); doc.text(csPeriodTxt(st), 48, 186 + 16 * n);
   card(54 + (W - 90) / 2, 'Net balance', st.close, `As of ${dLong(st.to || todayISO())}${st.close > 0.005 ? ` · ${st.side === 'v' ? SL.due : st.who + ' ' + SL.due}` : st.close < -0.005 ? ' · ' + SL.adv : ''}`, st.close < -0.005 ? [229, 246, 234] : [253, 232, 228], 'closeQ');
   // after pending work: a full-width box under the two cards
-  let tY = 210 + 16 * n;
+  let tY = 210 + 16 * n, bY = 128 + H + 12;
+  const Rc = stRecd(st);
+  if (Rc.n) { // payments received: a full-width box, one line per currency
+    const bh = 42 + 14 * Rc.curs.length;
+    doc.setDrawColor(221, 225, 229); doc.roundedRect(36, bY, W - 72, bh, 6, 6, 'S');
+    doc.setTextColor(30); doc.setFontSize(10); doc.setFont(undefined, 'bold'); doc.text('Payments received', 48, bY + 17);
+    doc.setTextColor(31, 95, 168); Rc.curs.forEach((x, i) => doc.text(recdTxt(x).replace(/₹/g, 'Rs. '), 48, bY + 32 + 14 * i));
+    doc.setTextColor(30); doc.text(`Total received: ${Rc.n} · ${rs(Rc.amt)}`, 48, bY + 32 + 14 * Rc.curs.length);
+    doc.setFont(undefined, 'normal'); bY += bh + 12; tY = bY + 2;
+  }
   if (st.pw) {
-    const P = st.pw, fq = P.curs.filter(x => Math.abs(x.pendQ) > 0.005 || Math.abs(x.afterQ) > 0.005), by = 128 + H + 12, bh = 52 + (fq.length ? 14 : 0);
+    const P = st.pw, fq = P.curs.filter(x => Math.abs(x.pendQ) > 0.005 || Math.abs(x.afterQ) > 0.005), by = bY, bh = 52 + (fq.length ? 14 : 0);
     doc.setDrawColor(221, 225, 229); doc.roundedRect(36, by, W - 72, bh, 6, 6, 'S');
     doc.setTextColor(30); doc.setFontSize(10); doc.setFont(undefined, 'bold'); doc.text('After pending work', 48, by + 17);
     doc.setFont(undefined, 'normal'); doc.setFontSize(9.5);
@@ -7292,6 +7311,7 @@ function statementXlsx(st, kind = 'xlsx') {
   const aoa = [
     [SL.title, '', '', '', csPeriodTxt(st)],
     ['Total work'], ...Wk.curs.map(c => [`  ${c}`, `${Wk.by[c].n} entr${Wk.by[c].n === 1 ? 'y' : 'ies'}`, Wk.by[c].amt, ...(c === 'INR' ? [] : [c, Wk.by[c].q])]), ['Total entries', Wk.n, Wk.amt],
+    ...(R => R.n ? [['Payments received'], ...R.curs.map(x => [`  ${x.cur}`, cpN(x.n), x.amt, ...(x.cur === 'INR' ? [] : [x.cur, x.q])]), ['Total received', R.n, R.amt]] : [])(stRecd(st)),
     ['Net balance as of ' + dLong(st.to || todayISO()), '', Math.abs(st.close), dueTxt(st.close), ...qAll('closeQ')],
     ...(st.pw ? [[`Work pending (${st.pw.n} entr${st.pw.n === 1 ? 'y' : 'ies'})`, '', st.pw.amt, '', ...st.pw.curs.filter(x => x.pendQ > 0.005).flatMap(x => [`${x.cur} ${x.pendQ}`, ''])],
       ...(st.pw.comm > 0.005 ? [['Commission on pending work', '', st.pw.comm]] : []),
@@ -7322,6 +7342,7 @@ function statementMessage(st, full) {
   if (st.comm) out.push(`Commission: ${fmtINR(st.comm)}`);
   if (st.held) out.push(`Received for you: + ${fmtINR(st.held)}`);
   if (st.recd) out.push(`${SL.recd}: − ${fmtINR(st.recd)}`);
+  { const R = stRecd(st); if (R.n) out.push(`Payments received: ${cpN(R.n)}`, ...R.curs.map(x => `  ${recdTxt(x)}`)); }
   if (st.coll) out.push(`Collected by you for us: − ${fmtINR(st.coll)}`);
   if (st.nBack) out.push(`Returned by bank (added back, with commission): − ${fmtINR(st.back)}`);
   out.push('', st.close > 0.005 ? `*Balance due: ${fmtINR(st.close)}*` : st.close < -0.005 ? `*Advance with us: ${fmtINR(-st.close)}*` : '*All settled – nothing due*');

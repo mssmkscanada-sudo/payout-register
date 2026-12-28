@@ -362,7 +362,7 @@
   /* client lists light blue, vendor lists light orange; a little stronger once one is chosen. vTint: a list that is showing vendors just now */
   :is(#fClient, #assignClient, #arClient, #csClient, #plParty, #clClient, #dbClient, #nxClient, #rpClientF, #rpClNowC, #bdClient, #upClient, #neClient, #mnParty, #mnBy) { background-color: #edf4ff; border-color: #c3d6f8; }
   :is(#fClient, #assignClient, #arClient, #csClient, #plParty, #clClient, #dbClient, #nxClient, #rpClientF, #rpClNowC, #bdClient, #upClient, #neClient, #mnParty, #mnBy):has(option:checked:not([value=""])) { background-color: #d5e4ff; border-color: #9dbcf2; }
-  .hk { font-weight: 800; text-decoration: underline; text-underline-offset: 2px; pointer-events: none; } /* the letter of its shortcut: Alt+O, Alt+R */
+  .hk { text-decoration: underline; text-underline-offset: 2px; pointer-events: none; } /* the letter of its shortcut: Alt+O, Alt+R */
   select.subHi { background-color: #fff1b8; border-color: #e0a800; box-shadow: 0 0 0 3px #ffe08a; font-weight: 600; } /* opened from a statement: the sub-client to check */
   :is(#fVendor, #assignVendor, #rpVendor, #bdVendor, #neVendor, #arBy, #dTo, #doneDlg .pVen, select.vTint:is(#csClient, #plParty, #mnParty, #mnBy)) { background-color: #fff4e8; border-color: #f3d2ab; }
   :is(#fVendor, #assignVendor, #rpVendor, #bdVendor, #neVendor, #arBy, #dTo, #doneDlg .pVen, select.vTint:is(#csClient, #plParty, #mnParty, #mnBy)):has(option:checked:not([value=""])) { background-color: #ffe2c2; border-color: #ecb477; }
@@ -6749,7 +6749,7 @@ function csLastSub(c, sub = $('#csSub').value) { // of the entry or receipt ente
   const e = csLastE(c), m = csLastM(c); return (m && (!e || String(m.at || '') > String(e.addedAt || e.importedAt || '')) ? m.subParty : e?.subClient) || '';
 }
 function csLight(sel) { if ($(sel).options.length) { $(sel).classList.add('subHi'); $(sel).focus(); } }
-['#neDlg', '#mnDlg'].forEach(d => $(d).addEventListener('close', () => document.querySelectorAll('.subHi').forEach(x => x.classList.remove('subHi'))));
+['#neDlg', '#mnDlg'].forEach(d => $(d).addEventListener('close', () => $(d).querySelectorAll('.subHi').forEach(x => x.classList.remove('subHi'))));
 function csNewOrder(c = $('#csClient').value, vs = csSideNow() === 'v', sub) {
   openNewEntry({ pe: true, sub: vs ? '' : csLastSub(c, sub), client: vs ? '' : c, vendor: vs ? c : '' }); if (vs || !$('#neDlg').open) return;
   const e = csLastE(c);
@@ -6767,13 +6767,15 @@ function csNewReceipt(c = $('#csClient').value, vs = csSideNow() === 'v', sub) {
   csLight('#mnSub');
 }
 // Alt+O = order, Alt+R = receipt, on every page: like the button of the page shown (its client is chosen), else a blank window.
-// With another window already open they do nothing, so nothing typed is lost. The letter is bold and underlined on the buttons (.hk)
+// With another window already open they do nothing, so nothing typed is lost. The letter is underlined on the buttons (.hk)
 addEventListener('keydown', e => {
   if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || (e.code !== 'KeyO' && e.code !== 'KeyR') || $('#cloudGate')) return;
   e.preventDefault(); e.stopImmediatePropagation();
   if (e.repeat || document.querySelector('dialog[open]:not(#csFullDlg)')) return;
   const o = e.code === 'KeyO', on = s => $(s).offsetParent;
   if (on('#csViewBar')) return o ? csNewOrder() : csNewReceipt();
+  const c = ['#arClient', '#fClient'].filter(on).map(s => $(s).value).find(Boolean); // one client chosen in Accounts Receivable or the Day Book (receipts to verify): from their last entry
+  if (c) return o ? csNewOrder(c, false, '') : csNewReceipt(c, false, '');
   const b = (o ? ['#rcOrd'] : ['#rcRec', '#arAdd', '#bpIn']).find(on);
   if (b && (b[1] !== 'r' || rcLast)) $(b).click(); else if (o) openNewEntry(); else openMoney('in');
 }, true);
@@ -8930,7 +8932,7 @@ $('#arStats').addEventListener('click', e => { if (e.target.closest('#arToVerify
 $('#arPer').addEventListener('change', e => { settings.arPeriod = e.target.value; save(); renderReceivable(); });
 ['#arFrom', '#arTo'].forEach(s => $(s).addEventListener('change', () => { settings.arPeriod = 'custom'; save(); renderReceivable(); }));
 ['#arClient', '#arCur', '#arMode', '#arBy'].forEach(s => $(s).addEventListener('change', renderReceivable));
-$('#arAdd').addEventListener('click', () => { openMoney('in'); const c = $('#arClient').value; if (c) { $('#mnParty').value = c; $('#mnParty').dispatchEvent(new Event('change')); } });
+$('#arAdd').addEventListener('click', () => { const c = $('#arClient').value; if (c) csNewReceipt(c, false, ''); else openMoney('in'); });
 $('#arBal').addEventListener('click', e => {
   const c = e.target.closest('tr[data-p]')?.dataset.p; if (!c) return;
   if (e.target.classList.contains('arRet')) openRt(c);

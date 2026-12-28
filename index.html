@@ -1486,6 +1486,9 @@
           <select id="bdClient"></select>
           <select id="bdVendor"></select>
           <select id="bdRecv"></select>
+          <select id="bdBy" title="Which date From and To go by" aria-label="Which date From and To go by" autocomplete="off"><option value="recv">Work received on</option><option value="done">Done on</option></select>
+          <label class="note">From <input type="date" max="2099-12-31" id="bdFrom" autocomplete="off"></label>
+          <label class="note">To <input type="date" max="2099-12-31" id="bdTo" autocomplete="off"></label>
           <select id="bdScope">
             <option value="all">Pending + Done etc.</option>
             <option value="open">Only pending (Day Book)</option>
@@ -3817,6 +3820,7 @@ const HELP_Q = [
   ['Where are my exported files, and how are they named?', ['Every file is named <b>Report name - Client or vendor - Start date to End date</b>. Your own copies end with <b>(INTERNAL)</b>.', 'In Settings → Report files, click <b>Choose folder…</b> once. The app then sorts every export into Clients, Vendors and Internal (do not send). Without a folder, files go to Downloads.']],
   ['A client’s e-transfer went to another client. How do I enter it?', ['In <b>+ Receipt from client</b>, choose the client who paid. Under <b>Received by</b>, click <b>Client</b> and choose the other client, or add a new one there. Your bank is not touched.', 'After <b>Verify</b>, the first client owes you less and the other client owes you more. Deleting or editing the receipt changes both.', 'When the other client pays you, enter a normal receipt from them.']],
   ['How do I change an order number?', ['Click the order number in the Day Book or Ledger, type the new one and press Enter.', 'For several entries, tick them and click <b>Renumber…</b>.']],
+  ['How do I choose all entries of one client between two dates?', ['Go to <a href="#settings/danger">Settings → Edit / Delete</a> and choose the tab, e.g. <b>Accounts Receivable</b>.', 'Choose the client and fill in <b>From</b> and <b>To</b>. For payments, also choose which date: <b>Work received on</b> or <b>Done on</b>.', 'Tick the box at the top of the list – it ticks every entry found.']],
   ['An entry was uploaded twice. How do I delete it?', ['Go to <a href="#settings/danger">Settings → Edit / Delete</a> and search for it.', 'Tick only the extra one, check it in the review and type <b>DELETE</b>.', 'Take a backup first: a deleted entry cannot be brought back without one.']],
   ['What is the difference between Work received on and Work completed on?', ['<b>Work received on</b> is the day the work came to you. <b>Work completed on</b> is the day it was paid.', 'Balances always go by the completed date. In statements and reports you can choose which date to use.']],
   ['What can clients and vendors see?', ['Clients never see your vendors, vendor rates or margin. Vendors never see client names in their statements, or your commission and margin.', 'The UTR and the words “Work received on” are not printed in their files either.', 'Files marked <b>Internal</b> show everything. Don’t send those.']],
@@ -4948,7 +4952,7 @@ function renderBulkDelete() {
   document.querySelectorAll('#dzKinds button').forEach(b => { b.classList.toggle('on', b.dataset.k === dzSub());
     const n = { entries: data.length, ar: ownMoney().filter(dzIsAr).length, vout: money.filter(m => !dzIsAr(m)).length, cash: cash.length }[b.dataset.k];
     b.textContent = `${{ entries: 'Payments', ar: 'Accounts Receivable', vout: 'Vendor payments', cash: 'Cash Book' }[b.dataset.k]} (${n})`; });
-  $('#bdClient').style.display = dzSub() === 'vout' ? 'none' : ''; $('#bdMode').style.display = ar ? '' : 'none';
+  $('#bdClient').style.display = dzSub() === 'vout' ? 'none' : ''; $('#bdMode').style.display = ar ? '' : 'none'; $('#bdBy').style.display = dzKind() === 'entries' ? '' : 'none';
   const cnt = (list, f) => { const m = new Map(); list.forEach(x => { const k = f(x); if (k) m.set(k, (m.get(k) || 0) + 1); }); return m; };
   const cash_ = dzKind() === 'cash';
   $('#bdVendor').style.display = cash_ || ar ? 'none' : '';
@@ -4983,21 +4987,22 @@ function renderBulkDelete() {
 }
 function bulkDeleteRows() {
   const c = $('#bdClient').value, d = $('#bdRecv').value, v = $('#bdVendor').value, sc = $('#bdScope').value, md = $('#bdMode').value, S = srch($('#dzSearch').value), ar = dzSub() === 'ar';
+  const from = $('#bdFrom').value, to = $('#bdTo').value, inDays = k => (!from && !to) || (!!k && (!from || k >= from) && (!to || k <= to)); // both days included
   const hit = (...f) => !S || S.hit({ t: f.filter(x => typeof x !== 'number' && !/^\d{4}-\d{2}-\d{2}$/.test(x)), a: f.filter(x => typeof x === 'number'), d: f.filter(x => /^\d{4}-\d{2}-\d{2}$/.test(x)) }); // words in any order, amounts, dates
-  if (dzKind() === 'cash') return cash.filter(e => (!c || (e.type === 'exp' ? e.cat || 'Expense' : e.type === 'xfer' ? 'Transfer' : cbPartyText(e)) === c) && (!d || e.on === d)
+  if (dzKind() === 'cash') return cash.filter(e => (!c || (e.type === 'exp' ? e.cat || 'Expense' : e.type === 'xfer' ? 'Transfer' : cbPartyText(e)) === c) && (!d || e.on === d) && inDays(e.on)
     && (sc === 'all' || e.type === sc) && hit(e.party, e.cat, e.ref, e.note, e.mode, e.inr, e.handled, e.on, CB_TYPES[e.type])).sort((a, b) => cbSort(b, a));
-  if (dzKind() === 'money') return ownMoney().filter(m => dzIsAr(m) === ar && (!d || m.on === d) && (ar
+  if (dzKind() === 'money') return ownMoney().filter(m => dzIsAr(m) === ar && (!d || m.on === d) && inDays(m.on) && (ar
       ? (!c || m.party === c) && (!md || (m.kind === 'ret' ? 'Paid back' : m.mode || 'E-Transfer') === md) && (sc === 'all' ? m.kind === 'in' : sc === 'ret' ? m.kind === 'ret' : m.kind === 'in' && (sc === 'ver') === verified(m))
       : (!v || m.party === v) && (sc === 'all' || (sc === 'from') === (m.dir === 'from')))
     && hit(m.party, m.subParty, m.payer, m.kind === 'out' ? vendorLabel(m.party) : '', moneyMode(m), m.ref, m.note, m.by, colWho(m), m.amount, fxOf(m) ? +fxOf(m).qty : '', m.on, m.kind === 'ret' ? 'paid back' : ''))
     .sort((a, b) => b.on.localeCompare(a.on));
-  return data.filter(r => (!c || r.client === c) && (!d || r.workReceivedOn === d)
+  return data.filter(r => (!c || r.client === c) && (!d || r.workReceivedOn === d) && inDays(dayKey($('#bdBy').value === 'done' ? r.doneOn : r.workReceivedOn))
     && (!v || (v === '-' ? !r.vendor : r.vendor === v))
     && (sc === 'all' || (sc === 'open' ? isOpen(r) : !isOpen(r)))
     && hit(r.name, r.orderNumber, r.accountNumber, r.upi, r.ifsc, r.utr, r.client, r.subClient, r.vendor && vendorLabel(r.vendor), r.amount, dayKey(r.workReceivedOn), r.doneOn ? dayKey(r.doneOn) : ''))
     .sort((a, b) => dmyKey(b.workReceivedOn || '').localeCompare(dmyKey(a.workReceivedOn || '')));
 }
-const dzHeadHtml = (money_, tick) => `<tr>${tick ? '<th><input type="checkbox" id="dzAll" title="Tick all shown"></th>' : ''}` + (dzKind() === 'cash'
+const dzHeadHtml = (money_, tick) => `<tr>${tick ? '<th><input type="checkbox" id="dzAll" title="Tick every entry that matches"></th>' : ''}` + (dzKind() === 'cash'
   ? '<th>Date</th><th>Time</th><th>Type</th><th>Party / details</th><th class="num">Value ₹</th><th>Status</th><th>Linked</th>' : dzSub() === 'ar'
   ? '<th>Date</th><th>Client</th><th>Mode</th><th>Foreign amount</th><th class="num">Amount ₹</th><th>Reference</th><th>Collected by</th><th>Verified</th><th>Note</th>' : money_
   ? '<th>Date</th><th>Type</th><th>Client / Vendor</th><th>Mode / Ref</th><th class="num">Amount ₹</th><th>Collected by</th><th>Verified</th><th>Note</th>'
@@ -5023,14 +5028,14 @@ function dzRender() {
   $('#dzHead').innerHTML = dzHeadHtml(money_, true);
   $('#dzRows').innerHTML = shown.map(x => `<tr data-id="${esc(x.id)}" class="${dzTicked.has(x.id) ? 'tick' : ''}"><td><input type="checkbox" class="dzT" ${dzTicked.has(x.id) ? 'checked' : ''}></td>${dzRowHtml(x, money_)}</tr>`).join('');
   $('#dzEmpty').style.display = rs.length ? 'none' : 'block';
-  const all = $('#dzAll'); all.checked = shown.length > 0 && shown.every(x => dzTicked.has(x.id)); all.indeterminate = !all.checked && shown.some(x => dzTicked.has(x.id));
-  dzInfo(rs.length, shown.length);
+  const all = $('#dzAll'); all.checked = rs.length > 0 && rs.every(x => dzTicked.has(x.id)); all.indeterminate = !all.checked && rs.some(x => dzTicked.has(x.id));
+  dzInfo(rs, shown.length);
 }
-function dzInfo(total, shown) {
-  const t = dzTickedList(), amt = t.reduce((s, x) => s + (+(x.amount ?? x.inr) || 0), 0);
+function dzInfo(rs, shown) {
+  const total = rs.length, t = dzTickedList(), here = new Set(rs.map(x => x.id)), off = t.filter(x => !here.has(x.id)).length, amt = t.reduce((s, x) => s + (+(x.amount ?? x.inr) || 0), 0);
   $('#bdBtn').disabled = $('#edBtn').disabled = !t.length; $('#edUndo').hidden = !edLast;
-  $('#bdInfo').innerHTML = `${total} shown${total > shown ? ` (first ${shown} listed – narrow the filters to see the rest)` : ''} · ` +
-    (t.length ? `<b style="color:var(--bad)">${t.length} ticked – ${fmtINR(amt)}</b>` : 'tick the entries to change or delete');
+  $('#bdInfo').innerHTML = `${total} found${total > shown ? ` (first ${shown} listed – the tick box at the top ticks all ${total})` : ''} · ` +
+    (t.length ? `<b style="color:var(--bad)">${t.length} ticked – ${fmtINR(amt)}${off ? ` (${off} not in this list – ticked before you changed the filters)` : ''}</b>` : 'tick the entries to change or delete');
 }
 // ----- a new date for the ticked entries: choose it, check old → new, type EDIT -----
 var edLast = null; // the last change, for Undo: [{ src, id, was, now, … }]
@@ -5110,14 +5115,14 @@ $('#edUndo').addEventListener('click', () => {
 });
 $('#dzKinds').addEventListener('click', e => { const k = e.target.closest('button')?.dataset.k; if (k && k !== dzSub()) { $('#dzKind').value = k; $('#dzKind').dispatchEvent(new Event('change')); } });
 $('#bdMode').addEventListener('change', dzRender);
-$('#arDz').addEventListener('click', () => { $('#dzKind').value = 'ar'; dzTicked.clear(); ['#bdRecv', '#bdVendor', '#bdMode'].forEach(s => $(s).value = ''); $('#bdScope').dataset.want = ''; $('#dzSearch').value = ''; dzWant = $('#arClient').value; location.hash = '#settings/danger'; });
-$('#dzKind').addEventListener('change', () => { dzTicked.clear(); ['#bdClient', '#bdRecv', '#bdVendor', '#bdMode'].forEach(s => $(s).value = ''); $('#bdScope').dataset.want = ''; $('#dzSearch').value = ''; renderBulkDelete(); });
-['#bdClient', '#bdRecv', '#bdVendor'].forEach(s => $(s).addEventListener('change', dzRender));
+$('#arDz').addEventListener('click', () => { $('#dzKind').value = 'ar'; dzTicked.clear(); ['#bdRecv', '#bdVendor', '#bdMode', '#bdFrom', '#bdTo'].forEach(s => $(s).value = ''); $('#bdScope').dataset.want = ''; $('#dzSearch').value = ''; dzWant = $('#arClient').value; location.hash = '#settings/danger'; });
+$('#dzKind').addEventListener('change', () => { dzTicked.clear(); ['#bdClient', '#bdRecv', '#bdVendor', '#bdMode', '#bdFrom', '#bdTo'].forEach(s => $(s).value = ''); $('#bdScope').dataset.want = ''; $('#dzSearch').value = ''; renderBulkDelete(); });
+['#bdClient', '#bdRecv', '#bdVendor', '#bdBy', '#bdFrom', '#bdTo'].forEach(s => $(s).addEventListener('change', dzRender));
 $('#bdScope').addEventListener('change', e => { e.target.dataset.want = e.target.value; dzRender(); });
 $('#dzSearch').addEventListener('input', dzRender);
 $('#dzClearTicks').addEventListener('click', () => { dzTicked.clear(); dzRender(); });
 $('#dzView').addEventListener('change', e => {
-  if (e.target.id === 'dzAll') { bulkDeleteRows().slice(0, DZ_MAX).forEach(x => e.target.checked ? dzTicked.add(x.id) : dzTicked.delete(x.id)); dzRender(); }
+  if (e.target.id === 'dzAll') { bulkDeleteRows().forEach(x => e.target.checked ? dzTicked.add(x.id) : dzTicked.delete(x.id)); dzRender(); }
   else if (e.target.classList.contains('dzT')) { const id = e.target.closest('tr').dataset.id; e.target.checked ? dzTicked.add(id) : dzTicked.delete(id); dzRender(); }
 });
 // review: list exactly what will go, warn about what it changes, and ask for DELETE

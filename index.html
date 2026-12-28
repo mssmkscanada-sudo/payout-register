@@ -184,12 +184,12 @@
   section[data-page] { display: none; }
   section[data-page].show { display: block; }
   /* client statement (customer-statement style) */
-  .cs { max-width: 900px; background: #fff; border: 1px solid #e3e6ea; border-radius: 8px; overflow: auto; max-height: var(--arH, 70vh); margin-bottom: 12px; }
+  .cs { background: #fff; border: 1px solid #e3e6ea; border-radius: 8px; overflow: auto; max-height: var(--arH, 70vh); margin-bottom: 12px; }
   @media print { .cs { max-height: none; overflow: visible; } }
   #csFullDlg { position: fixed; inset: 0; width: 100%; max-width: none; height: 100vh; height: 100dvh; max-height: none; margin: 0; padding: 0; border: 0; border-radius: 0; background: #fff; } #csFullDlg[open] { display: flex; flex-direction: column; }
   #csFullDlg .bar { flex: none; display: flex; align-items: center; gap: 8px; padding: 10px 16px; border-bottom: 1px solid var(--line); } #csFullDlg .bar h3 { flex: 1; min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #csFullDlg .bar button { flex: none; }
   #csFullView { flex: 1; min-height: 0; } #csFullView .cs { box-sizing: border-box; height: 100%; max-width: none; max-height: none; margin: 0; padding-bottom: 88px; border: 0; border-radius: 0; } /* the last line clears the calculator button */
-  #csBar { display: block; width: 100%; max-width: 900px; height: 22px; margin: 0 0 6px; padding: 0; border: 0; background: none; -webkit-appearance: none; appearance: none; cursor: pointer; touch-action: none; } #csBar[hidden] { display: none; }
+  #csBar { display: block; width: 100%; height: 22px; margin: 0 0 6px; padding: 0; border: 0; background: none; -webkit-appearance: none; appearance: none; cursor: pointer; touch-action: none; } #csBar[hidden] { display: none; }
   #csBar::-webkit-slider-runnable-track { height: 10px; border-radius: 5px; background: #e3e6ea; } #csBar::-moz-range-track { height: 10px; border-radius: 5px; background: #e3e6ea; }
   #csBar::-webkit-slider-thumb { -webkit-appearance: none; width: 90px; height: 10px; border-radius: 5px; background: #8a94a3; } #csBar::-moz-range-thumb { width: 90px; height: 10px; border: 0; border-radius: 5px; background: #8a94a3; }
   .cs-head { display: flex; justify-content: space-between; gap: 12px; background: #eef2f3; padding: 16px 20px; }
@@ -222,12 +222,12 @@
   .cs td .sub { color: #777; font-size: 12px; }
   .cs tr.bd td { background: #f3f6fb; font-weight: 700; }
   .cs td.bal { white-space: nowrap; }
-  #peWarn { max-width: 900px; background: var(--warnbg); color: var(--warn); border-radius: 8px; padding: 8px 14px; margin-bottom: 10px; font-size: 13.5px; } #peWarn button { color: var(--warn); font-weight: 600; font-size: 13.5px; text-decoration: underline; }
+  #peWarn { background: var(--warnbg); color: var(--warn); border-radius: 8px; padding: 8px 14px; margin-bottom: 10px; font-size: 13.5px; } #peWarn button { color: var(--warn); font-weight: 600; font-size: 13.5px; text-decoration: underline; }
   #csView tr.peGo { cursor: pointer; } #csView tr.peGo:is(:hover, :focus-visible) td { background: #fff4d6 !important; } #csPend tr.peHi td { background: #fff1c2; }
   #rcOut { max-width: 1240px; } #rcOut h3 { margin: 16px 0 6px; font-size: 15px; } #rcOut h3 .note { font-weight: 400; } #rcOut .tablewrap { margin-bottom: 8px; } #rcOut td button { padding: 3px 10px; font-size: 12px; white-space: nowrap; } #rcOut .rcBal { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin: 4px 0 10px; } #rcOut .rcBal > div { border: 1px solid #dde1e5; border-radius: 8px; padding: 8px 12px; background: #fff; } #rcOut .rcBal i { display: block; font-style: normal; font-size: 12px; color: var(--muted); } #rcOut .rcBal b { font-size: 16px; } #rcOut .rcBal > .k { background: #f5f9ff; border-color: #cfe2ff; } #rcOut .rcWarn { background: #fff8e6; border: 1px solid #f1d28a; border-radius: 8px; padding: 8px 12px; margin-bottom: 8px; }
   #cpOut { max-width: 1400px; } #cpOut .cpD { text-align: center; } #cpOut .tablewrap { margin-bottom: 8px; } #cpOut .cpBal { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px; margin: 4px 0 10px; } #cpOut .cpBal > div { border: 1px solid #dde1e5; border-radius: 8px; padding: 8px 12px; background: #fff; } #cpOut .cpBal i { display: block; font-style: normal; font-size: 12px; color: var(--muted); } #cpOut .cpBal b { font-size: 16px; } #cpOut .cpBal > .k { background: #f5f9ff; border-color: #cfe2ff; }
   #csPend { max-width: 1180px; } #csPend .tablewrap { margin-bottom: 12px; } #csPend h3 { margin: 12px 0 6px; font-size: 14px; } #csPend h3 button { margin-left: 8px; } #csPend :is(td, h3) button { padding: 3px 10px; font-size: 12px; white-space: nowrap; } #csPend .peBal { border: 1px solid #cfe2ff; background: #f5f9ff; border-radius: 8px; padding: 10px 14px; margin-bottom: 10px; font-size: 14px; } #csPend .peOut { margin-bottom: 10px; } #csPend input[type="checkbox"] { width: 16px; height: 16px; }
-  #csLog .box { max-width: 900px; border: 1px solid #cfe2ff; background: #f5f9ff; border-radius: 8px; padding: 10px 14px; margin-bottom: 12px; font-size: 14px; }
+  #csLog .box { border: 1px solid #cfe2ff; background: #f5f9ff; border-radius: 8px; padding: 10px 14px; margin-bottom: 12px; font-size: 14px; }
   #csLog .warn { color: var(--bad); font-weight: 600; margin-top: 4px; }
   #csLog table { margin-top: 8px; }
   .cs .sum { display: flex; flex-wrap: wrap; gap: 6px 22px; padding: 12px 20px; border-top: 1px solid #eceff1; font-size: 13px; background: #fafbfb; }

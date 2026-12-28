@@ -229,6 +229,8 @@
   #rcBar { background: var(--bg); padding: 6px 0; margin-bottom: 4px; } #rcTabs { display: flex; flex-wrap: wrap; gap: 6px; } #rcTabs button { display: grid; gap: 1px; text-align: left; padding: 6px 12px; border-radius: 8px; white-space: nowrap; flex: none; } #rcTabs span { font-size: 13px; font-weight: 600; } #rcTabs i { font-style: normal; font-size: 12px; color: var(--muted); } #rcTabs .todo { background: #fff8e6; border-color: #f1d28a; } #rcTabs .nil { opacity: .6; } #rcTabs .on { background: var(--accent); border-color: var(--accent); color: #fff; opacity: 1; } #rcTabs .on i { color: #fff; }
   #rcTick:not([hidden]) { display: flex; align-items: center; gap: 8px; margin-top: 6px; } @media (min-width: 861px) { #rcBar { position: sticky; top: var(--hdH, 54px); z-index: 4; } } @media (max-width: 860px) { #rcTabs { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; } #rcTick:not([hidden]) { position: fixed; left: 0; right: 0; bottom: 0; z-index: 4; margin: 0; padding: 10px 16px; background: #fff; border-top: 1px solid var(--line); } }
   #cpOut { max-width: 1400px; } #cpOut .cpD { text-align: center; } #cpOut .tablewrap { margin-bottom: 8px; } #cpOut .cpBal { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px; margin: 4px 0 10px; } #cpOut .cpBal > div { border: 1px solid #dde1e5; border-radius: 8px; padding: 8px 12px; background: #fff; } #cpOut .cpBal i { display: block; font-style: normal; font-size: 12px; color: var(--muted); } #cpOut .cpBal b { font-size: 16px; } #cpOut .cpBal > .k { background: #f5f9ff; border-color: #cfe2ff; }
+  #amOut { max-width: 1400px; } #amOut input.mono { width: 100%; min-width: 175px; } #amOut input.amI { min-width: 125px; } #amOut input.bad { border-color: var(--bad); } #amOut tr.typed td { background: #f1f9f1; } #amOut input[type="checkbox"] { width: 16px; height: 16px; } #amOut td .link { font-size: 12px; display: block; margin-top: 3px; text-align: left; } #amOut .flag { font-size: 12px; margin: 3px 0 0; }
+  #amBar { background: var(--bg); padding: 6px 0; margin-bottom: 4px; } #amBar > div:not([hidden]) { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; } #amTick { margin-top: 6px; } #amTick input { width: 190px; } @media (min-width: 861px) { #amBar { position: sticky; top: var(--hdH, 54px); z-index: 4; } }
   #csPend { max-width: 1180px; } #csPend .tablewrap { margin-bottom: 12px; } #csPend h3 { margin: 12px 0 6px; font-size: 14px; } #csPend h3 button { margin-left: 8px; } #csPend :is(td, h3) button { padding: 3px 10px; font-size: 12px; white-space: nowrap; } #csPend .peBal { border: 1px solid #cfe2ff; background: #f5f9ff; border-radius: 8px; padding: 10px 14px; margin-bottom: 10px; font-size: 14px; } #csPend .peOut { margin-bottom: 10px; } #csPend input[type="checkbox"] { width: 16px; height: 16px; }
   #csLog .box { border: 1px solid #cfe2ff; background: #f5f9ff; border-radius: 8px; padding: 10px 14px; margin-bottom: 12px; font-size: 14px; }
   #csLog .warn { color: var(--bad); font-weight: 600; margin-top: 4px; }
@@ -362,7 +364,7 @@
   /* client lists light blue, vendor lists light orange; a little stronger once one is chosen. vTint: a list that is showing vendors just now */
   :is(#fClient, #assignClient, #arClient, #csClient, #plParty, #clClient, #dbClient, #nxClient, #rpClientF, #rpClNowC, #bdClient, #upClient, #neClient, #mnParty, #mnBy) { background-color: #edf4ff; border-color: #c3d6f8; }
   :is(#fClient, #assignClient, #arClient, #csClient, #plParty, #clClient, #dbClient, #nxClient, #rpClientF, #rpClNowC, #bdClient, #upClient, #neClient, #mnParty, #mnBy):has(option:checked:not([value=""])) { background-color: #d5e4ff; border-color: #9dbcf2; }
-  .hk { text-decoration: underline; text-underline-offset: 2px; pointer-events: none; } /* the letter of its shortcut: Alt+O, Alt+R */
+  .hk { text-decoration: underline; text-underline-offset: 2px; pointer-events: none; } /* the letter of its shortcut: Alt+O, Alt+R, Alt+S */
   select.subHi { background-color: #fff1b8; border-color: #e0a800; box-shadow: 0 0 0 3px #ffe08a; font-weight: 600; } /* opened from a statement: the sub-client to check */
   :is(#fVendor, #assignVendor, #rpVendor, #bdVendor, #neVendor, #arBy, #dTo, #doneDlg .pVen, select.vTint:is(#csClient, #plParty, #mnParty, #mnBy)) { background-color: #fff4e8; border-color: #f3d2ab; }
   :is(#fVendor, #assignVendor, #rpVendor, #bdVendor, #neVendor, #arBy, #dTo, #doneDlg .pVen, select.vTint:is(#csClient, #plParty, #mnParty, #mnBy)):has(option:checked:not([value=""])) { background-color: #ffe2c2; border-color: #ecb477; }
@@ -926,7 +928,7 @@
   <section data-page="reports">
     <div class="toolbar arBar" id="rpTop" style="margin-top:4px">
       <h2 style="margin:0 8px 0 0">Reports</h2>
-      <div class="seg pgTabs" id="rpTabs"><button data-t="cs">Statements</button><button data-t="si">Recorded statements</button><button data-t="cp">Client pending</button><button data-t="rc">Reconcile</button><button data-t="cr">Currency report</button><button data-t="pl">Profit &amp; Loss</button></div>
+      <div class="seg pgTabs" id="rpTabs"><button data-t="cs">Statements</button><button data-t="si">Recorded statements</button><button data-t="cp">Client pending</button><button data-t="am">Account no. missing</button><button data-t="rc">Reconcile</button><button data-t="cr">Currency report</button><button data-t="pl">Profit &amp; Loss</button></div>
       <span class="grow"></span>
       <button id="rpMake2" class="primary" style="white-space:nowrap" title="The report is listed in Settings → Report files" aria-label="Make report">+ <span class="rpMk">Make </span>report…</button>
       <button id="rpHelpBtn" title="What this tab shows" aria-label="Help" aria-expanded="false" aria-controls="rpHelp">?</button>
@@ -940,6 +942,7 @@
       <div data-h="si">Every statement recorded as sent, newest first. <b>Open</b> shows it again exactly as issued on the Statements tab; <b>PDF</b> downloads it again.</div>
       <div data-h="rc">Choose a client and a month to reconcile their account: the balance at the start and end of the month, and every entry of that month in one place – work still to be paid, payments without a UTR, paid entries (Accounts Payable), receipts to verify and verified (Accounts Receivable), and money paid back. The buttons above the list show one part on its own; yellow ones still need work. PDF, Excel and CSV always hold the whole month. Click <b>Open</b> on a line to finish it, <b>Edit</b> to change it, or tick several lines and click <b>Edit ticked…</b>. INTERNAL – shows vendors and commission.</div>
       <div data-h="cp">One client, of any date, in two lists. <b>Still to be paid</b>: entries not transferred yet (Pending, Part paid, Returned). <b>Paid out, payment due from client</b>: payments already made that the client’s verified receipts do not cover yet, oldest settled first. PDF, Excel and CSV hold the list that is open. <b>Client copy</b> can be sent to the client – no vendor names. <b>My copy</b> also shows the vendor and is marked INTERNAL.</div>
+      <div data-h="am">Every bank transfer entry saved without an account number. Type the numbers in the list, or <b>Paste many…</b> from Excel, then click <b>Save</b>: the Cash Book password is asked once for all of them. Tick several lines to put one number on all of them. Cancelled and reassigned entries, UPI and cash are not listed. The files have no vendor names, so a client can fill in the numbers and send them back.</div>
       <div data-h="cr">Every client in ₹ and in each currency they deal in, for the dates chosen here. Each payment is at its own rate. INTERNAL – not for clients or vendors.</div>
       <div data-h="pl">You act as an agent: money paid out for clients is not income. Income is the commission earned (on payouts and collections) and the rate difference; the cost is the commission to vendors. Click a client or vendor in the summary to see them on their own. INTERNAL.</div>
     </div>
@@ -1014,6 +1017,21 @@
       <div id="cpOut"></div>
     </div>
 
+    <div data-rpt="am">
+      <div class="toolbar arBar oneLine">
+        <select id="amWho" title="Client" aria-label="Client" autocomplete="off"></select>
+        <div class="seg pgTabs" id="amTabs" role="group" aria-label="Which entries"><button data-t="">All</button><button data-t="op">Still to be paid</button><button data-t="pd">Paid</button></div>
+        <span class="grow"></span>
+        <button id="amPdf">PDF</button>
+        <details class="fMenu"><summary>Files <span aria-hidden="true">▾</span></summary><div><div class="arDl"><button id="amXlsx">Excel</button><button id="amCsv">CSV</button></div></div></details>
+      </div>
+      <div id="amBar">
+        <div><button type="button" id="amPaste">Paste many…</button><button type="button" id="amSave" class="primary" disabled>Save</button><button type="button" id="amClear" hidden>Clear typed</button><span class="note" id="amNote"></span></div>
+        <div id="amTick" hidden><b id="amTickN"></b><input id="amTickA" class="mono" inputmode="numeric" autocomplete="off" placeholder="Account number" aria-label="Account number for all ticked"><input id="amTickI" class="mono" autocomplete="off" placeholder="IFSC" aria-label="IFSC for all ticked"><button type="button" id="amTickGo">Put on ticked</button></div>
+      </div>
+      <div id="amOut"></div>
+    </div>
+
     <div data-rpt="cr">
       <div class="toolbar arBar oneLine">
         <select id="crCur" title="Currency"></select>
@@ -1052,6 +1070,14 @@
   </section>
 
 <!-- Reports: make a pending report or a client report -->
+<dialog id="amDlg" style="max-width:620px">
+  <h3>Paste many account numbers</h3>
+  <p class="note" style="margin:4px 0 8px">Copy the cells in Excel and paste them here, one entry on each line.<br><b>With the order number or name in the line:</b> each number goes to that entry.<br><b>Only account numbers (and IFSC):</b> they fill the list from the top, in the order shown. An empty line skips an entry.</p>
+  <textarea id="amTxt" class="mono" rows="10" style="width:100%" spellcheck="false" aria-label="Account numbers to paste"></textarea>
+  <p class="note" style="margin:6px 0 0">Nothing is saved yet: check the list, then click Save.</p>
+  <div class="actions"><button id="amDlgX">Cancel</button><button id="amDlgGo" class="primary">Fill the list</button></div>
+</dialog>
+
 <dialog id="rpMakeDlg" style="max-width:520px">
   <h3>Make a report</h3>
   <div class="card" style="margin:0 0 12px">
@@ -3704,7 +3730,7 @@ function tsSync() {
     `<div class="tsSum"><h3>Summary</h3>${rows.length ? `<dl>${rows.map(([l, v]) => `<dt>${l}</dt><dd>${esc(v)}</dd>`).join('')}</dl>` : '<p class="note" style="margin:0">Nothing chosen yet.</p>'}
     ${open.length ? `<div class="tsMiss">Still to fill: <b>${open.map(tsName).join(', ')}</b></div>` : ''}
     <p class="note" style="margin:10px 0 0">${where}</p>
-    <button type="button" class="ok tsGo" data-a="save">${pr ? 'Try it (not saved)' : 'Save'}</button>
+    <button type="button" class="ok tsGo" data-a="save" title="Alt+S">${pr ? 'Try it (not saved)' : '<u class="hk">S</u>ave'}</button>
     <div class="tsLinks"><button type="button" class="link" data-a="reset">Clear form</button><label class="tsKeep"><input type="checkbox" id="tsKeep"${tsKeepC ? ' checked' : ''}> Keep client for next</label></div></div>`;
 }
 // the cursor goes to the first part still open (or to Save when all is filled)
@@ -3821,10 +3847,11 @@ const HELP = [
   ['payable', 'See it in Accounts Payable and the Ledger', '#payable', ['Paid work is now in <b>Accounts Payable</b>, with your commission, the vendor’s commission and your margin.', 'A payment without a UTR or remarks shows <b>No UTR</b> and is not counted until you add one.', 'The <b>Ledger</b> holds every closed entry.']],
   ['receipt', 'Enter the money received from the client', '#receivable', ['Click <b>+ Receipt from client</b>. Under <b>Received by</b>, choose <b>Bank</b>, <b>Client</b> or <b>Vendor</b>, fill in the amount and save. In <b>Received from</b> you can type the name of the person who paid; it shows in the reports.', 'Check it in your bank, then click <b>Verify</b>. It counts only after that.', 'It then settles the client’s oldest payments first.']],
   ['vpay', 'Enter the payment to the vendor', '#accounts', ['In Accounts, click <b>+ Payment to / from vendor</b> and choose the vendor.', 'Fill in the amount, the date and the reference, then save.', 'What you owe the vendor goes down at once.']],
-  ['statement', 'Make the client or vendor statement', '#reports', ['In Reports, choose <b>Client</b> or <b>Vendor</b>, then the name.', 'Choose the dates. <b>Since last statement</b> starts where the last one ended and brings its balance down.', 'Click <b>Full screen</b> to check it on the whole screen. Something missing? <b>Alt+R</b> opens a receipt and <b>Alt+O</b> an order, for the client or vendor shown. These keys work on every page.', 'If all is okay, click <b>PDF</b> or <b>WhatsApp</b>. The app then asks whether to record it as sent.']],
+  ['statement', 'Make the client or vendor statement', '#reports', ['In Reports, choose <b>Client</b> or <b>Vendor</b>, then the name.', 'Choose the dates. <b>Since last statement</b> starts where the last one ended and brings its balance down.', 'Click <b>Full screen</b> to check it on the whole screen. Something missing? <b>Alt+R</b> opens a receipt and <b>Alt+O</b> an order, for the client or vendor shown. These keys work on every page, and <b>Alt+S</b> saves.', 'If all is okay, click <b>PDF</b> or <b>WhatsApp</b>. The app then asks whether to record it as sent.']],
   ['report', 'Make a report and find it again', '#settings/files', ['Click <b>+ Make report…</b> and choose a pending report or a client report.', 'It is saved in <b>Settings → Report files</b>, where you can download it, open it or send it.', 'Client reports never show vendors, commission or margin.']],
 ];
 const HELP_Q = [
+  ['How do I find entries without an account number and fill them in?', ['In <a href="#reports">Reports</a>, open <b>Account no. missing</b>. Type the number (and IFSC) beside each entry; Enter goes to the next one. Then click <b>Save</b> or press <b>Alt+S</b>.', 'Many at once: click <b>Paste many…</b> and paste the cells from Excel. If the lines have the order number or name, each number goes to that entry. To put one number on several entries, tick them.', 'To ask the client for the numbers, choose the client and send the <b>Excel</b> file from <b>Files</b>. When it comes back filled in, copy its rows and paste them in <b>Paste many…</b>.']],
   ['How do I make a detailed pending report of one client?', ['In <a href="#reports">Reports</a>, open <b>Client pending</b> and choose the client. Click <b>Still to be paid</b> for the entries not transferred yet, or <b>Paid out, payment due from client</b> for the payments the client still has to pay you for. Each shows the days pending and the total.', 'Choose <b>Client copy</b> to send it to the client (no vendor names), or <b>My copy</b> to see the vendor too. Then click <b>PDF</b>, or <b>Files</b> for Excel and CSV.']],
   ['Why is there no commission on an entry?', ['The client has no commission set, or the file had none. Click <b>not set</b> under Comm earned to add it.', 'In a file, use a <b>Commission %</b> column, or write 0.5% in the Rate column.', 'An entry with a currency rate (CAD, USD…) has no commission %: your earning is in the rate.']],
   ['Why does the app say “no commission set”?', ['It lists clients who have entries but no commission. Click <b>Set commission</b> and type the %.', 'If you don’t charge a client, choose <b>No commission needed</b> and the alert stops for them.', 'Setting the % there does not change paid entries. Use the button in the last column to add it to them.']],
@@ -5573,7 +5600,7 @@ function exportReport(p, kind) {
   }
   p.downloadedAt = new Date().toISOString(); save(); renderFiles();
 }
-function renderReports() { renderStatement(); renderSiList(); renderCliPend(); renderRecon(); renderPL(); renderFiles(); rpShow(); } // the files too: their list of clients is also used by + Make report…
+function renderReports() { renderStatement(); renderSiList(); renderCliPend(); renderAcMiss(); renderRecon(); renderPL(); renderFiles(); rpShow(); } // the files too: their list of clients is also used by + Make report…
 // Settings → Report files
 function renderFiles() {
   const fv = $('#rpVendor').value, fd = $('#rpDate').value;
@@ -6127,9 +6154,124 @@ $('#reSave').addEventListener('click', async () => {
   save(); $('#reDlg').close(); renderAll(); if (rpTab === 'rc') renderRecon();
   toast(`${all.length} receipt${all.length === 1 ? '' : 's'} changed – ${what.join(' · ')}`);
 });
+// ----- Reports → Account no. missing: bank transfers saved without an account number, filled in one by one, by pasting many, or one number on all ticked -----
+// what is typed stays here (by entry id) until it is saved, so a redraw or an online update never loses it
+const amTyped = new Map(), amTicks = new Set();
+let amShown = [];
+const AM_AC = /^\d{6,18}$/, AM_IF = /^[A-Z]{4}0[A-Z0-9]{6}$/, amClean = t => String(t ?? '').replace(/[\s'’-]/g, ''), amIfsc = t => amClean(t).toUpperCase(), amKey = t => String(t ?? '').trim().replace(/\s+/g, ' ').toLowerCase();
+const amMiss = r => payModeOf(r) === 'bank' && !String(r.accountNumber ?? '').trim() && !['cancelled', 'xfer'].includes(statusOf(r));
+const amRow = id => { const r = data.find(x => x.id === id); return r && amMiss(r) ? r : null; };
+const amAmt = r => { const K = coOf(r.client), q = K ? coEnQ(r, r.amount) : null; return q == null ? [r2(r.amount), 'INR'] : [q, K]; };
+// '' = fine; a line with a wrong number is not saved
+function amBad(r, d) { return !AM_AC.test(amClean(d.a)) ? 'Account number should be 6–18 digits' : amIfsc(d.i) && amIfsc(d.i) !== (r.ifsc || '') && !AM_IF.test(amIfsc(d.i)) ? 'IFSC looks wrong (e.g. SBIN0001234)' : ''; }
+function amSay(r, d) {
+  if (!d || !amClean(d.a)) return d && amIfsc(d.i) !== (r.ifsc || '') ? '<div class="flag">Type the account number too</div>' : '';
+  const bad = amBad(r, d); if (bad) return `<div class="flag">${bad}</div>`;
+  const a = amClean(d.a); return data.some(o => o.id !== r.id && isOpen(o) && isOpen(r) && o.accountNumber === a && o.amount === r.amount) ? '<div class="flag">Same account and amount is already pending</div>' : !amIfsc(d.i) ? '<div class="note">IFSC still blank</div>' : '';
+}
+// accounts this client's people of the same name were paid in before, latest first
+function amKnown() {
+  const m = new Map();
+  data.forEach(r => { const a = String(r.accountNumber || ''); if (payModeOf(r) !== 'bank' || !AM_AC.test(a) || !r.name) return;
+    const k = r.client + '|' + amKey(r.name), L = m.get(k) || m.set(k, new Map()).get(k), day = receivedDay(r) || '', x = L.get(a); if (!x || day >= x.day) L.set(a, { a, i: r.ifsc || x?.i || '', day }); });
+  return r => [...(m.get(r.client + '|' + amKey(r.name))?.values() || [])].sort((x, y) => y.day.localeCompare(x.day)).slice(0, 2);
+}
+function renderAcMiss() {
+  const all = data.filter(amMiss), n = {}, want = $('#amWho').value, el = document.activeElement, was = el?.closest?.('#amOut') && el.dataset.k ? { id: el.closest('tr').dataset.id, k: el.dataset.k, s: el.selectionStart, e: el.selectionEnd } : null;
+  const ids = new Set(all.map(r => r.id)); [...amTyped.keys()].forEach(id => ids.has(id) || amTyped.delete(id)); [...amTicks].forEach(id => ids.has(id) || amTicks.delete(id));
+  all.forEach(r => { n[r.client] = (n[r.client] || 0) + 1; });
+  const cs = Object.keys(n).sort(); if (want && !n[want]) cs.push(want);
+  $('#amWho').innerHTML = `<option value="">All clients (${all.length})</option>` + cs.map(c => `<option value="${esc(c)}">${esc(c)} (${n[c] || 0})</option>`).join(''); $('#amWho').value = want;
+  document.querySelector('#rpTabs [data-t="am"]').textContent = 'Account no. missing' + (all.length ? ` (${all.length})` : '');
+  const mine = all.filter(r => !want || r.client === want), k = settings.amTab || '', by = { '': mine, op: mine.filter(isOpen), pd: mine.filter(r => !isOpen(r)) }, L = amShown = forExport(by[k] || mine), known = amKnown();
+  document.querySelectorAll('#amTabs button').forEach(b => { const me = b.dataset.t === k; b.classList.toggle('on', me); b.setAttribute('aria-pressed', me); b.textContent = `${{ '': 'All', op: 'Still to be paid', pd: 'Paid' }[b.dataset.t]} (${by[b.dataset.t].length})`; });
+  $('#amBar').style.display = L.length || amTyped.size ? '' : 'none';
+  $('#amOut').innerHTML = !L.length ? '<div class="empty" style="display:block">No account numbers missing here.</div>' : `<div class="tablewrap"><table><thead><tr><th><input type="checkbox" id="amAll" aria-label="Tick all shown"></th><th>Received on</th>${want ? '' : '<th>Client</th>'}<th>Order no.</th><th>Name</th><th class="num">Amount</th><th>Status</th><th>Account number</th><th>IFSC</th></tr></thead>
+    <tbody>${L.map(r => { const d = amTyped.get(r.id), S = STATUS[statusOf(r)]; return `<tr data-id="${esc(r.id)}"${d && amClean(d.a) ? ' class="typed"' : ''}><td><input type="checkbox" class="amT" aria-label="Tick ${esc(r.name)}"${amTicks.has(r.id) ? ' checked' : ''}></td><td style="white-space:nowrap">${dowTag(receivedDay(r))}${esc(ymdToDmy(receivedDay(r)))}</td>${want ? '' : `<td>${esc(r.client)}${r.subClient ? `<div class="note">${esc(r.subClient)}</div>` : ''}</td>`}<td>${esc(r.orderNumber || '')}</td><td>${esc(r.name || '')}${want && r.subClient ? `<div class="note">${esc(r.subClient)}</div>` : ''}</td><td class="num">${esc(cpAmt(amAmt(r)))}</td><td><span class="pill ${S.cls}">${S.label}</span></td>
+      <td><input class="mono" data-k="a" inputmode="numeric" autocomplete="off" aria-label="Account number of ${esc(r.name)}" value="${esc(d?.a ?? '')}"><div class="amMsg">${amSay(r, d)}</div>${known(r).map(x => `<button type="button" class="link amUse" data-a="${esc(x.a)}" data-i="${esc(x.i)}" title="Paid to this account before">Use ${esc(x.a)}${x.i ? ' · ' + esc(x.i) : ''}</button>`).join('')}</td><td><input class="mono amI" data-k="i" autocomplete="off" aria-label="IFSC of ${esc(r.name)}" value="${esc(d?.i ?? r.ifsc ?? '')}"></td></tr>`; }).join('')}</tbody>
+    <tfoot><tr class="total"><td colspan="${want ? 4 : 5}">Total – ${cpN(L.length)}</td><td class="num">${esc(cpTotTxt(L.map(r => ({ v: amAmt(r) })), 'v'))}</td><td colspan="3"></td></tr></tfoot></table></div>`;
+  if (was) { const x = [...$('#amOut').querySelectorAll('tbody tr')].find(tr => tr.dataset.id === was.id)?.querySelector(`[data-k="${was.k}"]`); if (x) { x.focus({ preventScroll: true }); x.setSelectionRange(was.s, was.e); } }
+  amSync();
+}
+const amTrs = () => [...$('#amOut').querySelectorAll('tbody tr')].filter(tr => tr.style.display !== 'none'); // the search hides lines
+function amSync() {
+  const T = [...amTyped].map(([id, d]) => [amRow(id), d]).filter(([r, d]) => r && amClean(d.a)), bad = T.filter(([r, d]) => amBad(r, d)).length, ok = T.length - bad, on = new Set(amShown.map(r => r.id)), off = T.filter(([r]) => !on.has(r.id)).length;
+  $('#amSave').disabled = !ok; $('#amSave').textContent = ok ? `Save ${ok} account number${ok === 1 ? '' : 's'}` : 'Save'; $('#amClear').hidden = !amTyped.size;
+  $('#amNote').textContent = [bad && `${bad} to correct`, off && `${off} typed in another list`].filter(Boolean).join(' · ') || (T.length ? 'Not saved yet' : 'Type the numbers in the list, or paste many from Excel.');
+  $('#amTick').hidden = !amTicks.size; $('#amTickN').textContent = `${amTicks.size} ticked`; const v = amTrs(), a = $('#amAll'); if (a) a.checked = !!v.length && v.every(tr => amTicks.has(tr.dataset.id));
+}
+function amPut(r, a, i) { amTyped.set(r.id, { a: amClean(a), i: amIfsc(i) || amTyped.get(r.id)?.i || r.ifsc || '' }); }
+// pasted cells: by order number (or name) when the lines have one, else down the list from the line given
+function amFill(txt, from = 0) {
+  const lines = txt.replace(/\r/g, '').replace(/\n+$/, '').split('\n').map(l => l.split('\t').map(c => c.trim())), rows = amTrs().map(tr => amRow(tr.dataset.id)).filter(Boolean);
+  const idx = f => { const m = new Map(); rows.forEach(r => { const k = amKey(f(r)); if (k) m.set(k, [...(m.get(k) || []), r]); }); return m; }, O = idx(r => r.orderNumber), N = idx(r => r.name);
+  const acs = (c, r) => [...new Set(c.filter(x => { const t = x.replace(/[\s'’]/g, ''); return AM_AC.test(t) && !(r && (amKey(x) === amKey(r.orderNumber) || +t === +r.amount)); }).map(amClean))], ifs = c => c.map(amIfsc).find(x => AM_IF.test(x)) || '';
+  const hits = c => { const o = c.flatMap(x => O.get(amKey(x)) || []), nm = c.flatMap(x => N.get(amKey(x)) || []); return [...new Set(o.length > 1 && nm.length ? o.filter(r => nm.includes(r)) : o.length ? o : nm)]; };
+  const keyed = lines.some(c => c.length > 1 && hits(c).length); let put = 0; const miss = [];
+  if (keyed) lines.forEach((c, i) => { const h = hits(c), r = h.length === 1 ? h[0] : null, a = acs(c, r); if (r && a.length === 1) { amPut(r, a[0], ifs(c)); put++; } else if (a.length) miss.push(i + 1); });
+  else lines.forEach((c, i) => { if (!c.some(Boolean)) return; const r = rows[from + i], a = acs(c); if (!r || a.length > 1) return miss.push(i + 1); amPut(r, a[0] || c.find(Boolean), ifs(c)); put++; }); // a wrong number is shown in its box, to correct
+  renderAcMiss();
+  toast(`${put} filled in – check them, then click Save` + (miss.length ? ` · ${miss.length} line${miss.length === 1 ? '' : 's'} not used (line ${miss.slice(0, 5).join(', ')}${miss.length > 5 ? '…' : ''})` : ''));
+  return put;
+}
+$('#amOut').addEventListener('input', e => {
+  const k = e.target.dataset.k, tr = e.target.closest('tr'), r = k && amRow(tr.dataset.id); if (!r) return;
+  const d = { a: tr.querySelector('[data-k="a"]').value, i: tr.querySelector('[data-k="i"]').value };
+  if (!amClean(d.a) && amIfsc(d.i) === (r.ifsc || '')) amTyped.delete(r.id); else amTyped.set(r.id, d);
+  tr.classList.toggle('typed', !!amClean(d.a)); tr.querySelector('.amMsg').innerHTML = ''; amSync(); // the check is shown when the box is left
+});
+$('#amOut').addEventListener('change', e => {
+  if (e.target.id === 'amAll') amTrs().forEach(tr => { amTicks[e.target.checked ? 'add' : 'delete'](tr.dataset.id); tr.querySelector('.amT').checked = e.target.checked; });
+  const tr = e.target.closest('tbody tr');
+  if (e.target.classList.contains('amT')) amTicks[e.target.checked ? 'add' : 'delete'](tr.dataset.id);
+  else if (e.target.dataset.k) { const r = amRow(tr.dataset.id); if (r) tr.querySelector('.amMsg').innerHTML = amSay(r, amTyped.get(r.id)); }
+  amSync();
+});
+$('#amOut').addEventListener('keydown', e => {
+  const k = e.target.dataset.k, d = { Enter: 1, ArrowDown: 1, ArrowUp: -1 }[e.key]; if (!k || !d) return; e.preventDefault();
+  const L = amTrs(), x = L[L.indexOf(e.target.closest('tr')) + d]; if (x) { const b = x.querySelector(`[data-k="${k}"]`); b.focus(); b.select(); } else if (e.key === 'Enter') $('#amSave').focus();
+});
+$('#amOut').addEventListener('paste', e => {
+  const t = e.clipboardData?.getData('text') || ''; if (e.target.dataset.k !== 'a' || !/[\t\n]/.test(t.trim())) return;
+  e.preventDefault(); amFill(t, amTrs().indexOf(e.target.closest('tr')));
+});
+$('#amOut').addEventListener('click', e => { const b = e.target.closest('.amUse'), r = b && amRow(b.closest('tr').dataset.id); if (r) { amPut(r, b.dataset.a, b.dataset.i); renderAcMiss(); } });
+$('#amTickGo').addEventListener('click', () => {
+  const a = amClean($('#amTickA').value), i = amIfsc($('#amTickI').value); if (!AM_AC.test(a)) { $('#amTickA').focus(); return toast('Account number should be 6–18 digits'); }
+  if (i && !AM_IF.test(i)) { $('#amTickI').focus(); return toast('IFSC looks wrong (e.g. SBIN0001234)'); }
+  const R = [...amTicks].map(amRow).filter(Boolean); R.forEach(r => amPut(r, a, i)); amTicks.clear(); $('#amTickA').value = $('#amTickI').value = ''; renderAcMiss(); toast(`Put on ${cpN(R.length)} – click Save`);
+});
+$('#amPaste').addEventListener('click', () => { $('#amTxt').value = ''; $('#amDlg').showModal(); $('#amTxt').focus(); });
+$('#amDlgX').addEventListener('click', () => $('#amDlg').close());
+$('#amDlgGo').addEventListener('click', () => { if (!$('#amTxt').value.trim()) return toast('Paste the account numbers first'); if (amFill($('#amTxt').value)) $('#amDlg').close(); });
+$('#amClear').addEventListener('click', () => { if (!confirm('Clear the numbers typed here? They are not saved.')) return; amTyped.clear(); renderAcMiss(); });
+$('#amSave').addEventListener('click', async () => {
+  const go = () => [...amTyped].map(([id, d]) => [amRow(id), d]).filter(([r, d]) => r && amClean(d.a) && !amBad(r, d)), n = go().length; if (!n) return;
+  if (!(await cbPwOk(`save ${n} account number${n === 1 ? '' : 's'}`))) return; // a saved entry: password before anything changes
+  const L = go(), on = new Date().toISOString(); // looked up again: an online update may have come in meanwhile
+  L.forEach(([r, d]) => {
+    const nv = { accountNumber: amClean(d.a) }, i = amIfsc(d.i); if (i && i !== (r.ifsc || '')) { nv.ifsc = i; if (r.bankName) nv.bankName = ''; }
+    (r.edits ||= []).push({ on, by: settings.me || '', changes: Object.entries(nv).map(([f, to]) => ({ f, from: String(r[f] ?? ''), to: to || '(from IFSC)' })), from: 'Account no. missing' });
+    Object.assign(r, nv); if (!r.bankName) delete r.bankName; amTyped.delete(r.id); amTicks.delete(r.id);
+  });
+  buildBanks(); save(); renderAll();
+  const left = data.filter(amMiss).length; toast(`${L.length} account number${L.length === 1 ? '' : 's'} saved` + (left ? ` · ${left} still missing` : ' · none missing now'));
+});
+$('#amWho').addEventListener('change', () => { amTicks.clear(); renderAcMiss(); });
+$('#amTabs').addEventListener('click', e => { const t = e.target.closest('button')?.dataset.t; if (t !== undefined) { settings.amTab = t; amTicks.clear(); save(); renderAcMiss(); } });
+// the list to send to the client: no vendor names, empty boxes for the account number and IFSC
+function amList() {
+  const L = amShown, c = $('#amWho').value, A = L.map(amAmt), one = new Set(A.map(a => a[1])).size === 1 ? A[0][1] : '', num = a => one ? pdfNum(a[0]) : cpAmt(a).replace(/₹/g, 'Rs. '), row = (a, w, b) => [...a, ...(c ? [] : [w]), ...b], days = L.map(receivedDay).filter(Boolean).sort(), o = c ? 0 : 1;
+  return { title: 'Account numbers missing' + (c ? '' : ' - INTERNAL (not for clients or vendors)'), client: c, from: days[0] || '', to: todayISO(), right: [4 + o], text: [6 + o, 7 + o],
+    file: exportName(c, '', todayISO(), 'Account Numbers Missing') + (c ? ' (client copy)' : ' (INTERNAL)'), notes: [`Total entries: ${L.length}`],
+    head: row(['No.', 'Received on'], 'Client', ['Order no.', 'Name', `Amount${one ? ' ' + (one === 'INR' ? 'Rs.' : one) : ''}`, 'Status', 'Account number', 'IFSC']),
+    body: L.map((r, i) => row([i + 1, ymdToDmy(receivedDay(r))], r.client, [r.orderNumber || '', r.name || '', num(A[i]), STATUS[statusOf(r)].label, '', r.ifsc || ''])),
+    foot: row(['', ''], '', ['', `Total - ${cpN(L.length)}`, one ? pdfNum(A.reduce((t, a) => t + a[0], 0)) : cpTotTxt(A.map(v => ({ v })), 'v').replace(/₹/g, 'Rs. '), '', '', '']) };
+}
+['pdf', 'xlsx', 'csv'].forEach(k => $(`#am${k[0].toUpperCase()}${k.slice(1)}`).addEventListener('click', () => amShown.length ? exportAs(k, amList()) : toast('No account numbers missing here')));
 // ----- Reports: one search box for every tab. Lines that do not match are hidden on the screen only; PDF, Excel, CSV and messages keep everything -----
-const RP_BOX = { cs: ['#csView', '#csPend'], si: ['#siOut'], cp: ['#cpOut'], rc: ['#rcOut'], cr: ['#crWrap'], pl: ['#plOut'] }, RP_DRAW = { cs: 'renderStatement', si: 'renderSiList', cp: 'renderCliPend', rc: 'renderRecon', cr: 'renderCurReport', pl: 'renderPL' };
-function rpRender() { ({ cs: renderStatement, si: renderSiList, cp: renderCliPend, rc: renderRecon, cr: renderCurReport, pl: renderPL })[rpTab](); }
+const RP_BOX = { cs: ['#csView', '#csPend'], si: ['#siOut'], cp: ['#cpOut'], am: ['#amOut'], rc: ['#rcOut'], cr: ['#crWrap'], pl: ['#plOut'] }, RP_DRAW = { cs: 'renderStatement', si: 'renderSiList', cp: 'renderCliPend', am: 'renderAcMiss', rc: 'renderRecon', cr: 'renderCurReport', pl: 'renderPL' };
+function rpRender() { ({ cs: renderStatement, si: renderSiList, cp: renderCliPend, am: renderAcMiss, rc: renderRecon, cr: renderCurReport, pl: renderPL })[rpTab](); }
 function rpFilter() {
   const q = $('#rptSearch').value, S = srch(q); $('#rptSrch .srchX').hidden = !q;
   let n = 0, all = 0;
@@ -6778,6 +6920,21 @@ addEventListener('keydown', e => {
   if (c) return o ? csNewOrder(c, false, '') : csNewReceipt(c, false, '');
   const b = (o ? ['#rcOrd'] : ['#rcRec', '#arAdd', '#bpIn']).find(on);
   if (b && (b[1] !== 'r' || rcLast)) $(b).click(); else if (o) openNewEntry(); else openMoney('in');
+}, true);
+// Alt+S = the Save button of the window open on top, else of the page shown: the same as clicking it (checks and password too)
+const SV_BTN = ['#neSave', '#mnSave', '#rtSave', '#bkSave', '#beSave', '#reSave', '#utrSave', '#ncSave', '#cpSave', '#dSave', '#amSave', '#cbSave', '#ivSave', '#cbsSave'], SV_ALL = [...SV_BTN, '.tsGo'].join(', ');
+function svMark(b) { const t = b.firstChild; if (t?.nodeType !== 3 || !t.data.startsWith('Save')) return; const u = document.createElement('u'); u.className = 'hk'; u.textContent = 'S'; t.data = t.data.slice(1); b.prepend(u); }
+SV_BTN.forEach(s => { const b = $(s); b.title ||= 'Alt+S'; svMark(b); new MutationObserver(() => svMark(b)).observe(b, { childList: true }); }); // the text of some changes: "Save changes", "Save 5 account numbers"
+addEventListener('keydown', e => {
+  if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.code !== 'KeyS' || $('#cloudGate')) return;
+  e.preventDefault(); e.stopImmediatePropagation();
+  if (e.repeat || $('#pwIn')) return; // the password is being asked already
+  const box = [...document.querySelectorAll('dialog[open]')].pop() || document, el = document.activeElement, find = () => [...box.querySelectorAll(SV_ALL)].find(b => b.offsetParent);
+  if (!find()) return;
+  if (el && el !== document.body) el.blur(); // the box being typed in is finished first, as with a click
+  const b = find(); if (!b) return;
+  if (b.disabled) toast('Nothing to save yet'); else b.click();
+  if (document.activeElement === document.body && el?.isConnected && el.offsetParent) el.focus(); // not saved: carry on typing there
 }, true);
 $('#csAdd').addEventListener('click', e => { const a = e.target.dataset.a; if (a === 'o') csNewOrder(); else if (a === 'r') csNewReceipt(); });
 $('#csShow').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.p) { if (!peOn) peShow(''); } else { peOn = false; peHi = ''; renderStatement(); } });
@@ -7775,6 +7932,7 @@ function excelList(s) {
   const ws = XLSX.utils.aoa_to_sheet(aoa);
   ws['!cols'] = s.head.map((h, i) => ({ wch: Math.min(42, Math.max(6, ...table.map(r => String(r[i] ?? '').length)) + 2) }));
   (s.center || []).forEach(c => table.forEach((_, r) => { const x = ws[XLSX.utils.encode_cell({ r, c })]; if (x) x.s = { ...x.s, alignment: { horizontal: 'center' } }; }));
+  (s.text || []).forEach(c => s.body.forEach((_, i) => { const k = XLSX.utils.encode_cell({ r: i + 1, c }); ws[k] = { t: 's', v: String(s.body[i][c] ?? ''), z: '@', s: { numFmt: '@' } }; })); // Text cells: every digit typed there later is kept
   const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, s.title.replace(/[\\/?*[\]:]/g, '').slice(0, 31));
   saveXlsx(wb, s.file + '.xlsx');
 }

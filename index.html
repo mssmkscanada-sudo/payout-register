@@ -458,8 +458,8 @@
 </header>
 
 <div id="utrRemind" class="remind" style="display:none">
-  <span id="rmTxt">⚠ <span id="utrTxt" title="Paid entries without a UTR or remarks. They are listed in Accounts Payable as “No UTR” but not counted until you add one."><b id="utrCount"></b><span class="note" id="utrOldest"></span></span><span id="dfText"></span><span id="drText"></span><span id="ncText"></span></span>
-  <button id="utrOpen" class="primary">Update UTR now</button>
+  <span id="rmTxt">⚠ <span id="utrTxt" title="Paid entries without a UTR or remarks. They are counted in the books and reports, and marked “No UTR” until you add one."><b id="utrCount"></b><span class="note" id="utrOldest"></span></span><span id="dfText"></span><span id="drText"></span><span id="ncText"></span></span>
+  <button id="utrOpen" title="Not needed for the books – add it when you have it">Add UTR</button>
   <button id="vpOpen" title="Entries your vendors still have to pay" style="display:none"></button>
   <button id="drSend" class="primary">Remind clients</button>
   <button id="drSendV" class="primary">Remind vendors</button>
@@ -523,7 +523,7 @@
           <tbody id="exVendors"></tbody></table><div class="empty" id="exVendorsEmpty">No vendors yet.</div></div>
       </div>
     </div>
-    <p class="note">Figures follow the Profit &amp; Loss in Reports: commission is income, payouts are client money handled as agent. Receipts count once verified in Accounts Receivable; payments once they have a UTR.</p>
+    <p class="note">Figures follow the Profit &amp; Loss in Reports: commission is income, payouts are client money handled as agent. Receipts count once verified in Accounts Receivable; payments once they are marked Done or Part paid.</p>
   </section>
 
   <!-- Daily cash book: money received, given, expenses and transfers – cash in hand and bank -->
@@ -1860,7 +1860,7 @@
   </div>
   <!-- already paid: saved as Done → Accounts Payable (with a UTR / remarks, or cash) -->
   <div id="nePdWrap" class="neSect">
-    <!-- no tick: who pays is chosen here; typing the UTR / payment remarks marks it Done → Accounts Payable, without them it stays Pending in the Day Book -->
+    <!-- no tick: who pays is chosen here; typing the UTR / payment remarks, or ticking “Paid, no UTR yet”, marks it Done → Accounts Payable; without any of them it stays Pending in the Day Book -->
     <div id="nePdBox" class="neGrid">
       <!-- who paid it, as Received by in a receipt: your bank (or you, for cash), another client, or a vendor -->
       <div style="grid-column:1 / -1"><label class="f">Paid by</label>
@@ -1871,7 +1871,7 @@
       <div><label class="f">Paid on</label><input id="nePdDate" type="date" max="2099-12-31"></div>
       <div><label class="f">Mode</label><select id="nePdVia"><option value="bank">Bank transfer</option><option value="upi">UPI</option><option value="cash">Cash</option></select></div>
       <div id="nePdCompWrap"><label class="f">Company</label><select id="nePdComp"></select></div>
-      <div><label class="f">UTR / reference <span class="note">(marks it paid)</span></label><input id="nePdRef" class="mono" autocomplete="off"></div>
+      <div><label class="f">UTR / reference <span class="note">(marks it paid)</span></label><input id="nePdRef" class="mono" autocomplete="off"><label class="neTick" style="margin-top:6px"><input type="checkbox" id="nePdNoUtr"> Paid, no UTR yet</label></div>
       <div id="nePdRateWrap"><label class="f" id="nePdRateLbl">Conversion rate ₹ per CAD</label><input id="nePdRate" type="number" step="0.0001" min="0" placeholder="the day's rate"></div>
       <div style="grid-column:span 2"><label class="f">Payment remarks</label><input id="nePdNote" placeholder="when there is no UTR, e.g. paid in cash – also marks it paid"></div>
       <div class="note" id="nePdSum" style="grid-column:1 / -1"></div>
@@ -2384,7 +2384,7 @@ function problems(r) {
 let mode = 'daybook';
 const MODE_STATUS = {
   daybook: [['', 'All open (Pending, Part paid, Returned)'], ['urgent', 'Urgent / priority only'], ['pending', 'Pending'], ['part', 'Part paid'], ['returned', 'Returned'], ['flagged', 'Has problems']],
-  payable: [['', 'All confirmed payments'], ['whole', 'Full payments'], ['part', 'Part payments'], ['rev', 'Returned (reversed)'], ['noutr', 'Awaiting UTR / remarks'], ['cpaid', 'Client has paid (verified in AR)'], ['cdue', 'Client yet to pay / part paid']],
+  payable: [['', 'All confirmed payments'], ['whole', 'Full payments'], ['part', 'Part payments'], ['rev', 'Returned (reversed)'], ['noutr', 'No UTR yet'], ['cpaid', 'Client has paid (verified in AR)'], ['cdue', 'Client yet to pay / part paid']],
   ledger:  [['', 'All ledger entries'], ['done', 'Done'], ['noutr', 'Done – UTR missing'], ['cancelled', 'Cancelled'], ['xfer', 'Reassigned'], ['twice', 'Given twice'], ['recovered', 'Recovered']],
 };
 const AGES = [
@@ -3063,9 +3063,10 @@ function payEvents(r) {
   (r.history || []).forEach(h => { if (h.status === 'part' || h.status === 'done') list.push(h); else if (h.status === 'returned') list = []; });
   return list;
 }
-// a payment is confirmed (goes to Accounts Payable and the books) only with a UTR / reference or remarks; cash needs neither
-const evOk = (ev, r) => (ev.mode || r.paidVia || payModeOf(r)) === 'cash' || !!String(ev.ref || '').trim() || !!String(ev.note || '').trim();
-const unconfirmed = r => payEvents(r).filter(ev => !evOk(ev, r));
+// every payment marked Done or part paid counts in the books at once. The UTR is never needed for that: a payment without a UTR / reference or remarks
+// is only marked “No UTR”, so that it can be added later (cash needs neither)
+const hasUtr = (ev, r) => (ev.mode || r.paidVia || payModeOf(r)) === 'cash' || !!String(ev.ref || '').trim() || !!String(ev.note || '').trim();
+const noUtrOf = r => payEvents(r).filter(ev => !hasUtr(ev, r));
 const r2 = n => Math.round(n * 100) / 100;
 // amount for messages: the rest only, when part is already paid
 // (vendor-facing: messages to vendors show the vendor amount and only the vendor rate)
@@ -3310,7 +3311,7 @@ function payableLines(per = apDates()) {
   const [pf, pt] = per, q = srch($('#search').value), fc = $('#fClient').value, fr = $('#fRecv').value, fs = $('#fStatus').value, fv = $('#fVendor').value,
     fb = $('#fBank').value, fpm = $('#fPay').value, fcu = $('#fCur').value;
   const ST = fs === 'cpaid' || fs === 'cdue' ? clientSettlement() : null;
-  return acctEntries(true).filter(e => {
+  return acctEntries().filter(e => {
     const r = e.r, day = payDay(e);
     if ((pf && day < pf) || (pt && day > pt)) return false;
     if (fs === 'noutr' && !e.noUtr) return false;
@@ -3342,7 +3343,7 @@ function renderPayable() {
   const n = v => `<td class="num"${v < 0 ? ' style="color:var(--bad)"' : ''}>${fmtINR(v)}</td>`;
   // has the client paid for this payment? (verified receipts in Accounts Receivable, oldest payment first)
   const clientPaid = e => {
-    if (e.rev || e.noUtr) return '';
+    if (e.rev) return '';
     const s = ST.get(e.ev);
     if (!s) return '<div class="note">returned by bank – client not charged</div>';
     return s.due < 0.01 ? ' <span class="pill done" title="Settled by receipts verified in Accounts Receivable">Client paid</span>'
@@ -3359,19 +3360,19 @@ function renderPayable() {
       <td>${esc(r.name)}</td><td class="mono">${esc(payModeOf(r) === 'bank' ? r.accountNumber : payText(r))}</td><td>${esc(payerTxt(e))}</td><td>${type}${clientPaid(e)}</td>
       ${n(e.amount).replace('</td>', fxNote + '</td>')}${n(e.cComm)}${n(e.vComm)}<td class="num" style="color:${mg < 0 ? 'var(--bad)' : 'var(--ok)'}">${fmtINR(mg)}${e.fx ? `<div class="note">incl. rate ${fmtINR(e.fx)}</div>` : ''}</td>
       <td>${esc(e.ev.company || '')}${e.ev.mode ? `<div class="note">${esc(PAYMODES[e.ev.mode] || '')}</div>` : ''}</td>
-      <td class="mono">${e.rev ? `<span class="note">${esc(e.ev.note || '')}</span>` : e.ev.ref ? esc(e.ev.ref) : (e.ev.mode || payModeOf(r)) === 'cash' ? '<span class="note">cash</span>' : '<span class="flag" style="margin:0">No UTR</span><button class="link addUtr">Add UTR…</button><div class="note">not counted until added</div>'}</td>
+      <td class="mono">${e.rev ? `<span class="note">${esc(e.ev.note || '')}</span>` : e.ev.ref ? esc(e.ev.ref) : (e.ev.mode || payModeOf(r)) === 'cash' ? '<span class="note">cash</span>' : '<span class="flag" style="margin:0">No UTR</span><button class="link addUtr">Add UTR…</button>'}</td>
       <td><span class="pill ${STATUS[st].cls}">${STATUS[st].label}</span><button class="link hist" title="History of this entry">history</button>${isOpen(r) && paidSoFar(r) ? `<div class="note" style="color:var(--bad)">${fmtINR(remaining(r))} left in Day Book</div>` : ''}</td></tr>`;
   }).join('');
   srch($('#search').value)?.mark($('#payRows'));
   payShow();
-  // totals: confirmed payments only – those still waiting for a UTR are listed, not counted
-  const C = L.filter(e => !e.noUtr), nu = L.length - C.length;
+  // totals: every payment, with or without its UTR
+  const C = L, nu = L.filter(e => e.noUtr && !e.rev).length;
   const S = k => C.reduce((s, e) => s + (e[k] || 0), 0), mg = S('cComm') - S('vComm') + S('fx');
-  $('#payFoot').innerHTML = L.length ? `<tr class="total"><td colspan="8">${eCount(C)} payments · ${C.filter(e => e.part && !e.rev).length} parts${C.some(e => e.rev) ? ` · ${C.filter(e => e.rev).length} returned` : ''}${nu ? `<div class="note" style="color:var(--bad)">+ ${nu} awaiting UTR (${fmtINR(L.filter(e => e.noUtr).reduce((s, e) => s + e.amount, 0))}) – not in the totals</div>` : ''}</td>
+  $('#payFoot').innerHTML = L.length ? `<tr class="total"><td colspan="8">${eCount(C)} payments · ${C.filter(e => e.part && !e.rev).length} parts${C.some(e => e.rev) ? ` · ${C.filter(e => e.rev).length} returned` : ''}${nu ? `<div class="note" style="color:var(--bad)">${nu} without a UTR (${fmtINR(L.filter(e => e.noUtr && !e.rev).reduce((s, e) => s + e.amount, 0))}) – included in the totals</div>` : ''}</td>
     <td class="num">${fmtINR(S('amount'))}</td><td class="num">${fmtINR(S('cComm'))}</td><td class="num">${fmtINR(S('vComm'))}</td><td class="num">${fmtINR(mg)}</td><td colspan="3"></td></tr>` : '';
   const one = (k, v, t = '') => `<span${t ? ` title="${t}"` : ''}><i>${k}</i> <b>${fmtINR(v).replace(/\.00$/, '')}</b></span>`;
   $('#payStats').innerHTML = one('Total payable', payOwe, 'To all vendors, now') + `<span><i>Entries</i> <b>${eCount(C)}</b></span>` + one('Amount', S('amount')) + one('Comm earned', S('cComm')) + one('Comm payable', S('vComm')) + one('Margin', mg, 'Only on your screen – never in client or vendor files') +
-    (nu ? `<span style="color:var(--bad)" title="Not in the totals until the UTR is added">${nu} awaiting UTR</span>` : '') + (out ? `<button id="payNoUtr" title="Not counted until the UTR is added – click to show them">${out} more without UTR in other dates</button>` : '');
+    (nu ? `<span style="color:var(--bad)" title="Counted in the totals – add the UTR when you have it">${nu} without UTR</span>` : '') + (out ? `<button id="payNoUtr" title="Click to show them">${out} more without UTR in other dates</button>` : '');
   $('#payTabs [data-t="ent"]').textContent = `Paid entries (${L.length})`;
   pageFit();
 }
@@ -3535,7 +3536,7 @@ function cfRender() {
 }
 function cfSum() {
   const L = cfList(), T = cfOn(), pct = cfPctV(), tot = r2(T.reduce((s, r) => s + cfComm(r, pct), 0)), paid = T.filter(r => payEvents(r).length);
-  const now = r2(paid.reduce((s, r) => s + payEvents(r).reduce((t, ev) => t + (evOk(ev, r) && !evFx(ev, r) && !evComm(ev, r) ? commCalc({ rate: pct, type: 'pct' }, ev.amount ?? r.amount) : 0), 0), 0));
+  const now = r2(paid.reduce((s, r) => s + payEvents(r).reduce((t, ev) => t + (!evFx(ev, r) && !evComm(ev, r) ? commCalc({ rate: pct, type: 'pct' }, ev.amount ?? r.amount) : 0), 0), 0));
   $('#cfAll').checked = !!L.length && T.length === L.length; $('#cfGo').disabled = !T.length || !pct;
   $('#cfSum').innerHTML = !L.length ? '' : `<p style="margin:0"><b>${T.length}</b> of ${L.length} ticked · ${fmtINR(r2(T.reduce((s, r) => s + commOf(r).base, 0)))}${pct ? ` at ${fmtNum(pct)}% = <b>${fmtINR(tot)}</b>` : ' · type the commission %'}</p>` +
     (pct && now ? `<p class="note" style="margin:4px 0 0; color:var(--warn)">${paid.length} ${paid.length === 1 ? 'is' : 'are'} already paid: what ${esc(cfCtx.c)} owes you goes up by ${fmtINR(now)} now. If a statement was already sent for those dates, the next one shows the difference as “Added or corrected”.</p>` : '');
@@ -3905,22 +3906,22 @@ const HELP = [
   ['upload', 'Upload a file, or add an entry by hand', '#daybook', ['In the Day Book click <b>Upload file(s)…</b> and choose the Excel, CSV or PDF.', 'Check the client, the Work received date and the commission, then click <b>Import</b>.', 'For one entry, click <b>+ Add entry</b> instead.', 'A row that is already in the app is skipped.']],
   ['daybook', 'Check the entries in the Day Book', '#daybook', ['The Day Book holds work still to be paid.', 'Look at the dates, the amount and <b>Comm earned</b>. If it says “not set”, click it to add the commission.', 'To correct a name, account or amount, click <b>Edit</b> in the row.']],
   ['assign', 'Give the work to a vendor', '#daybook', ['Tick the entries. The tools appear in place of the filters.', 'Choose the vendor and click <b>Assign</b>. Each entry gets a vendor order number.', 'Send the list to the vendor on WhatsApp.']],
-  ['done', 'Mark the work Done', '#daybook', ['When the vendor confirms, click <b>Status…</b> in the row, or tick several and click <b>Update status</b>.', 'Choose <b>Done</b>, check the date and type the <b>UTR</b>.', 'If only a part was paid, choose <b>Part paid</b> and type that amount. The rest stays in the Day Book.']],
-  ['payable', 'See it in Accounts Payable and the Ledger', '#payable', ['Paid work is now in <b>Accounts Payable</b>, with your commission, the vendor’s commission and your margin.', 'A payment without a UTR or remarks shows <b>No UTR</b> and is not counted until you add one.', 'The <b>Ledger</b> holds every closed entry.']],
+  ['done', 'Mark the work Done', '#daybook', ['When the vendor confirms, click <b>Status…</b> in the row, or tick several and click <b>Update status</b>.', 'Choose <b>Done</b>, check the date and type the <b>UTR</b>, or leave it empty and add it later.', 'If only a part was paid, choose <b>Part paid</b> and type that amount. The rest stays in the Day Book.']],
+  ['payable', 'See it in Accounts Payable and the Ledger', '#payable', ['Paid work is now in <b>Accounts Payable</b>, with your commission, the vendor’s commission and your margin.', 'A payment without a UTR or remarks is counted too. It shows <b>No UTR</b> until you add one.', 'The <b>Ledger</b> holds every closed entry.']],
   ['receipt', 'Enter the money received from the client', '#receivable', ['Click <b>+ Receipt from client</b>. Under <b>Received by</b>, choose <b>Bank</b>, <b>Client</b> or <b>Vendor</b>, fill in the amount and save. In <b>Received from</b> you can type the name of the person who paid; it shows in the reports.', 'Check it in your bank, then click <b>Verify</b>. It counts only after that.', 'It then settles the client’s oldest payments first.']],
   ['vpay', 'Enter the payment to the vendor', '#accounts', ['In Accounts, click <b>+ Payment to / from vendor</b> and choose the vendor.', 'Fill in the amount, the date and the reference, then save.', 'What you owe the vendor goes down at once.']],
   ['statement', 'Make the client or vendor statement', '#reports', ['In Reports, click <b>Statement</b> under Clients or Vendors, then choose the name.', 'Choose the dates. <b>Since last statement</b> starts where the last one ended and brings its balance down.', 'Click <b>Full screen</b> to check it on the whole screen. Something missing? <b>Alt+R</b> opens a receipt and <b>Alt+O</b> an order, for the client or vendor shown. These keys work on every page, and <b>Alt+S</b> saves.', 'If all is okay, click <b>PDF</b> or <b>WhatsApp</b>. The app then asks whether to record it as sent.']],
   ['report', 'Make a report and find it again', '#settings/files', ['Click <b>+ Make report…</b> and choose a pending report or a client report.', 'It is saved in <b>Settings → Report files</b>, where you can download it, open it or send it.', 'Client reports never show vendors, commission or margin.']],
 ];
 const HELP_Q = [
-  ['My vendor pays out from my account (e.g. Star Enterprise). How do I add money and see it day by day?', ['In <a href="#bankbook">Bank accounts</a>, click <b>+ Bank account</b> and type its name. Under <b>Vendor who pays out from this account</b>, choose the vendor and the first day.', 'Open the account and click <b>+ Add money</b> each time you put money in, and <b>+ Expense</b> for charges and other costs.', 'Give the vendor work as usual. When you mark a payout Done with its UTR, the amount and their commission come off the account.', 'The daily report is in <a href="#reports">Reports</a> → <b>Bank report</b> → <b>Daily</b>. Choose the account and <b>Today</b>, or a whole month.']],
-  ['How do I put money in the bank for a vendor to use, and where is their commission?', ['In <a href="#bankbook">Bank accounts</a>, click your bank, then <b>+ Payment to vendor</b>. Choose the vendor and <b>Money for payouts</b>, type the amount and save. It goes out of your bank and is held in the vendor’s account.', 'When you mark their payouts Done with the UTR, the amount and their commission are taken off by themselves. The commission rate is in <a href="#settings/vendors">Settings → Vendors</a>.', 'If you pay the commission separately, enter it the same way and choose <b>Commission paid to the vendor</b>.', 'To see it all, open <a href="#reports">Reports</a> → <b>Bank report</b>: <b>By bank</b>, <b>By vendor</b> (what is left with each vendor) and <b>Payments to vendors</b>.']],
+  ['My vendor pays out from my account (e.g. Star Enterprise). How do I add money and see it day by day?', ['In <a href="#bankbook">Bank accounts</a>, click <b>+ Bank account</b> and type its name. Under <b>Vendor who pays out from this account</b>, choose the vendor and the first day.', 'Open the account and click <b>+ Add money</b> each time you put money in, and <b>+ Expense</b> for charges and other costs.', 'Give the vendor work as usual. When you mark a payout Done, the amount and their commission come off the account.', 'The daily report is in <a href="#reports">Reports</a> → <b>Bank report</b> → <b>Daily</b>. Choose the account and <b>Today</b>, or a whole month.']],
+  ['How do I put money in the bank for a vendor to use, and where is their commission?', ['In <a href="#bankbook">Bank accounts</a>, click your bank, then <b>+ Payment to vendor</b>. Choose the vendor and <b>Money for payouts</b>, type the amount and save. It goes out of your bank and is held in the vendor’s account.', 'When you mark their payouts Done, the amount and their commission are taken off by themselves. The commission rate is in <a href="#settings/vendors">Settings → Vendors</a>.', 'If you pay the commission separately, enter it the same way and choose <b>Commission paid to the vendor</b>.', 'To see it all, open <a href="#reports">Reports</a> → <b>Bank report</b>: <b>By bank</b>, <b>By vendor</b> (what is left with each vendor) and <b>Payments to vendors</b>.']],
   ['How do I find entries without an account number and fill them in?', ['In <a href="#reports">Reports</a>, open <b>Account no. missing</b>. Type the number (and IFSC) beside each entry; Enter goes to the next one. Then click <b>Save</b> or press <b>Alt+S</b>.', 'Many at once: click <b>Paste many…</b> and paste the cells from Excel. If the lines have the order number or name, each number goes to that entry. To put one number on several entries, tick them.', 'To ask the client for the numbers, choose the client and send the <b>Excel</b> file from <b>Files</b>. When it comes back filled in, copy its rows and paste them in <b>Paste many…</b>.']],
   ['How do I make a detailed pending report of one client?', ['In <a href="#reports">Reports</a>, open <b>Pending</b> under Clients and choose the client. Click <b>Still to be paid</b> for the entries not transferred yet, or <b>Paid out, payment due from client</b> for the payments the client still has to pay you for. Each shows the days pending and the total.', 'Choose <b>Client copy</b> to send it to the client (no vendor names), or <b>My copy</b> to see the vendor too. Then click <b>PDF</b>, or <b>Files</b> for Excel and CSV.']],
   ['How do I make a detailed pending report of one vendor?', ['In <a href="#reports">Reports</a>, open <b>Pending</b> under Vendors and choose the vendor. Click <b>Still to be paid</b> for the entries the vendor has not transferred yet, or <b>Paid out, payment due to vendor</b> for the payments you still have to pay the vendor for. Each shows the days pending and the total.', 'Choose <b>Vendor copy</b> to send it to the vendor (no client names), or <b>My copy</b> to see the client too. Then click <b>PDF</b>, or <b>Files</b> for Excel and CSV.']],
   ['Why is there no commission on an entry?', ['The client has no commission set, or the file had none. Click <b>not set</b> under Comm earned to add it.', 'In a file, use a <b>Commission %</b> column, or write 0.5% in the Rate column.', 'An entry with a currency rate (CAD, USD…) has no commission %: your earning is in the rate.']],
   ['Why does the app say “no commission set”?', ['It lists clients who have entries but no commission. Click <b>Set commission</b> and type the %.', 'If you don’t charge a client, choose <b>No commission needed</b> and the alert stops for them.', 'Setting the % there does not change paid entries. Use the button in the last column to add it to them.']],
-  ['Why is a paid entry not counted?', ['It has no UTR or remarks yet. Click <b>Update UTR now</b> in the bar at the top, or <b>Add UTR…</b> in Accounts Payable.', 'Cash payments do not need a UTR.']],
+  ['Do I need the UTR for an entry to be counted?', ['No. A payment counts in the books, balances and reports as soon as it is marked Done or Part paid. It shows <b>No UTR</b> until you add one.', 'To add it later, click <b>Add UTR</b> in the bar at the top, or <b>Add UTR…</b> in Accounts Payable.', 'In a new entry that is already paid, tick <b>Paid, no UTR yet</b>.', 'Cash payments do not need a UTR.']],
   ['How do I check a client’s or vendor’s account with them?', ['In <a href="#reports">Reports</a>, open the <b>Statement</b> of the client or vendor, choose the dates, then click <b>Pending entries</b>, beside Statement. You can also click a grey pending line on the statement, or the yellow line above it.', '<b>Accounts Receivable</b> lists receipts you have not verified. <b>Accounts Payable</b> lists payments without a UTR and work still to be paid. You can verify, add the UTR, mark it Done or enter what is missing there: <b>+ Receipt from client</b>, or <b>+ New entry</b> for a payout. <b>+ Order</b> and <b>+ Receipt</b> on the statement itself do the same.', 'The line at the top shows the balance now, and the balance once the listed entries are confirmed. This list is never in the files or messages you send.']],
   ['How do I see one month of a client?', ['In the Day Book, Accounts Payable or Accounts Receivable, choose the client. A button for each month with entries appears, e.g. <b>DEC 26 (8)</b>. Click it to see only that month; click it again, or <b>All months</b>, to see everything.', 'Accounts Receivable goes by the date received, the Day Book by the date the work was received, and Accounts Payable by the date type chosen there.']],
   ['How do I change a date?', ['Go to <a href="#settings/danger">Settings → Edit / Delete</a>, tick the entries and click <b>Change date of ticked…</b>.', 'Choose which date to change, choose the new date and type <b>EDIT</b>.']],
@@ -4123,12 +4124,12 @@ function renderRegister() {
       : payModeOf(r) === 'upi' ? `<td class="mono"><span class="pill pm-upi">UPI</span> <span class="copy" data-copy="${esc(r.upi || '')}">${esc(r.upi || '')}</span></td><td></td><td class="note">UPI</td>`
       : `<td><span class="pill pm-cash">Cash</span></td><td></td><td class="note">Cash</td>`}
       <td class="num">${isOpen(r) && paidSoFar(r)
-        ? `<span class="copy" data-copy="${remaining(r)}" title="Still to pay">${fmtINR(remaining(r))}</span><div class="note">balance of ${fmtINR(r.amount)}</div>${(u => { const okAmt = r2(paidSoFar(r) - u); return (okAmt ? `<div class="note">${fmtINR(okAmt)} paid – in <a href="#payable">Accounts Payable</a></div>` : '') + (u ? `<div class="note" style="color:var(--bad)">${fmtINR(u)} paid – needs UTR / remarks</div>` : ''); })(unconfirmed(r).reduce((s, ev) => s + (ev.amount ?? r.amount), 0))}`
+        ? `<span class="copy" data-copy="${remaining(r)}" title="Still to pay">${fmtINR(remaining(r))}</span><div class="note">balance of ${fmtINR(r.amount)}</div>${(u => { const okAmt = r2(paidSoFar(r) - u); return (okAmt ? `<div class="note">${fmtINR(okAmt)} paid – in <a href="#payable">Accounts Payable</a></div>` : '') + (u ? `<div class="note">${fmtINR(u)} paid, no UTR yet – in <a href="#payable">Accounts Payable</a></div>` : ''); })(noUtrOf(r).reduce((s, ev) => s + (ev.amount ?? r.amount), 0))}`
         : coEnQ(r) != null ? `<b>${esc(fmtQ(r.cur, coEnQ(r)))}</b><div class="note">pay <span class="copy" data-copy="${r.amount}">${fmtINR(r.amount)}</span></div>` : `<span class="copy" data-copy="${r.amount}">${fmtINR(r.amount)}</span>`}${isFxEntry(r) && vRateOf(r) !== +r.fxRate ? `<div class="note">vendor rate ${fmtNum(vRateOf(r))} · vendor ${fmtINR(toVendor(r, r.amount))} · rate margin ${fmtINR(r2(r.amount - toVendor(r, r.amount)))}</div>` : ''}</td>
       <td class="num">${commCell(r)}</td>${rowRateCells(r)}
       <td>${r.vendor ? esc(vendorLabel(r.vendor)) + (r.vendorOrder ? `<div class="mono" style="font-size:12px"><span class="copy" data-copy="${esc(r.vendorOrder)}">${esc(r.vendorOrder)}</span></div>` : '') + (r.sentOn ? `<div class="note">Sent ${esc(fmtDateTime(r.sentOn))}</div>` : '') : r.byMe ? '<span class="note">Me (paid by you)</span>' : '<span class="note">—</span>'}${r.xferIn ? `<div class="note">Reassigned in ${esc(fmtDate(new Date(r.xferIn)))}${r.xferFromVendor ? ' from ' + esc(r.xferFromVendor) + (r.xferFromOrder ? ' (' + esc(r.xferFromOrder) + ')' : '') : ''}</div>` : ''}${r.backFrom && !r.vendor ? `<div class="note" style="color:var(--bad)">Not completed by ${esc(r.backFrom)} · ${esc(fmtDate(new Date(r.backOn)))}</div>` : ''}</td>
       <td><span class="pill ${STATUS[st].cls}">${STATUS[st].label}</span>${p.map(x => `<span class="flag">${x}</span>`).join('')}
-        ${needsUtr(r) ? `<div><span class="flag" style="margin:0">Awaiting UTR / remarks</span> <button class="ok addUtr" style="padding:2px 8px; font-size:12px">Add</button></div>` : ''}
+        ${needsUtr(r) ? `<div><span class="flag" style="margin:0">No UTR yet</span> <button class="ok addUtr" style="padding:2px 8px; font-size:12px">Add</button></div>` : ''}
         ${le && st !== 'done' ? `<div class="note">${esc(fmtDateTime(le.on))}${le.by ? ' · ' + esc(le.by) : ''}${(le.amount ?? r.amount) !== r.amount ? ' · ' + fmtINR(le.amount) : ''}${le.note ? ' · ' + esc(le.note) : ''}</div>` : ''}</td>
       <td>${esc(r.doneBy)}</td>
       <td>${esc(r.company || '')}${r.doneOn && r.paidVia ? `<div class="note">via ${PAYMODES[r.paidVia]}</div>` : ''}${r.utr ? `<div class="note">UTR ${esc(r.utr)}</div>` : needsUtr(r) ? '<div><span class="flag" style="margin:0">No UTR</span></div>' : ''}</td>
@@ -5822,7 +5823,7 @@ let rcLast = null, rcTab = 'all'; // rcTab: the list whose button is on
 const rcMonthOf = d => String(d || '').slice(0, 7);
 function rcData(c, k) {
   const from = k + '-01', to = mbEnd(k), inM = d => !!d && d >= from && d <= to, ST = clientSettlement();
-  const E = acctEntries(true).filter(e => e.client === c && inM(e.day)).sort((a, b) => String(a.ev.on).localeCompare(String(b.ev.on)));
+  const E = acctEntries().filter(e => e.client === c && inM(e.day)).sort((a, b) => String(a.ev.on).localeCompare(String(b.ev.on)));
   const op = data.filter(r => r.client === c && isOpen(r) && inM(receivedDay(r))).sort((a, b) => receivedDay(a).localeCompare(receivedDay(b)));
   const gone = data.filter(r => r.client === c && ['cancelled', 'xfer', 'twice', 'recovered'].includes(statusOf(r)) && inM(receivedDay(r))).sort((a, b) => receivedDay(a).localeCompare(receivedDay(b)));
   const ins = money.filter(m => m.kind === 'in' && (m.party === c || m.toClient === c) && inM(m.on)).sort((a, b) => a.on.localeCompare(b.on));
@@ -5860,8 +5861,8 @@ function renderRecon() {
   const qb = v => K ? `<div class="note mono" style="color:#1f5fa8">${esc(fmtQ(K, v))} ${dueTxt(v)}</div>` : '', qv = v => K ? `<div class="note mono" style="color:#1f5fa8">${esc(fmtQ(K, v))}</div>` : '';
   const T = rcParts(D), tab = rcTab = T.some(x => x.k === rcTab) ? rcTab : 'all', all = T.reduce((s, x) => s + x.L.length, 0);
   const sec = (key, title, note, n, body) => tab !== key && (tab !== 'all' || !n) ? '' : `<h3>${title} (${n})${note ? ` <span class="note">${note}</span>` : ''}</h3>${n ? `<div class="tablewrap">${body}</div>` : '<div class="note">None.</div>'}`;
-  const opAmt = sum(D.op, remaining), nuAmt = sum(D.nu, e => e.amount + (e.cComm || 0)), tvAmt = sum(D.tv, m => m.amount), mLbl = `${MONTHS[+D.k.slice(5) - 1]} ${D.k.slice(0, 4)}`;
-  const B = D.B, warn = [D.tv.length && `${D.tv.length} receipt${D.tv.length === 1 ? '' : 's'} to verify (${fmtINR(tvAmt)})`, D.nu.length && `${D.nu.length} payment${D.nu.length === 1 ? '' : 's'} without a UTR (${fmtINR(nuAmt)} with commission)`, D.op.length && `${k(D.op.length)} still to be paid (${fmtINR(opAmt)})`].filter(Boolean);
+  const opAmt = sum(D.op, remaining), tvAmt = sum(D.tv, m => m.amount), mLbl = `${MONTHS[+D.k.slice(5) - 1]} ${D.k.slice(0, 4)}`;
+  const B = D.B, warn = [D.tv.length && `${D.tv.length} receipt${D.tv.length === 1 ? '' : 's'} to verify (${fmtINR(tvAmt)})`, D.op.length && `${k(D.op.length)} still to be paid (${fmtINR(opAmt)})`].filter(Boolean);
   $('#rcTop').innerHTML = `<div class="rcBal">
       <div><i>Opening, 1 ${esc(mLbl)}</i><b>${bal(B.open)}</b>${K ? qb(D.Q.open) : ''}</div>
       <div><i>+ Paid out (${B.n})</i><b>${fmtINR(B.pay)}</b>${K ? qv(D.Q.pay) : ''}</div>
@@ -5870,15 +5871,15 @@ function renderRecon() {
       <div class="k"><i>Closing, ${esc(ymdToDmy(D.to))}</i><b>${bal(B.close)}</b>${K ? qb(D.Q.close) : ''}</div>
       <div><i>Balance today</i><b>${bal(D.now)}</b>${K ? qb(D.Q.now) : ''}</div></div>
     ${K ? `<div class="note" style="margin:-4px 0 8px">${esc(K)} figures: each payment and receipt at its own rate, as in the client ledger.</div>` : ''}
-    ${warn.length ? `<div class="rcWarn">⚠ Not counted in these balances yet: ${warn.join(' · ')}</div>` : '<div class="note" style="margin-bottom:8px">✓ Everything of this month is confirmed and counted.</div>'}`;
+    ${warn.length ? `<div class="rcWarn">⚠ Not counted in these balances yet: ${warn.join(' · ')}</div>` : '<div class="note" style="margin-bottom:8px">✓ Everything of this month is counted.</div>'}${D.nu.length ? `<div class="note" style="margin-bottom:8px">${D.nu.length} payment${D.nu.length === 1 ? ' has' : 's have'} no UTR yet – counted in these balances.</div>` : ''}`;
   // the buttons: every list with its number of entries and its total (a "Deals only in CAD" client: in CAD)
   const co = coOf(c), tq = x => x.L.map({ op: qR, nu: e => qE(e), pd: e => qE(e), gone: r => isFxEntry(r) && r.cur === K && +r.fxRate ? r.amount / +r.fxRate : null }[x.k] || qM).filter(v => v != null), tAmt = x => co ? (V => V.length ? fmtQ(K, sum(V, v => v)) : '–')(tq(x)) : fmtINR(sum(x.L, x.k === 'op' ? remaining : y => y.amount));
   $('#rcTabs').innerHTML = [{ k: 'all', t: 'All entries', n: all, a: mLbl }, ...T.map(x => ({ ...x, n: x.L.length, a: x.L.length ? tAmt(x) : 'None' }))]
     .map(x => `<button type="button" data-t="${x.k}" class="${[x.k === tab && 'on', x.todo && x.n && 'todo', !x.n && 'nil'].filter(Boolean).join(' ')}" aria-pressed="${x.k === tab}"><span>${x.t} (${x.n})</span><i>${esc(x.a)}</i></button>`).join('');
   $('#rcOut').innerHTML = `${all ? '' : '<div class="empty" style="display:block">No entries in this month.</div>'}
     ${sec('op', 'Still to be paid', 'work received this month – Day Book', D.op.length, `<table>${head(['<input type="checkbox" class="rcAll" aria-label="Tick all">', 'Received on', 'Order no.', 'Name', 'Account', 'Left to pay ₹', 'Status', 'Vendor', ''])}<tbody>${D.op.map(r => `<tr>${tk('e', r.id)}<td>${day(receivedDay(r))}</td><td>${esc(r.orderNumber || '')}</td><td>${esc(r.name)}</td><td class="mono">${to(r)}</td><td class="num"><b>${fmtINR(remaining(r))}</b>${qn(qR(r))}${paidSoFar(r) ? `<div class="note">balance of ${fmtINR(r.amount)}</div>` : ''}</td><td><span class="pill ${STATUS[statusOf(r)].cls}">${STATUS[statusOf(r)].label}</span></td><td>${esc(r.vendor ? vendorLabel(r.vendor) : 'no vendor yet')}</td><td style="white-space:nowrap">${go('op', r.id)}${ed('e', r.id)}</td></tr>`).join('')}</tbody><tfoot><tr class="total"><td colspan="5">Total</td><td class="num">${fmtINR(opAmt)}${qs(D.op, qR)}</td><td colspan="3"></td></tr></tfoot></table>`)}
-    ${sec('nu', 'Paid, but no UTR yet', 'not counted until the UTR is added', D.nu.length, `<table>${head(['<input type="checkbox" class="rcAll" aria-label="Tick all">', 'Paid on', 'Order no.', 'Name', 'Account', 'Amount ₹', 'Commission', 'Vendor', ''])}<tbody>${D.nu.map(e => `<tr>${tk('e', e.r.id)}<td>${day(e.day)}</td><td>${esc(e.r.orderNumber || '')}</td><td>${esc(e.r.name)}${e.part ? '<div class="note">part</div>' : ''}</td><td class="mono">${to(e.r)}</td><td class="num"><b>${fmtINR(e.amount)}</b>${qn(qE(e))}</td><td class="num">${e.cComm ? fmtINR(e.cComm) + qn(qE(e, 'cadComm')) : ''}</td><td>${esc(payerTxt(e))}</td><td style="white-space:nowrap">${go('nu', e.r.id)}${ed('e', e.r.id)}</td></tr>`).join('')}</tbody><tfoot><tr class="total"><td colspan="5">Total</td><td class="num">${fmtINR(sum(D.nu, e => e.amount))}${qs(D.nu, e => qE(e))}</td><td class="num">${fmtINR(sum(D.nu, e => e.cComm))}${qs(D.nu, e => qE(e, 'cadComm'))}</td><td colspan="2"></td></tr></tfoot></table>`)}
-    ${sec('pd', 'Paid – Accounts Payable', 'payments confirmed this month, with UTR', D.pd.length, `<table>${head(['<input type="checkbox" class="rcAll" aria-label="Tick all">', 'Paid on', 'Order no.', 'Name', 'Account', 'Amount ₹', 'Commission', 'Vendor', 'UTR / Ref', 'Client paid?', ''])}<tbody>${D.pd.map(e => `<tr${e.rev ? ' style="background:#fff6f6"' : ''}>${tk('e', e.r.id)}<td>${day(e.day)}</td><td>${esc(e.r.orderNumber || '')}</td><td>${esc(e.r.name)}${e.part ? '<div class="note">part</div>' : ''}</td><td class="mono">${to(e.r)}</td><td class="num"><b>${fmtINR(e.amount)}</b>${qn(qE(e))}</td><td class="num">${e.cComm ? fmtINR(e.cComm) + qn(qE(e, 'cadComm')) : ''}</td><td>${esc(payerTxt(e))}</td><td class="mono">${esc(e.rev ? e.ev.note || '' : e.ev.ref || ((e.ev.mode || payModeOf(e.r)) === 'cash' ? 'cash' : e.ev.note || ''))}</td><td>${esc(D.paidStat(e))}</td><td>${ed('e', e.r.id)}</td></tr>`).join('')}</tbody><tfoot><tr class="total"><td colspan="5">Total</td><td class="num">${fmtINR(sum(D.pd, e => e.amount))}${qs(D.pd, e => qE(e))}</td><td class="num">${fmtINR(sum(D.pd, e => e.cComm))}${qs(D.pd, e => qE(e, 'cadComm'))}</td><td colspan="4"></td></tr></tfoot></table>`)}
+    ${sec('nu', 'Paid, but no UTR yet', 'counted – add the UTR when you have it', D.nu.length, `<table>${head(['<input type="checkbox" class="rcAll" aria-label="Tick all">', 'Paid on', 'Order no.', 'Name', 'Account', 'Amount ₹', 'Commission', 'Vendor', ''])}<tbody>${D.nu.map(e => `<tr>${tk('e', e.r.id)}<td>${day(e.day)}</td><td>${esc(e.r.orderNumber || '')}</td><td>${esc(e.r.name)}${e.part ? '<div class="note">part</div>' : ''}</td><td class="mono">${to(e.r)}</td><td class="num"><b>${fmtINR(e.amount)}</b>${qn(qE(e))}</td><td class="num">${e.cComm ? fmtINR(e.cComm) + qn(qE(e, 'cadComm')) : ''}</td><td>${esc(payerTxt(e))}</td><td style="white-space:nowrap">${go('nu', e.r.id)}${ed('e', e.r.id)}</td></tr>`).join('')}</tbody><tfoot><tr class="total"><td colspan="5">Total</td><td class="num">${fmtINR(sum(D.nu, e => e.amount))}${qs(D.nu, e => qE(e))}</td><td class="num">${fmtINR(sum(D.nu, e => e.cComm))}${qs(D.nu, e => qE(e, 'cadComm'))}</td><td colspan="2"></td></tr></tfoot></table>`)}
+    ${sec('pd', 'Paid – Accounts Payable', 'paid this month, with UTR', D.pd.length, `<table>${head(['<input type="checkbox" class="rcAll" aria-label="Tick all">', 'Paid on', 'Order no.', 'Name', 'Account', 'Amount ₹', 'Commission', 'Vendor', 'UTR / Ref', 'Client paid?', ''])}<tbody>${D.pd.map(e => `<tr${e.rev ? ' style="background:#fff6f6"' : ''}>${tk('e', e.r.id)}<td>${day(e.day)}</td><td>${esc(e.r.orderNumber || '')}</td><td>${esc(e.r.name)}${e.part ? '<div class="note">part</div>' : ''}</td><td class="mono">${to(e.r)}</td><td class="num"><b>${fmtINR(e.amount)}</b>${qn(qE(e))}</td><td class="num">${e.cComm ? fmtINR(e.cComm) + qn(qE(e, 'cadComm')) : ''}</td><td>${esc(payerTxt(e))}</td><td class="mono">${esc(e.rev ? e.ev.note || '' : e.ev.ref || ((e.ev.mode || payModeOf(e.r)) === 'cash' ? 'cash' : e.ev.note || ''))}</td><td>${esc(D.paidStat(e))}</td><td>${ed('e', e.r.id)}</td></tr>`).join('')}</tbody><tfoot><tr class="total"><td colspan="5">Total</td><td class="num">${fmtINR(sum(D.pd, e => e.amount))}${qs(D.pd, e => qE(e))}</td><td class="num">${fmtINR(sum(D.pd, e => e.cComm))}${qs(D.pd, e => qE(e, 'cadComm'))}</td><td colspan="4"></td></tr></tfoot></table>`)}
     ${sec('tv', 'Receipts to verify', 'Accounts Receivable – not counted until verified', D.tv.length, `<table>${head(['<input type="checkbox" class="rcAll" aria-label="Tick all">', 'Date', 'Client', 'Mode', 'Amount ₹', 'Ref / Cheque / TxID', 'Received by', 'Note', ''])}<tbody>${D.tv.map(m => `<tr>${tk('m', m.id)}<td>${day(m.on)}</td><td>${esc(m.party)}${fromNote(m)}</td><td>${esc(m.mode === 'Other currency' ? m.cur || 'Other' : m.mode || 'E-Transfer')}${fxText(m) ? `<div class="note">${esc(fxText(m))}</div>` : ''}</td><td class="num"><b>${fmtINR(m.amount)}</b>${qn(qM(m))}</td><td class="mono">${esc(m.ref || '')}</td><td>${esc(colWho(m))}</td><td>${esc(m.note || '')}</td><td style="white-space:nowrap">${go('ar', m.id)}${ed('m', m.id)}</td></tr>`).join('')}</tbody><tfoot><tr class="total"><td colspan="4">Total</td><td class="num">${fmtINR(tvAmt)}${qs(D.tv, qM)}</td><td colspan="4"></td></tr></tfoot></table>`)}
     ${sec('vd', 'Receipts verified', 'Accounts Receivable – counted', D.vd.length, `<table>${head(['<input type="checkbox" class="rcAll" aria-label="Tick all">', 'Date', 'Client', 'Mode', 'Amount ₹', 'Ref / Cheque / TxID', 'Received by', 'Commission', 'Note', ''])}<tbody>${D.vd.map(m => `<tr>${tk('m', m.id)}<td>${day(m.on)}</td><td>${esc(m.party)}${fromNote(m)}</td><td>${esc(m.mode === 'Other currency' ? m.cur || 'Other' : m.mode || 'E-Transfer')}${fxText(m) ? `<div class="note">${esc(fxText(m))}</div>` : ''}</td><td class="num"><b>${fmtINR(m.amount)}</b>${qn(qM(m))}</td><td class="mono">${esc(m.ref || '')}</td><td>${esc(colWho(m))}</td><td class="num">${m.cComm && m.party === D.c ? fmtINR(m.cComm) : ''}</td><td>${esc(m.note || '')}</td><td>${ed('m', m.id)}</td></tr>`).join('')}</tbody><tfoot><tr class="total"><td colspan="4">Total</td><td class="num">${fmtINR(sum(D.vd, m => m.amount))}${qs(D.vd, qM)}</td><td colspan="5"></td></tr></tfoot></table>`)}
     ${D.rets.length ? sec('rets', 'Paid back / received for the client', '', D.rets.length, `<table>${head(['Date', 'What', 'Mode', 'Amount ₹', 'Reference', 'Note', ''])}<tbody>${D.rets.map(m => `<tr><td>${day(m.on)}</td><td>${esc(m.col ? `Received for ${D.c} from ${m.from || ''}${m.payer ? ` (${m.payer})` : ''}` : 'Balance paid back')}</td><td>${esc(m.mode || '')}</td><td class="num"><b>${fmtINR(m.amount)}</b>${qn(qM(m))}</td><td class="mono">${esc(m.ref || '')}</td><td>${esc(m.note || '')}</td><td>${m.col ? '' : ed('r', m.id)}</td></tr>`).join('')}</tbody></table>`) : ''}
@@ -7020,22 +7021,21 @@ function renderStatement() {
   subScope(c, sub, () => peDraw(c, st));
   pageFit();
 }
-// ----- Pending entries, beside the statement: what does not count yet for this client or vendor. On the screen only, never in a file or message -----
+// ----- Pending entries, beside the statement: receipts to verify, payments without a UTR (they count) and work still to be paid. On the screen only, never in a file or message -----
 let peHi = '', peOn = false, peTab = 'ar', peAll = false, peTick = new Set(), peLast = { ar: [], nu: [] };
 // rc: receipts to verify · nu: paid, no UTR · op: still to be paid – of any date, oldest first
 function peList(c, vs, by) {
   const mine = e => (vs ? e.vendor : e.client) === c, day = e => by === 'recv' && receivedDay(e.r) || e.day, s = (a, b) => String(a.day).localeCompare(String(b.day));
   return { rc: money.filter(m => m.kind === 'in' && !verified(m) && (vs ? m.collector === c : m.party === c || m.toClient === c)).map(m => ({ m, day: m.on })).sort(s),
-    nu: acctEntries(true).filter(e => e.noUtr && !e.rev && mine(e) && unconfirmed(e.r).includes(e.ev)).map(e => ({ e, r: e.r, day: day(e) })).sort(s),
+    nu: acctEntries().filter(e => e.noUtr && !e.rev && mine(e) && noUtrOf(e.r).includes(e.ev)).map(e => ({ e, r: e.r, day: day(e) })).sort(s),
     op: data.filter(r => isOpen(r) && mine(r)).map(r => ({ r, day: receivedDay(r) })).sort(s) };
 }
-// the balance today, and once the receipts and payments listed are confirmed
-function peBal(c, vs, rc, nu) {
-  if (vs) { const now = balanceOf('out', c); return [now, r2(now + nu.reduce((s, { e }) => s + e.vAmount + (e.vComm || 0) - (e.draw || 0), 0) + rc.reduce((s, { m }) => s + (m.vComm || 0) - m.amount, 0))].map(v => balTxt(v, fmtINR)); }
+// the balance today, and once the receipts listed are verified (payments without a UTR are already in it)
+function peBal(c, vs, rc) {
+  if (vs) { const now = balanceOf('out', c); return [now, r2(now + rc.reduce((s, { m }) => s + (m.vComm || 0) - m.amount, 0))].map(v => balTxt(v, fmtINR)); }
   const now = balanceOf('in', c), q = {}, add = (k, v) => { q[k] = (q[k] || 0) + v; }; let d = 0;
   const txt = (v, L) => { const K = coOf(c), x = L.find(b => b.cur === K)?.q || 0; return K ? Math.abs(x) < 0.005 ? 'Settled' : `${bkAmt(Math.abs(x), K)} ${x > 0 ? 'Due' : 'Adv.'}` : [balTxt(v, fmtINR), curBalText(L)].filter(Boolean).join(' · '); };
   const L = clientCurBal(c); L.forEach(b => add(b.cur, b.q));
-  nu.forEach(({ e }) => { d += e.amount + (e.cComm || 0); if (e.cur && e.rate) add(e.cur, e.cad + e.cadComm); });
   rc.forEach(({ m }) => { const f = fxOf(m);
     if (m.party === c) { d += (m.cComm || 0) - m.amount; if (f) add(f.cur, (m.cComm && +f.rate ? m.cComm / f.rate : 0) - +f.qty); }
     else { d += f ? r2(+f.qty * (+m.toRate || +f.rate || 0)) : m.amount; if (f) add(f.cur, +f.qty); } }); // received for you, at their own rate
@@ -7052,11 +7052,11 @@ function peDraw(c, st) {
   peGoMark(st, on, A);
   if (!on) { box.innerHTML = ''; return; }
   const inP = x => peAll || peIn(x, st), rc = A.rc.filter(inP), nu = A.nu.filter(inP), op = A.op.filter(inP), out = n - rc.length - nu.length - op.length;
-  const k = x => `${x} entr${x === 1 ? 'y' : 'ies'}`, sum = (L, f) => r2(L.reduce((s, x) => s + f(x), 0)), [now, after] = peBal(c, vs, rc, nu);
+  const k = x => `${x} entr${x === 1 ? 'y' : 'ies'}`, sum = (L, f) => r2(L.reduce((s, x) => s + f(x), 0)), [now, after] = peBal(c, vs, rc);
   peLast = { ar: rc.map(x => money.find(m => m.id === x.m.id && !m.col) || x.m), nu: [...new Set(nu.map(x => x.r))] }; peTick = new Set([...peTick].filter(id => peLast.ar.some(m => m.id === id)));
   const day = d => `${dowTag(d)}${esc(ymdToDmy(d))}`, to = r => esc(payModeOf(r) === 'bank' ? r.accountNumber : payText(r)), other = (r, v) => esc(vs ? r.client : v ? vendorLabel(v) : 'no vendor yet');
   const left = r => vs ? toVendor(r, remaining(r)) : remaining(r), head = h => `<thead><tr>${h.map(t => `<th${/₹|^Commission$/.test(t) ? ' class="num"' : ''}>${t}</th>`).join('')}</tr></thead>`;
-  box.innerHTML = `<div class="peBal">${esc(vs ? vendorLabel(c) : subName(c, subNow))}: balance now <b>${esc(now)}</b>${rc.length || nu.length ? ` → once the ${k(rc.length + nu.length)} ${rc.length && nu.length ? 'to verify or without a UTR are' : rc.length ? `to verify ${rc.length === 1 ? 'is' : 'are'}` : `without a UTR ${nu.length === 1 ? 'is' : 'are'}`} confirmed <b>${esc(after)}</b>` : ''}${op.length ? `<div class="note">Still to be paid, not in these balances: ${k(op.length)}, ${fmtINR(sum(op, x => left(x.r)))}</div>` : ''}</div>
+  box.innerHTML = `<div class="peBal">${esc(vs ? vendorLabel(c) : subName(c, subNow))}: balance now <b>${esc(now)}</b>${rc.length ? ` → once the ${k(rc.length)} to verify ${rc.length === 1 ? 'is' : 'are'} confirmed <b>${esc(after)}</b>` : ''}${op.length ? `<div class="note">Still to be paid, not in these balances: ${k(op.length)}, ${fmtINR(sum(op, x => left(x.r)))}</div>` : ''}</div>
     ${out || peAll ? `<div class="note keepN peOut">${peAll ? 'Showing pending entries of all dates.' : `${out} more pending, outside these dates.`}<button type="button" class="link peAllB">${peAll ? 'Only the dates chosen' : 'Show them'}</button></div>` : ''}
     <div class="toolbar arBar"><div class="seg pgTabs" id="peTabs"><button data-t="ar"${peTab === 'ar' ? ' class="on"' : ''}>Accounts Receivable (${rc.length})</button><button data-t="ap"${peTab === 'ap' ? ' class="on"' : ''}>Accounts Payable (${nu.length + op.length})</button></div><span class="grow"></span>
       ${peTab === 'ar' ? `${rc.length ? '<button class="ok" id="peVerT" disabled>Verify ticked</button>' : ''}<button class="primary" id="peIn" title="Alt+R">+ <u class="hk">R</u>eceipt from client</button>` : '<button class="primary" id="peNew" title="Alt+O">+ New entry</button><button id="peOut">+ Payment to / from vendor</button>'}</div>
@@ -7073,8 +7073,8 @@ function peDraw(c, st) {
 const peIn = (x, st) => (!st.from || x.day >= st.from) && (!st.to || x.day <= st.to);
 // on the screen only: the line above the statement, and the statement's grey pending lines, lead to Pending entries (files and messages have none of this)
 function peGoMark(st, on, A) {
-  const w = [A.rc.length && `<button type="button" class="link" data-go="ar">${A.rc.length} receipt${A.rc.length === 1 ? '' : 's'} to verify</button>`, A.nu.length && `<button type="button" class="link" data-go="nu">${A.nu.length} payment${A.nu.length === 1 ? '' : 's'} without a UTR</button>`].filter(Boolean);
-  $('#peWarn').hidden = on || !!st.view || !w.length; $('#peWarn').innerHTML = $('#peWarn').hidden ? '' : `⚠ Not counted yet: ${w.join(' · ')}`;
+  const w = [A.rc.length && `Not counted yet: <button type="button" class="link" data-go="ar">${A.rc.length} receipt${A.rc.length === 1 ? '' : 's'} to verify</button>`, A.nu.length && `Counted, but no UTR yet: <button type="button" class="link" data-go="nu">${A.nu.length} payment${A.nu.length === 1 ? '' : 's'}</button>`].filter(Boolean);
+  $('#peWarn').hidden = on || !!st.view || !w.length; $('#peWarn').innerHTML = $('#peWarn').hidden ? '' : `⚠ ${w.join(' · ')}`;
   const L = !on && st.pw?.lines; if (!L?.length) return;
   const R = [...document.querySelectorAll('#csView tbody tr')], i = R.findIndex(tr => tr.textContent.trim() === 'Pending entries (not paid yet)'); if (i < 0) return;
   R.slice(i, i + L.length + 1).forEach((tr, n) => { tr.classList.add('peGo'); tr.dataset.pe = n ? L[n - 1].id : ''; tr.tabIndex = 0; tr.title = n ? 'Open in Pending entries, to mark it Done' : 'Open Pending entries'; });
@@ -7448,14 +7448,14 @@ function bkrList() {
     const u = vaUser(b.id), C = b.cur === 'INR' ? '₹' : b.cur;
     return { ...out, title: `Daily report – ${bkName(b.id)}`, file: `Daily Report ${bkName(b.id).replace(/•/g, '')}`, who: [b.bank, b.holder, u && `used by ${vendorLabel(u)}`].filter(Boolean).join(' · '), n: bkrSum(L, 'n'), num: [1, 2, 4, 5, 6, 7, 8], keep: [1, 8], none: '',
       head: ['Date', `Opening ${C}`, '+ Money added', 'Payouts', '− Paid out', '− Commission', '− Expenses', '− Other out', `Closing ${C}`], rows: L.map(o => ({ day: o.day, id: b.id, c: line(o, ymdToDmy(o.day)) })), foot: [line(T, 'Total')],
-      note: w ? `${cpN(w)} waiting (no UTR, to verify or pending) not counted yet.` : '' };
+      note: w ? `${cpN(w)} waiting (to verify or pending) not counted yet.` : '' };
   }
   if (k === 'v') {
     const L = bkrVendors(from, to), K = ['open', 'given', 'draw', 'pay', 'comm', 'cpaid', 'oth', 'close'], line = (x, name) => [name, ...K.map(f => ['open', 'close'].includes(f) ? Math.abs(x[f]) : x[f]), bkrBal(x.close), x.n + x.np], tot = {}; [...K, 'n', 'np'].forEach(f => { tot[f] = bkrSum(L, f); });
     const rows = L.map(x => { const c = line(x, vendorLabel(x.v)); c.splice(2, 0, bkrBal(x.open)); return { v: x.v, c }; }), ft = line(tot, 'Total'); ft.splice(2, 0, bkrBal(tot.open));
     return { ...out, title: 'Vendor money and commission', file: 'Vendor Money and Commission', n: bkrSum(L, 'n') + bkrSum(L, 'np'), num: [1, 3, 4, 5, 6, 7, 8, 9], keep: [1, 9], none: 'No payouts by vendors or payments to them in this period.',
       head: ['Vendor', 'At start ₹', '', 'Money given ₹', 'Used from your account ₹', 'Paid out by vendor ₹', 'Commission earned ₹', 'Commission paid ₹', 'Collected / returned ₹', 'At end ₹', '', 'Entries'], rows, foot: L.length ? [ft] : [],
-      note: 'At end = at start + money given + used from your account + commission paid + collected / returned − paid out − commission earned. A payout counts once it has its UTR.' };
+      note: 'At end = at start + money given + used from your account + commission paid + collected / returned − paid out − commission earned. A payout counts from the day it is marked Done, also before its UTR is added.' };
   }
   const G = bkrPays(from, to), all = G.flatMap(g => g.L), S = (L, f) => r2(L.filter(f).reduce((t, m) => t + m.amount, 0)), row = (name, L) => [name, '', '', '', '', S(L, m => !m.forComm), S(L, m => m.forComm), S(L, () => true)];
   return { ...out, title: 'Payments to vendors by bank', file: 'Payments to Vendors by Bank', n: all.length, num: [5, 6, 7], keep: [], none: 'No payments to vendors in this period.',
@@ -7605,7 +7605,7 @@ $('#elPdf').addEventListener('click', () => {
 });
 // ---------- Profit & Loss account (whole business, each client, each vendor) ----------
 // The business acts as an AGENT: money paid out for clients is not income (Ind AS 115 / AS 9 – revenue on a net basis).
-// Revenue = commission earned (payouts + collections), recognised on the day a payment is confirmed with its UTR;
+// Revenue = commission earned (payouts + collections), recognised on the day a payment is made (Done / part paid);
 // a bank return reverses its commission on the day it comes back. Direct cost = commission to vendors.
 // The ₹ difference between the client's and the vendor's rate is shown as exchange gain / (loss).
 const ymdOf = x => `${x.getFullYear()}-${pad(x.getMonth() + 1)}-${pad(x.getDate())}`;
@@ -7681,8 +7681,8 @@ function plLines(side, p, cur, prev) {
 }
 const plCount = x => `Total entries: ${x.n + x.nColl} (${x.n} payment${x.n === 1 ? '' : 's'}, ${x.nColl} collection${x.nColl === 1 ? '' : 's'})`;
 const PL_NOTES = ['Revenue is the commission only: you act as an agent, so money paid out for clients is not income (Ind AS 115 / AS 9, net basis).',
-  'Commission is counted on the day a payment is confirmed with its UTR / remarks; a payment returned by the bank reverses its commission on the day it comes back.',
-  'Payments still waiting for a UTR are not counted. Indirect expenses (rent, salaries, bank charges) and income tax are not kept in this register, so V is the profit before them.'];
+  'Commission is counted on the day a payment is made (Done or part paid), with or without its UTR; a payment returned by the bank reverses its commission on the day it comes back.',
+  'Indirect expenses (rent, salaries, bank charges) and income tax are not kept in this register, so V is the profit before them.'];
 const plCell = v => v == null ? '' : typeof v === 'string' ? v : acc(v);
 // client-wise / vendor-wise summary rows
 function plSummary(side, from, to) {
@@ -8096,7 +8096,7 @@ const FORMATS = {
       ['Name', 'Beneficiary name', 'Ravi Kumar'], ['Account Number', 'Bank account number (Text column)', '123456789012'], ['IFSC Code', '11 characters', 'HDFC0001234'], ['Amount', 'Amount paid in ₹', '50000'],
       ['Rate', 'Rate the payment was made at – ₹ per 1 unit of the currency', '68.50'], ['Currency', 'CAD, USD … (empty = your default currency)', 'CAD'],
       ['Vendor', 'Vendor code or name who paid it – needed for Accounts Payable', 'V1'], ['Status', 'Done (or Part)', 'Done'], ['Done on', 'Date paid, DD-MM-YYYY', '06-12-2026'],
-      ['Done by', 'Who marked it (optional)', 'Ravi'], ['UTR', 'Bank UTR / reference – without it (or Remarks) the payment shows as "No UTR" and is not counted yet', 'HDFCR52026120612345'],
+      ['Done by', 'Who marked it (optional)', 'Ravi'], ['UTR', 'Bank UTR / reference – without it (or Remarks) the payment is counted and shows as "No UTR"', 'HDFCR52026120612345'],
       ['Company', 'Company it was paid from (optional)', ''], ['Remarks', 'Note (optional; counts instead of a UTR, e.g. "paid cash")', '']],
     how: 'Upload it in Accounts Payable with "Upload paid entries…". An entry already in the Day Book (same account, amount and order no.) is marked Done; any other row is added as a paid entry.' },
   receivable: { file: 'Accounts-Receivable-Format.xlsx', sheet: 'Receipts', text: ['Ref'],
@@ -8317,16 +8317,15 @@ function registerSpec(copy = copyOf('#copyFor')) {
   if (mode === 'payable') {
     const L = forExport(payableLines(), payDay, e => e.r); if (!L.length) return null;
     if (!copyGuard(copy, L.map(e => e.r.client), vend)) return false;
-    const C = L.filter(e => !e.noUtr); // totals: confirmed payments only
-    const cur = {}; C.forEach(e => { if (e.cur && e.rate) cur[e.cur] = (cur[e.cur] || 0) + e.cad; });
-    const S = k => C.reduce((s, e) => s + (e[k] || 0), 0);
+    const cur = {}; L.forEach(e => { if (e.cur && e.rate) cur[e.cur] = (cur[e.cur] || 0) + e.cad; });
+    const S = k => L.reduce((s, e) => s + (e[k] || 0), 0);
     const amt = copy === 'vendor' ? 'vAmount' : 'amount'; // a vendor sees the rupees at their own rate, never the client's
     const client = clientOf(L.map(e => e.r.client), $('#fClient').value), per = apDates(), rc = byRecv() && per.some(Boolean), [from, to] = spanOf(L.map(e => rc ? receivedDay(e.r) : e.day));
     return applyCopy({ title: 'Accounts Payable', client, from, to, sub: [regFilterText(copy) || 'All', `${eCount(L)} payments`].join(' · '), file: exportName(copy === 'vendor' ? vendorLabel(vend) : client, from, to, 'Accounts Payable'), right: [7, 8, 9, 10, 11, 12],
       head: ['Work completed on', 'Client', 'Order', 'Name', 'Account / UPI', 'Vendor', 'Type', 'Amount Rs.', 'Rate', 'In currency', 'Comm earned', 'Comm payable', 'Margin', 'Company', 'UTR'],
       body: L.map(e => { const r = e.r; return [fmtDate(new Date(e.ev.on)), r.client, r.orderNumber || '', r.name, payModeOf(r) === 'bank' ? r.accountNumber : payText(r), payerTxt(e),
-        (e.rev ? 'Returned (-)' : e.part ? 'Part' : 'Full') + (e.noUtr && copy !== 'internal' ? ' (not in totals)' : ''), pdfNum(e[amt]), e.rate ? fmtNum(e.rate) : '', e.cur && e.rate ? `${e.cur} ${pdfNum(e.cad)}` : '',
-        pdfNum(e.cComm), pdfNum(e.vComm), pdfNum(e.cComm - e.vComm + (e.fx || 0)), e.ev.company || '', e.rev ? (e.ev.note || '') : e.noUtr ? 'No UTR (not in totals)' : (e.ev.ref || '')]; }),
+        (e.rev ? 'Returned (-)' : e.part ? 'Part' : 'Full'), pdfNum(e[amt]), e.rate ? fmtNum(e.rate) : '', e.cur && e.rate ? `${e.cur} ${pdfNum(e.cad)}` : '',
+        pdfNum(e.cComm), pdfNum(e.vComm), pdfNum(e.cComm - e.vComm + (e.fx || 0)), e.ev.company || '', e.rev ? (e.ev.note || '') : e.noUtr ? 'No UTR' : (e.ev.ref || '')]; }),
       foot: ['Total', '', '', '', '', '', '', pdfNum(S(amt)), '', curTotals(cur), pdfNum(S('cComm')), pdfNum(S('vComm')), pdfNum(S('cComm') - S('vComm') + S('fx')), '', ''] }, copy);
   }
   const rows = forExport(filtered()); if (!rows.length) return null;
@@ -8559,15 +8558,15 @@ function freezeComm(kind, key, oldCfg) {
 // every payment made (a whole entry, or each part of it), with the day, the vendor who paid it and the commission on both sides
 // A return from the bank is booked as a reversal (−) on the day it came back – the original payment stays on its own day,
 // so closed days never change (as in a normal books of account).
-// withNoUtr: also payments still waiting for their UTR / remarks (marked noUtr) – listed in Accounts Payable, but not counted in balances
+// a payment without a UTR / remarks counts like any other; it carries noUtr so that lists can say so
 // while a big report is drawn the payments are worked out once and reused (withAcMemo)
 let acMemo = null;
 function withAcMemo(fn) { const own = !acMemo; if (own) acMemo = {}; try { return fn(); } finally { if (own) acMemo = null; } }
 // who paid a payment, for your own lists: the vendor, another client, or you (from which bank)
 function payerTxt(e) { const ev = e.ev || {}; return e.vendor ? vendorLabel(e.vendor) : ev.byClient ? `paid by client ${ev.byClient}` : bkName(ev.bank) ? `own · ${bkName(ev.bank)}` : 'own company'; }
-function acctEntries(withNoUtr = false) {
-  if (acMemo?.[withNoUtr]) return acMemo[withNoUtr];
-  const res = acctEntriesCalc(withNoUtr); if (acMemo) acMemo[withNoUtr] = res; return res;
+function acctEntries() {
+  if (acMemo?.all) return acMemo.all;
+  const res = acctEntriesCalc(); if (acMemo) acMemo.all = res; return res;
 }
 // ----- an account of yours that a vendor pays out from: settings.vendorAcct = {code: [{from: first day, bank: account id ('' = stopped), comm: their commission comes out of it too}]} -----
 const vaList = v => settings.vendorAcct?.[v] || [];
@@ -8575,11 +8574,11 @@ function vaOn(v, day) { let x = null; vaList(v).forEach(a => { if (a.from <= day
 const vaNow = v => vaList(v).reduce((x, a) => !x || a.from >= x.from ? a : x, null);
 const vaUser = id => Object.keys(settings.vendorAcct || {}).find(v => vaNow(v)?.bank === id) || '';
 function vaPut(v, a) { (settings.vendorAcct ||= {})[v] = [...vaList(v).filter(x => x.from < a.from), a]; } // the newest choice holds from its day on
-function acctEntriesCalc(withNoUtr) {
+function acctEntriesCalc() {
   return data.flatMap(r => {
     const out = []; let live = [];
     (r.history || []).forEach(ev => {
-      if ((ev.status === 'part' || ev.status === 'done') && (withNoUtr || evOk(ev, r))) {
+      if (ev.status === 'part' || ev.status === 'done') {
         const amount = ev.amount ?? r.amount, vendor = ev.vendor ?? r.vendor ?? '';
         // vendor side at the vendor rate (foreign-currency entries); the difference is the rate margin
         const vAmount = vendor ? toVendor(r, amount) : amount, fx = r2(amount - vAmount);
@@ -8589,10 +8588,11 @@ function acctEntriesCalc(withNoUtr) {
         // the client side in the payment's currency at that day's rate (e.g. CAD)
         e.cur = evCur(ev, r); e.rate = evRate(ev, r);
         e.cad = e.cur && e.rate ? amount / e.rate : 0; e.cadComm = e.cur && e.rate ? e.cComm / e.rate : 0;
-        if (!evOk(ev, r)) e.noUtr = true;
+        if (!hasUtr(ev, r)) e.noUtr = true;
         const va = vendor && vaOn(vendor, e.day); if (va) { e.from = va.bank; e.drawC = va.comm ? e.vComm : 0; e.draw = r2(vAmount + e.drawC); } // paid out of an account of yours: the vendor is not owed it
         out.push(e); live.push(e);
       } else if (ev.status === 'returned') {
+        live.forEach(e => { delete e.noUtr; }); // it came back: no UTR to ask for any more
         live.forEach(e => out.push({ ...e, ev, rev: true, revOf: e, day: dayKey(ev.on), amount: -e.amount, vAmount: -e.vAmount, fx: -e.fx, cComm: -e.cComm, vComm: -e.vComm, ...(e.from ? { draw: -e.draw, drawC: -e.drawC } : {}), cad: -e.cad, cadComm: -e.cadComm }));
         live = [];
       }
@@ -8669,7 +8669,7 @@ function clientLedger(c, from, to, want) {
   E.filter(e => inP(e.day)).forEach(e => {
     const r = e.r, who = e.vendor ? `via ${e.vendor}` : 'own company', ord = r.orderNumber ? ` [${r.orderNumber}]` : '', rt = cur && e.cur === cur && e.rate ? ` @ ${fmtNum(e.rate)}` : '';
     if (!e.rev) {
-      lines.push({ on: e.ev.on, day: e.day, part: `Payout${e.part ? ' (part)' : ''} – ${r.name}${ord} ${who}${rt}`, ref: e.ev.ref || '', dr: e.amount, cr: 0, dq: q(e, e.cad), cq: 0, ce: e.cComm, cp: e.vComm, fx: e.fx, ord: r.orderNumber || '' });
+      lines.push({ on: e.ev.on, day: e.day, part: `Payout${e.part ? ' (part)' : ''} – ${r.name}${ord} ${who}${rt}`, ref: e.ev.ref || (e.noUtr ? 'No UTR' : ''), dr: e.amount, cr: 0, dq: q(e, e.cad), cq: 0, ce: e.cComm, cp: e.vComm, fx: e.fx, ord: r.orderNumber || '' });
       if (e.cComm) lines.push({ ord: r.orderNumber || '', on: e.ev.on, day: e.day, part: `Commission on above`, ref: '', dr: e.cComm, cr: 0, dq: q(e, e.cadComm), cq: 0, sub: true });
     } else {
       lines.push({ on: e.ev.on, day: e.day, part: `Returned from bank – reversal of ${r.name}${ord}${e.ev.note ? ' (' + e.ev.note + ')' : ''}`, ref: '', dr: 0, cr: -e.amount, dq: 0, cq: q(e, -e.cad), ce: e.cComm, cp: e.vComm, fx: e.fx, ord: r.orderNumber || '' });
@@ -9536,7 +9536,7 @@ function neClear() {
   $('#nePrio').value = '';
   // currency and rate stay for the next entry (most work in a batch comes in the same currency)
   // "Already paid" / "Client paid" stay ticked for the next entry; references are cleared
-  ['#nePdRef', '#nePdNote', '#neRcRef'].forEach(s => $(s).value = ''); neRcFollow = true;
+  ['#nePdRef', '#nePdNote', '#neRcRef'].forEach(s => $(s).value = ''); $('#nePdNoUtr').checked = false; neRcFollow = true;
   neFxSync(true);
   $('#neSno').value = nextSno();
   neRefresh();
@@ -9560,7 +9560,7 @@ function neSectInit(r) {
   $('#nePdComp').innerHTML = '<option value="">Choose company…</option>' + settings.companies.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
   $('#nePdComp').value = settings.companies.includes(settings.lastCompany) ? settings.lastCompany : '';
   ['#nePdRef', '#nePdNote', '#nePdRate', '#neRcRef', '#neRcQty', '#neRcAmt', '#neRcCur', '#neRcRate'].forEach(s => $(s).value = '');
-  $('#neRcOn').checked = false; $('#neRcDate').value = todayISO(); neRcFollow = true; bkSet('#neRcBank', '', true); neRcByFill('bank', '');
+  $('#nePdNoUtr').checked = $('#neRcOn').checked = false; $('#neRcDate').value = todayISO(); neRcFollow = true; bkSet('#neRcBank', '', true); neRcByFill('bank', '');
   { const v = $('#neVendor').value; nePdByFill('vendor', v); bkSet('#nePdBank', '', true); $('#nePdToRate').value = ''; $('#nePdToRate').dataset.k = ''; }
   const got = r && money.filter(m => m.kind === 'in' && m.entryId === r.id);
   $('#neRcDone').style.display = got?.length ? '' : 'none';
@@ -9568,11 +9568,12 @@ function neSectInit(r) {
   nePdSync(); neRcSync(true);
 }
 const neEntryAmt = () => Math.round((parseFloat($('#neAmt').value) || 0) * 100) / 100;
+const nePdPaid = () => !!($('#nePdRef').value.trim() || $('#nePdNote').value.trim()) || $('#nePdNoUtr').checked; // paid = a UTR, payment remarks, or ticked as paid without them
 function nePdSync() {
   if ($('#nePdWrap').style.display === 'none') return;
   if ($('#nePdBy').dataset.k !== nePdWhoV + '|' + $('#neClient').value) nePdByFill(nePdWhoV); // the entry's client changed
   $('#nePdCompWrap').style.display = settings.companies.length && nePdWhoV !== 'client' ? '' : 'none';
-  const cash = $('#nePdVia').value === 'cash', ok = !!($('#nePdRef').value.trim() || $('#nePdNote').value.trim()); // paid = a UTR or payment remarks
+  const cash = $('#nePdVia').value === 'cash', ok = nePdPaid();
   const amt = neEdit ? remaining(neEdit) || neEntryAmt() : neEntryAmt();
   $('#nePdWho [data-w="bank"]').textContent = cash ? 'Me (cash)' : 'Bank';
   const byV = $('#nePdBy').value, vend = nePdWhoV === 'vendor' ? byV : '';
@@ -9591,7 +9592,7 @@ function nePdSync() {
   $('#nePdRateLbl').textContent = `Conversion rate ₹ per ${pc || 'currency'}`;
   if (pc && !$('#nePdRate').value) $('#nePdRate').value = settings.payRates?.[pc] || $('#neRate').value || settings.fxRates?.[pc] || '';
   const prt = parseFloat($('#nePdRate').value) || 0;
-  $('#nePdSum').innerHTML = !ok ? `<b>Pending</b> – stays in the Day Book${vend ? ' with vendor ' + esc(vendorLabel(vend)) : ''}. <span class="note">Type the UTR or payment remarks once it is paid – it then goes to Accounts Payable.</span>`
+  $('#nePdSum').innerHTML = !ok ? `<b>Pending</b> – stays in the Day Book${vend ? ' with vendor ' + esc(vendorLabel(vend)) : ''}. <span class="note">Once it is paid, type the UTR or tick <b>Paid, no UTR yet</b> – it then goes to Accounts Payable.</span>`
     : (amt ? `${fmtINR(amt)} will be marked <b>Done</b>${pc && prt ? ` = <b>${esc(pc)} ${fmtNum(toCur(amt, prt))}</b> at ${fmtNum(prt)}` : ''}${who}. ` : '') + '<span style="color:var(--ok)">It goes straight to Accounts Payable.</span>';
 }
 // "Already paid" in the entry window: who paid it – your bank (or you, for cash), another client or a vendor (as Received by in a receipt)
@@ -9673,7 +9674,7 @@ function neRcSync(prefill) {
   $('#neRcSum').innerHTML = amt ? `<span style="color:var(--ok)">${esc(c || 'Client')} is credited <b>${fmtINR(amt)}</b> in Accounts Receivable</span>${cAmt ? ` and charged ${fmtINR(cAmt)} collection commission (your last rate for ${esc(mode)})` : ''}${esc(byT)}.` : 'Enter the amount received.';
 }
 ['#nePdVia', '#nePdComp'].forEach(s => $(s).addEventListener('change', nePdSync));
-['#nePdRef', '#nePdNote', '#nePdRate'].forEach(s => $(s).addEventListener('input', nePdSync));
+['#nePdRef', '#nePdNote', '#nePdRate', '#nePdNoUtr'].forEach(s => $(s).addEventListener('input', nePdSync));
 $('#neRcOn').addEventListener('change', () => neRcSync(false));
 $('#neRcMode').addEventListener('change', () => { neRcFollow = false; $('#neRcRate').value = ''; if (!isFx($('#neRcMode').value)) $('#neRcAmt').value = $('#neRcAmt').value || neEntryAmt() || ''; else { const rc = $('#neRcMode').value === 'USDT' ? 'USDT' : $('#neRcCur').value.trim().toUpperCase(); $('#neRcRate').value = (rc === 'USDT' ? settings.lastUsdtRate : settings.fxRates?.[rc]) || ''; } neRcSync(false); });
 $('#neRcCur').addEventListener('input', () => { neRcFollow = false; const rc = cNorm($('#neRcCur').value); $('#neRcRate').value = settings.fxRates?.[rc] || ''; neRcSync(false); });
@@ -9684,7 +9685,7 @@ $('#nePay').addEventListener('change', () => { $('#nePdVia').value = $('#nePay')
 // read both sections; false = something is missing (a message was shown)
 function neSectRead(client) {
   const out = { pd: null, rc: null };
-  if ($('#nePdWrap').style.display !== 'none' && ($('#nePdRef').value.trim() || $('#nePdNote').value.trim())) { // paid: it has a UTR or payment remarks
+  if ($('#nePdWrap').style.display !== 'none' && nePdPaid()) {
     const d = $('#nePdDate').value;
     if (!d) { $('#nePdDate').focus(); toast('Choose the Paid on date'); return false; }
     if (d > todayISO()) { $('#nePdDate').focus(); toast('Paid on is in the future – please check'); return false; }
@@ -9737,7 +9738,6 @@ function payRcMake(r, ev, toC, K, rt, amount = ev.amount ?? r.amount) {
   if (K === 'USDT') Object.assign(m, { usdt: n, usdtRate: rt }); else if (K) Object.assign(m, { cur: K, fxQty: n, fxRate: rt });
   if (K && !coOf(toC)) ((settings.toRates ||= {})[toC] ||= {})[K] = rt;
   ev.byClient = toC; ev.payRc = m.id;
-  if (!evOk(ev, r)) m.unverified = true; // like the payment: counted once it has a UTR / remarks – verify it then
   money.push(m); return m;
 }
 // the receipt made for a payment another client paid: gone when someone else is now the payer
@@ -9766,10 +9766,10 @@ function neSectApply(r, s) {
     if (s.pd.bank) ev.bank = s.pd.bank;
     setPayRate(ev, r, s.pd.rate);
     if (s.pd.byClient) { const m = payRcMake(r, ev, s.pd.byClient, s.pd.toCur, s.pd.toRate, amount);
-      said.push(`${m.party} credited ${fmtINR(amount)}${s.pd.toCur ? ` (${bkAmt(fxOf(m)?.qty || 0, s.pd.toCur)})` : ''} → Accounts Receivable${m.unverified ? ' (to verify)' : ''}`); }
+      said.push(`${m.party} credited ${fmtINR(amount)}${s.pd.toCur ? ` (${bkAmt(fxOf(m)?.qty || 0, s.pd.toCur)})` : ''} → Accounts Receivable`); }
     addEvent(r, ev);
     if (s.pd.company) settings.lastCompany = s.pd.company;
-    said.push(evOk(ev, r) ? 'Done → Accounts Payable' : 'Done → Accounts Payable (No UTR – not counted yet)');
+    said.push('Done → Accounts Payable' + (hasUtr(ev, r) ? '' : ' (no UTR yet – you can add it later)'));
   }
   if (s.rc) {
     const m = { ...s.rc, ...(r.subClient && s.rc.party === r.client ? { subParty: r.subClient } : {}), entryId: r.id, note: [r.orderNumber && 'Order ' + r.orderNumber, r.name].filter(Boolean).join(' – ') };
@@ -10391,7 +10391,7 @@ $('#neDlg').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target
 
 // ---------- UTR reminder ----------
 // Done entries without a UTR / reference number
-const needsUtr = r => unconfirmed(r).length > 0;
+const needsUtr = r => noUtrOf(r).length > 0;
 function renderUtrRemind() {
   const miss = data.filter(needsUtr);
   const vp = mode === 'daybook' && $('section[data-page="register"]').classList.contains('show') ? vpList().length : 0; // Vendor pending: in the Day Book only
@@ -10400,7 +10400,7 @@ function renderUtrRemind() {
   $('#utrTxt').style.display = $('#utrOpen').style.display = miss.length ? '' : 'none';
   remindBar();
   if (!miss.length) return;
-  $('#utrCount').textContent = `${miss.length} entr${miss.length === 1 ? 'y needs' : 'ies need'} a UTR`;
+  $('#utrCount').textContent = `${miss.length} entr${miss.length === 1 ? 'y has' : 'ies have'} no UTR yet`;
   const oldest = miss.map(r => dayKey(r.doneOn)).filter(Boolean).sort()[0];
   const days = oldest ? Math.round((new Date(todayISO()) - new Date(oldest)) / 864e5) : 0;
   $('#utrOldest').textContent = oldest && days > 0 ? `(oldest ${days} day${days > 1 ? 's' : ''})` : '';
@@ -10415,9 +10415,9 @@ function remindBar() {
 let utrList = [];
 function openUtr(rows) {
   // one line per payment still missing a UTR / remarks (a part-paid entry can have several)
-  utrList = (rows || data).flatMap(r => unconfirmed(r).map(ev => ({ r, ev }))).sort((a, b) => String(a.ev.on).localeCompare(String(b.ev.on)));
+  utrList = (rows || data).flatMap(r => noUtrOf(r).map(ev => ({ r, ev }))).sort((a, b) => String(a.ev.on).localeCompare(String(b.ev.on)));
   if (!utrList.length) return toast('No paid entries are missing a UTR or remarks');
-  $('#utrInfo').textContent = `${utrList.length} payment(s) without a UTR or remarks · ${fmtINR(utrList.reduce((s, x) => s + (x.ev.amount ?? x.r.amount), 0))}. Oldest first. They move to Accounts Payable once a UTR or remark is added.`;
+  $('#utrInfo').textContent = `${utrList.length} payment(s) without a UTR or remarks · ${fmtINR(utrList.reduce((s, x) => s + (x.ev.amount ?? x.r.amount), 0))}. Oldest first. They already count in the books; the UTR is for your records and reports.`;
   $('#utrRows').innerHTML = utrList.map(({ r, ev }, i) => `<tr data-i="${i}"><td>${esc(fmtDate(new Date(ev.on)))}${ev.status === 'part' ? '<div class="note">part</div>' : ''}</td><td>${esc(r.client)}</td><td>${esc(r.orderNumber)}</td><td>${esc(r.name)}</td>
     <td class="mono">${esc(payModeOf(r) === 'bank' ? r.accountNumber : payText(r))}</td><td class="num">${fmtINR(ev.amount ?? r.amount)}</td>
     <td>${esc([(ev.vendor ?? r.vendor) && vendorLabel(ev.vendor ?? r.vendor), ev.company].filter(Boolean).join(' · '))}</td>
@@ -10467,7 +10467,7 @@ $('#utrSave').addEventListener('click', () => {
   if (!n) return toast('Type at least one UTR or remark');
   save(); $('#utrDlg').close(); renderAll();
   const left = data.filter(needsUtr).length;
-  toast(`${n} payment(s) updated and moved to Accounts Payable` + (left ? ` · ${left} entr${left > 1 ? 'ies' : 'y'} still missing` : ' · all done'));
+  toast(`${n} payment(s) updated` + (left ? ` · ${left} entr${left > 1 ? 'ies' : 'y'} still missing` : ' · all done'));
 });
 
 // ---------- Boot ----------
@@ -10521,7 +10521,7 @@ function renderSummaryIn() {
     kpi('You owe vendors now', fmtINR(youOwe), vOwe ? `vendors owe you ${fmtINR(vOwe)}` : 'all vendors, today') +
     kpi('Work to transfer', fmtINR(openAmt), `${open.length} entr${open.length === 1 ? 'y' : 'ies'} in the Day Book`, '', Q.open);
   // needs attention
-  const noUtr = acctEntries(true).filter(e => e.noUtr && !e.rev), toVer = money.filter(m => m.kind === 'in' && !verified(m)), ret = data.filter(r => statusOf(r) === 'returned');
+  const noUtr = acctEntries().filter(e => e.noUtr && !e.rev), toVer = money.filter(m => m.kind === 'in' && !verified(m)), ret = data.filter(r => statusOf(r) === 'returned');
   const un = clientUnpaid(7), late = Object.entries(un).filter(([, x]) => x.overdue > 0.005).sort((a, b) => b[1].overdue - a[1].overdue);
   const loss = plSummary('c', from, to).filter(x => x.profit < -0.005), vloss = plSummary('v', from, to).filter(x => x.profit < -0.005);
   const oldest = open.reduce((m, r) => Math.max(m, ageDays(r)), 0);
@@ -10533,7 +10533,7 @@ function renderSummaryIn() {
     remV.length && [`${remV.length} vendor${remV.length === 1 ? '' : 's'} with pending work not reminded today (${fmtINR(remV.reduce((s, x) => s + x.amt, 0))})`, `${remV.slice(0, 4).map(x => vendorLabel(x.code)).join(', ')}${remV.length > 4 ? ' …' : ''} · click to send the WhatsApp reminders`, 'remindV', 'warn'],
     remLeft.length && [`${remLeft.length} client${remLeft.length === 1 ? '' : 's'} with a balance due not reminded today (${fmtINR(remLeft.reduce((s, x) => s + x.due, 0))})`, `${remLeft.slice(0, 4).map(x => x.c).join(', ')}${remLeft.length > 4 ? ' …' : ''} · click to send the WhatsApp reminders`, 'remind', 'warn'],
     open.length && [`${open.length} entr${open.length === 1 ? 'y' : 'ies'} still to transfer (${fmtINR(openAmt)})`, `oldest ${oldest} day(s)`, 'daybook', oldest > 2 ? 'warn' : ''],
-    noUtr.length && [`${noUtr.length} payment(s) waiting for a UTR (${fmtINR(noUtr.reduce((s, e) => s + e.amount, 0))})`, 'not counted until the UTR is added', 'noutr', 'warn'],
+    noUtr.length && [`${noUtr.length} payment(s) without a UTR (${fmtINR(noUtr.reduce((s, e) => s + e.amount, 0))})`, 'counted in the books · click to add the UTR', 'noutr', 'warn'],
     toVer.length && [`${toVer.length} receipt(s) to verify (${fmtINR(toVer.reduce((s, m) => s + m.amount, 0))})`, 'not credited to the clients yet', 'verify', 'warn'],
     ret.length && [`${ret.length} entr${ret.length === 1 ? 'y' : 'ies'} returned by the bank`, 'to pay again or send back', 'returned', 'bad'],
     ...late.slice(0, 5).map(([c, x]) => [`${c} has ${fmtINR(x.overdue)} unpaid for over 7 days`, `oldest payment ${ymdToDmy(x.oldest)} · ${fmtINR(x.due)} due in all`, 'client:' + c, 'bad']),
@@ -10626,7 +10626,7 @@ function nxCalc(c, from = '', to = '') {
   const work = per ? live.filter(got1) : live, total = r2(work.reduce((s, r) => s + r.amount, 0)), totalF = work.reduce((s, r) => s + r.amount * ratio(r), 0);
   const canc = rs.filter(r => stOf(r) === 'cancelled' && (!per || got1(r))), twice = rs.filter(r => stOf(r) === 'twice' && (!per || got1(r)));
   const todayEv = rs.flatMap(r => payEvents(r).filter(ev => dayKey(ev.on) === today).map(ev => ({ r, ev, a: evAmt(ev, r) })));
-  // money and commission (confirmed payments only – with UTR / remarks – and verified receipts)
+  // money and commission (every payment made and verified receipts)
   const E0 = acctEntries().filter(e => e.client === c), E = per ? E0.filter(e => inP(e.day)) : E0, sumE = f => r2(E.reduce((s, e) => s + (f(e) || 0), 0));
   const ins = money.filter(m => m.kind === 'in' && m.party === c && (!per || inP(m.on))), insV = ins.filter(verified), unver = ins.filter(m => !verified(m));
   const rets = money.filter(m => m.kind === 'ret' && m.party === c && (!per || inP(m.on))), retAmt = r2(rets.reduce((s, m) => s + m.amount, 0)), heldAmt = r2(rets.reduce((s, m) => s + (m.col ? m.amount : 0), 0));
@@ -10663,9 +10663,9 @@ function nxCalc(c, from = '', to = '') {
   // observations
   const O = [];
   const gap = r2(xfer - confirmed);
-  if (gap > 0.005) { const nu = live.flatMap(r => payEvents(r).filter(ev => !evOk(ev, r)).map(() => r));
-    O.push({ t: `${fmtINR(gap)} transferred but not counted as confirmed.`, s: `Transferred shows ${fmtINR(xfer)}, but confirmed payouts and commission are based on ${fmtINR(confirmed)}.` +
-      (nu.length ? ` ${nu.length} payment(s) have no UTR or remarks yet (${[...new Set(nu.map(r => r.orderNumber || r.name))].slice(0, 6).join(', ')}).` : '') + ' Add the UTR so that the payment and its commission are recorded.' }); }
+  if (gap > 0.005) O.push({ t: `${fmtINR(gap)} transferred but not counted as confirmed.`, s: `Transferred shows ${fmtINR(xfer)}, but confirmed payouts and commission are based on ${fmtINR(confirmed)}.` });
+  const nu = live.filter(r => noUtrOf(r).length);
+  if (nu.length) O.push({ internal: true, t: `${nu.length} paid entr${nu.length === 1 ? 'y has' : 'ies have'} no UTR yet.`, s: `They are counted. Add the UTR when you have it (${[...new Set(nu.map(r => r.orderNumber || r.name))].slice(0, 6).join(', ')}${nu.length > 6 ? ' …' : ''}).` });
   if (main) { const rates = [];
     live.forEach(r => { if (isFxEntry(r) && r.cur === main) rates.push([r.orderNumber || r.name, r2(r.amount / r.fxAmt)]); payEvents(r).forEach(ev => { if (ev.rate && evCur(ev, r) === main) rates.push([r.orderNumber || r.name, +ev.rate]); }); });
     insV.forEach(m => { const f = fxOf(m); if (f && !m.cc && f.cur === main && +f.rate) rates.push(['receipt ' + ymdToDmy(m.on), +f.rate]); });
@@ -10711,7 +10711,7 @@ function nxSections(x, copy) {
   if (P) { const [t, o, w, ...rest] = st; w[0] = 'Work received'; w[1] = String(x.nWork); o[0] += asT; st.splice(0, st.length, w, t, ...rest, o); }
   const ta = !x.hasToday ? '' : x.todayEv.length ? `Today's activity (${x.tDmy}): ${x.todayEv.length === 1 ? 'one' : x.todayEv.length} ${x.todayEv.every(e => paidSoFar(e.r) > 0 && isOpen(e.r)) ? 'part-' : ''}payment${x.todayEv.length === 1 ? '' : 's'} of ${fmtINR(x.todayEv.reduce((s, e) => s + e.a, 0))} made` +
     (I && x.todayEv.some(e => e.ev.vendor || e.r.vendor) ? ` by ${[...new Set(x.todayEv.map(e => vendorLabel(e.ev.vendor || e.r.vendor)).filter(Boolean))].join(', ')}` : '') +
-    (x.todayEv.some(e => !evOk(e.ev, e.r)) ? ` – ${x.todayEv.filter(e => !evOk(e.ev, e.r)).length} still without a UTR` : '') + '.' : `Today's activity (${x.tDmy}): no payments today.`;
+    (x.todayEv.some(e => !hasUtr(e.ev, e.r)) ? ` – ${x.todayEv.filter(e => !hasUtr(e.ev, e.r)).length} still without a UTR` : '') + '.' : `Today's activity (${x.tDmy}): no payments today.`;
   const mHead = ['Month', 'Payouts', 'Amount (Rs.)', 'Comm earned (Rs.)', ...(I ? ['Comm payable (Rs.)', 'Margin (Rs.)'] : []), ...(Q ? [`Amount (${qc})`, `Comm earned (${qc})`, ...(I ? [`Comm payable (${qc})`] : [])] : [])];
   const mS = f => x.months.reduce((s, m) => s + f(m), 0), qn = v => pdfNum(r2(v));
   const mRows = x.months.map(m => [m.label, String(m.n), n(m.amt), n(m.cE), ...(I ? [n(m.cP), n(m.m)] : []), ...(Q ? [qn(m.qa), qn(m.qE), ...(I ? [qn(m.qP)] : [])] : [])]);
@@ -11155,11 +11155,11 @@ function bkLegs() {
   });
   // payouts you made yourself from one of your banks (Day Book → Already paid → Paid by Bank)
   data.forEach(r => payEvents(r).forEach((ev, i) => { if (!bkOf(ev.bank)) return; const amt = ev.amount ?? r.amount;
-    L.push({ src: 'e', id: r.id, leg: 'pay' + i, on: dayKey(ev.on), at: ev.on || '', type: 'Payout', party: [r.client, r.name].filter(Boolean).join(' – '), ref: [r.orderNumber && 'Order ' + r.orderNumber, ev.ref, ev.note].filter(Boolean).join(' · '),
-      sign: -1, cur: 'INR', qty: amt, inr: amt, bank: ev.bank, wait: evOk(ev, r) ? '' : 'No UTR' }); }));
+    L.push({ src: 'e', id: r.id, leg: 'pay' + i, on: dayKey(ev.on), at: ev.on || '', type: 'Payout', party: [r.client, r.name].filter(Boolean).join(' – '), ref: [r.orderNumber && 'Order ' + r.orderNumber, ev.ref, ev.note, !hasUtr(ev, r) && 'No UTR'].filter(Boolean).join(' · '),
+      sign: -1, cur: 'INR', qty: amt, inr: amt, bank: ev.bank, wait: '' }); }));
   // payouts (and commission) a vendor made out of this account
-  if (Object.keys(settings.vendorAcct || {}).length) acctEntries(true).forEach((e, i) => { if (!e.from) return; const r = e.r, base = { src: 'e', id: r.id, on: e.day, at: 'z' + (e.ev.on || ''), sign: -1, cur: 'INR', bank: e.from, /* z: after the money added that day */ wait: e.noUtr ? 'No UTR' : '' };
-    const ref = [r.orderNumber && 'Order ' + r.orderNumber, e.ev.ref, e.rev ? 'returned by bank' : '', e.ev.note].filter(Boolean).join(' · ');
+  if (Object.keys(settings.vendorAcct || {}).length) acctEntries().forEach((e, i) => { if (!e.from) return; const r = e.r, base = { src: 'e', id: r.id, on: e.day, at: 'z' + (e.ev.on || ''), sign: -1, cur: 'INR', bank: e.from, /* z: after the money added that day */ wait: '' };
+    const ref = [r.orderNumber && 'Order ' + r.orderNumber, e.ev.ref, e.rev ? 'returned by bank' : e.noUtr ? 'No UTR' : '', e.ev.note].filter(Boolean).join(' · ');
     L.push({ ...base, leg: 'v' + i, type: 'Payout by vendor', party: [vendorLabel(e.vendor), r.client, r.name].filter(Boolean).join(' – '), ref, qty: e.vAmount, inr: e.vAmount });
     if (e.drawC) L.push({ ...base, leg: 'c' + i, type: 'Vendor commission', party: vendorLabel(e.vendor), ref: r.orderNumber ? 'Order ' + r.orderNumber : r.name || '', qty: e.drawC, inr: e.drawC }); });
   cash.forEach(e => {

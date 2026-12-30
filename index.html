@@ -953,7 +953,7 @@
       <div data-h="am">Every bank transfer entry saved without an account number. Type the numbers in the list, or <b>Paste many…</b> from Excel, then click <b>Save</b>: the Cash Book password is asked once for all of them. Tick several lines to put one number on all of them. Cancelled and reassigned entries, UPI and cash are not listed. The files have no vendor names, so a client can fill in the numbers and send them back.</div>
       <div data-h="vn">One vendor, of any date, in two lists. <b>Still to be paid</b>: entries given to the vendor and not transferred yet (Pending, Part paid, Returned). <b>Paid out, payment due to vendor</b>: payments the vendor already made that your payments to them, and the money they collected for you, do not cover yet, oldest settled first. PDF, Excel and CSV hold the list that is open. <b>Vendor copy</b> can be sent to the vendor – no client names, amounts at the vendor’s rate. <b>My copy</b> also shows the client and is marked INTERNAL.</div>
       <div data-h="cr">Every client in ₹ and in each currency they deal in, for the dates chosen here. Each payment is at its own rate. INTERNAL – not for clients or vendors.</div>
-      <div data-h="bk"><b>By bank</b>: what came into and went out of each of your bank accounts. Click a bank for its full statement. <b>By vendor</b>: money you gave each vendor for payouts, what they paid out, the commission they earned, the commission you paid them, and what is left. <b>Payments to vendors</b>: every payment, bank by bank. To enter one, click <b>+ Payment to vendor</b> and choose <b>Money for payouts</b> or <b>Commission paid</b>. INTERNAL – not for clients or vendors.</div>
+      <div data-h="bk"><b>By bank</b>: what came into and went out of each of your bank accounts. Click a bank for its full statement. <b>Daily</b>: one account day by day, with the opening balance, money added, payouts, commission, expenses and closing balance; click a day to see its entries. <b>By vendor</b>: money you gave each vendor for payouts, what they paid out, the commission they earned, the commission you paid them, and what is left. <b>Payments to vendors</b>: every payment, bank by bank. To enter one, click <b>+ Payment to vendor</b> and choose <b>Money for payouts</b> or <b>Commission paid</b>. INTERNAL – not for clients or vendors.</div>
       <div data-h="pl">You act as an agent: money paid out for clients is not income. Income is the commission earned (on payouts and collections) and the rate difference; the cost is the commission to vendors. Click a client or vendor in the summary to see them on their own. INTERNAL.</div>
     </div>
 
@@ -1088,7 +1088,7 @@
         <button id="bkrPdf" class="primary">PDF</button>
         <details class="fMenu"><summary>Files <span aria-hidden="true">▾</span></summary><div><div class="arDl"><button id="bkrXlsx">Excel</button><button id="bkrCsv">CSV</button></div></div></details>
       </div>
-      <div class="toolbar arBar"><div class="seg pgTabs" id="bkrTabs" role="group" aria-label="Which list"><button data-t="b">By bank</button><button data-t="v">By vendor</button><button data-t="p">Payments to vendors</button></div><span class="grow"></span><b id="bkrCount"></b></div>
+      <div class="toolbar arBar"><div class="seg pgTabs" id="bkrTabs" role="group" aria-label="Which list"><button data-t="b">By bank</button><button data-t="d">Daily</button><button data-t="v">By vendor</button><button data-t="p">Payments to vendors</button></div><select id="bkrBank" title="Account" aria-label="Account" autocomplete="off"></select><span class="grow"></span><b id="bkrCount"></b></div>
       <div class="tablewrap" id="bkrOut"></div>
     </div>
 
@@ -1270,7 +1270,7 @@
       <label class="note">From <input type="date" max="2099-12-31" id="bpFrom"></label>
       <label class="note">To <input type="date" max="2099-12-31" id="bpTo"></label>
       <span class="grow" style="min-width:0"></span>
-      <button id="bpIn" class="primary" title="Alt+R">+ <u class="hk">R</u>eceipt from client</button><button id="bpOut" title="Money for payouts, or commission, paid to a vendor from this bank">+ Payment to vendor</button><button id="bpRep" title="All banks and vendors in one report">Bank report</button><button id="bpAdd">+ Bank account</button>
+      <button id="bpIn" class="primary" title="Alt+R">+ <u class="hk">R</u>eceipt from client</button><button id="bpAddM" title="Put money into the account that is open">+ Add money</button><button id="bpExp" title="An expense paid from the account that is open">+ Expense</button><button id="bpEdit" title="Name, opening balance and the vendor who pays out from it">Change account</button><button id="bpOut" title="Money for payouts, or commission, paid to a vendor from this bank">+ Payment to vendor</button><button id="bpRep" title="All banks and vendors in one report">Bank report</button><button id="bpAdd">+ Bank account</button>
     </div>
     <div class="ivHold" id="bpCards"></div>
     <div class="empty card" id="bpEmpty">Add your bank accounts with “+ Bank account”. Then choose one on each receipt, and every transaction adds up here under that bank.</div>
@@ -1280,7 +1280,7 @@
       <div class="toolbar" id="bpAssign" style="margin:0 0 8px"><span class="note">Tick the entries, choose the bank and set it for all of them.</span><select id="bpTo2" aria-label="Bank"></select><button id="bpDo" class="primary">Set bank</button></div>
       <div class="tablewrap tall"><table><thead id="bpHead"></thead><tbody id="bpRows"></tbody><tfoot id="bpFoot"></tfoot></table><div class="empty" id="bpRowsEmpty"></div></div>
     </div>
-    <p class="note"><b>For your own use only.</b> Counted: verified receipts, money paid back to clients, payments to and from vendors, and Cash Book entries that used a bank. Payouts your vendors make to beneficiaries are not here, because they do not leave your bank.</p>
+    <p class="note"><b>For your own use only.</b> Counted: verified receipts, money paid back to clients, payments to and from vendors, and Cash Book entries that used a bank. Payouts your vendors make with their own money are not here. Payouts a vendor makes from one of these accounts are: choose the vendor in the account, with <b>Change account</b>.</p>
   </section>
 
   <section data-page="settings">
@@ -1786,8 +1786,32 @@
   </div>
   <label style="display:block; margin-top:12px"><input type="checkbox" id="bkDef" style="width:auto"> Default for this currency – filled in by itself on receipts</label>
   <label style="display:block; margin-top:6px" id="bkOffWrap"><input type="checkbox" id="bkOff" style="width:auto"> Closed – do not offer it any more (its statement stays)</label>
+  <div id="bkUseWrap" style="margin-top:12px; padding:10px 12px; border:1px solid #dde1e5; border-radius:8px">
+    <b>Vendor who pays out from this account</b>
+    <div class="grid2" style="grid-template-columns:1fr 1fr; gap:0 12px">
+      <div><label class="f" for="bkUse">Vendor</label><select id="bkUse" style="width:100%"></select></div>
+      <div id="bkUseFromW"><label class="f" for="bkUseFrom" id="bkUseFromL">From (work completed on)</label><input id="bkUseFrom" type="date" max="2099-12-31" style="width:100%"></div>
+    </div>
+    <label style="display:block; margin-top:8px" id="bkUseCW"><input type="checkbox" id="bkUseC" style="width:auto"> Their commission comes out of this account too</label>
+    <div class="note" style="margin-top:6px">Each payout this vendor completes is taken off this account by itself, so you do not enter it as a payment to them.</div>
+  </div>
   <div class="note" id="bkNote" style="margin-top:6px"></div>
   <div class="actions"><button id="bkDel" class="danger" style="margin-right:auto">Remove</button><button id="bkCancel">Cancel</button><button id="bkSave" class="ok">Save</button></div>
+</dialog>
+<!-- money put into one of your accounts, or an expense paid from it (saved as a Cash Book entry) -->
+<dialog id="afDlg" style="max-width:480px">
+  <h3 id="afTitle"></h3>
+  <div class="grid2" style="grid-template-columns:1fr 1fr; gap:0 12px">
+    <div><label class="f">Date</label><div class="dateD"><span class="dow"></span><input id="afOn" type="date" max="2099-12-31"></div></div>
+    <div><label class="f" id="afAmtL" for="afAmt">Amount</label><input id="afAmt" type="number" step="0.01" min="0" style="width:100%"></div>
+  </div>
+  <div id="afFromW"><label class="f" for="afFrom">Where the money comes from</label><select id="afFrom" style="width:100%"></select></div>
+  <div id="afWhoW"><label class="f" for="afWho">Who put it in</label><input id="afWho" autocomplete="off" style="width:100%"></div>
+  <div id="afCatW"><label class="f" for="afCat">Expense for</label><select id="afCat" style="width:100%"></select></div>
+  <label class="f" for="afRef">Reference (optional)</label><input id="afRef" autocomplete="off">
+  <label class="f" for="afNote">Note (optional)</label><input id="afNote" autocomplete="off">
+  <div class="bkInfo" id="afBal"></div>
+  <div class="actions"><button id="afCancel">Cancel</button><button id="afSave" class="ok">Save</button></div>
 </dialog>
 <dialog id="qaDlg" style="max-width:420px">
   <h3 id="qaTitle">New client</h3>
@@ -3889,6 +3913,7 @@ const HELP = [
   ['report', 'Make a report and find it again', '#settings/files', ['Click <b>+ Make report…</b> and choose a pending report or a client report.', 'It is saved in <b>Settings → Report files</b>, where you can download it, open it or send it.', 'Client reports never show vendors, commission or margin.']],
 ];
 const HELP_Q = [
+  ['My vendor pays out from my account (e.g. Star Enterprise). How do I add money and see it day by day?', ['In <a href="#bankbook">Bank accounts</a>, click <b>+ Bank account</b> and type its name. Under <b>Vendor who pays out from this account</b>, choose the vendor and the first day.', 'Open the account and click <b>+ Add money</b> each time you put money in, and <b>+ Expense</b> for charges and other costs.', 'Give the vendor work as usual. When you mark a payout Done with its UTR, the amount and their commission come off the account.', 'The daily report is in <a href="#reports">Reports</a> → <b>Bank report</b> → <b>Daily</b>. Choose the account and <b>Today</b>, or a whole month.']],
   ['How do I put money in the bank for a vendor to use, and where is their commission?', ['In <a href="#bankbook">Bank accounts</a>, click your bank, then <b>+ Payment to vendor</b>. Choose the vendor and <b>Money for payouts</b>, type the amount and save. It goes out of your bank and is held in the vendor’s account.', 'When you mark their payouts Done with the UTR, the amount and their commission are taken off by themselves. The commission rate is in <a href="#settings/vendors">Settings → Vendors</a>.', 'If you pay the commission separately, enter it the same way and choose <b>Commission paid to the vendor</b>.', 'To see it all, open <a href="#reports">Reports</a> → <b>Bank report</b>: <b>By bank</b>, <b>By vendor</b> (what is left with each vendor) and <b>Payments to vendors</b>.']],
   ['How do I find entries without an account number and fill them in?', ['In <a href="#reports">Reports</a>, open <b>Account no. missing</b>. Type the number (and IFSC) beside each entry; Enter goes to the next one. Then click <b>Save</b> or press <b>Alt+S</b>.', 'Many at once: click <b>Paste many…</b> and paste the cells from Excel. If the lines have the order number or name, each number goes to that entry. To put one number on several entries, tick them.', 'To ask the client for the numbers, choose the client and send the <b>Excel</b> file from <b>Files</b>. When it comes back filled in, copy its rows and paste them in <b>Paste many…</b>.']],
   ['How do I make a detailed pending report of one client?', ['In <a href="#reports">Reports</a>, open <b>Pending</b> under Clients and choose the client. Click <b>Still to be paid</b> for the entries not transferred yet, or <b>Paid out, payment due from client</b> for the payments the client still has to pay you for. Each shows the days pending and the total.', 'Choose <b>Client copy</b> to send it to the client (no vendor names), or <b>My copy</b> to see the vendor too. Then click <b>PDF</b>, or <b>Files</b> for Excel and CSV.']],
@@ -6394,12 +6419,12 @@ $('#siRows').addEventListener('click', e => {
 // Reports: the page opens on its home page, the list of all reports in groups
 const RP_LIST = [['Clients', [['cs:c', 'Statement', 'Work, payments and balance', 'Client statement'], ['cp', 'Pending', 'Still to be paid, and payment due', 'Client pending'], ['rc', 'Reconcile', 'One client, one month, every entry'], ['cr', 'Currency report', 'Every client in ₹ and each currency']]],
   ['Vendors', [['cs:v', 'Statement', 'Work done, paid and balance', 'Vendor statement'], ['vn', 'Pending', 'Work not paid yet, and payment due', 'Vendor pending'], ['bk:v', 'Payments and commission', 'Money given, commission paid, what is left']]],
-  ['Bank and business', [['bk:b', 'Bank report', 'Opening, in, out and closing of each bank'], ['pl', 'Profit & Loss', 'Commission earned less vendor cost']]],
+  ['Bank and business', [['bk:b', 'Bank report', 'Opening, in, out and closing of each bank'], ['bk:d', 'Daily report', 'One account, day by day'], ['pl', 'Profit & Loss', 'Commission earned less vendor cost']]],
   ['Checks and files', [['am', 'Account no. missing', 'Fill in one by one or paste many'], ['si', 'Recorded statements', 'Statements already sent, open again'], ['files', 'Report files', 'Work files, pending and client reports']]]];
 let rpTab = 'home', rpGo = '';
 const rpCar = { c: '', v: '', last: '', per: '', from: '', to: '' }; // what was chosen by hand on this visit: it goes along to the next report
 const rpSeen = { c: '', v: '' }; // the client and vendor last shown: reports of one client or vendor open with them; lists of all stay on all
-const rpKey = () => rpTab === 'cs' ? 'cs:' + csSideNow() : rpTab === 'bk' ? (['v', 'p'].includes(settings.bkrTab) ? 'bk:v' : 'bk:b') : rpTab;
+const rpKey = () => rpTab === 'cs' ? 'cs:' + csSideNow() : rpTab === 'bk' ? settings.bkrTab === 'd' ? 'bk:d' : ['v', 'p'].includes(settings.bkrTab) ? 'bk:v' : 'bk:b' : rpTab;
 $('#rpSw').innerHTML = RP_LIST.map(([g, L]) => `<optgroup label="${esc(g)}">${L.map(([k, n, , long]) => `<option value="${k}">${esc(long || n)}</option>`).join('')}</optgroup>`).join('');
 function rpSync() { if (rpTab !== 'home') $('#rpSw').value = rpKey(); }
 function rpShow(t) {
@@ -6414,8 +6439,10 @@ function rpShow(t) {
     $('#rptSearch').placeholder = home ? 'Search name, order no., UTR, amount, date…' : 'Search this report…';
   }
   if (t || home) rpRender(); // the search box is shared: the report is drawn with it
-  rpSync(); pageFit();
+  rpSync(); if (t) rpMark(); pageFit();
 }
+// the browser's Back from another page comes back to the report that was open, also when a link on another page opened it
+function rpMark() { const k = rpTab === 'home' ? '' : rpKey(); if (location.hash === '#reports' && (history.state?.rp || '') !== k) history.replaceState({ rp: k }, ''); }
 // the client or vendor on the screen of the report that is open
 function rpTake() {
   const c = { cs: csSideNow() === 'c' && '#csClient', cp: '#cpWho', am: '#amWho', rc: '#rcClient', pl: settings.plView === 'c' && '#plParty', si: settings.siSide !== 'v' && '#siWho' }[rpTab];
@@ -6545,7 +6572,7 @@ function vendorMessage(code) {
   const lines = rows.map((r, i) =>
     `${i + 1}. ${r.priority && prioRank(r) < 9 ? `🔴 *${r.priority}* ` : ''}${r.vendorOrder ? `[${r.vendorOrder}] ` : ''}*${r.name}*\n${payLines(r)}\n   Amount: ${amtText(r)}\n   ${[r.client, r.orderNumber && 'Order ' + r.orderNumber].filter(Boolean).join(' · ')}`);
   return `*Payout list – ${v ? v.name : code}* (${fmtDate(new Date())})\n\n` + lines.join('\n\n') +
-    `\n\n*Total: ${rows.length} payment${rows.length === 1 ? '' : 's'}, ${fmtINR(vSum(rows))}*\nPlease share the UTR numbers once done.`;
+    `\n\n*Total: ${rows.length} payment${rows.length === 1 ? '' : 's'}, ${fmtINR(vSum(rows))}*${vaOn(code, todayISO()) ? `\nPlease pay from: *${bkOf(vaOn(code, todayISO()).bank).bank}*` : ''}\nPlease share the UTR numbers once done.`;
 }
 // reminder for work already sent and still pending (oldest first, urgent on top)
 const sinceDays = iso => iso ? Math.max(0, Math.round((new Date(todayISO()) - new Date(dayKey(iso))) / 864e5)) : 0;
@@ -6746,7 +6773,7 @@ function siItems(c, to, by, sent, vs) {
   const m = new Map(), add = (x, day, v, t) => { const o = m.get(x); if (o) o.v = r2(o.v + v); else m.set(x, { x, day, v: r2(v), t }); };
   const was = siSent(c, vs), inc = (d, x) => !to || d <= to || (sent && was(x));
   if (vs) {
-    stEntries(c, by, vs).forEach(e => { if (inc(e.day, e.ev)) add(e.ev, e.day, e.vAmount + (e.vComm || 0), e.r.name); });
+    stEntries(c, by, vs).forEach(e => { if (inc(e.day, e.ev)) add(e.ev, e.day, e.vAmount + (e.vComm || 0) - (e.draw || 0), e.r.name); });
     money.forEach(x => { if (!inc(x.on, x)) return;
       if (x.kind === 'out' && x.party === c) add(x, x.on, x.dir === 'from' ? x.amount : -x.amount, 'payment'); else if (x.kind === 'in' && verified(x) && x.collector === c) add(x, x.on, (x.vComm || 0) - x.amount, 'collection'); });
     return [...m.values()];
@@ -6832,6 +6859,9 @@ function vendorStatement(v, from, to, o = {}) {
     if (!e.rev) lines.push({ day: e.day, on: e.ev.on, note: `Paid to ${r.name}${e.part ? ' (part payment)' : ''}`, sub, chg: r2(e.vAmount + cmm), amt: e.vAmount, comm: cmm, amtQ: qc ? e.cad : 0, qc, work: true, e, ord });
     else lines.push({ day: e.day, on: e.ev.on, note: `Returned by bank – ${r.name}`, sub: [sub, e.ev.note].filter(Boolean).join(' · '), pay: r2(-e.vAmount - cmm), amt: -e.vAmount, comm: -cmm, amtQ: qc ? -e.cad : 0, qc, work: true, e, ord });
   });
+  // paid out of an account of yours: one line a day for what they took from it
+  { const G = new Map(); E.filter(e => e.from && isIn(e.day, e.ev)).forEach(e => { const k = e.day + '|' + e.from, g = G.get(k) || { day: e.day, from: e.from, v: 0, c: 0 }; g.v = r2(g.v + e.draw); g.c = r2(g.c + e.drawC); G.set(k, g); });
+    G.forEach(g => { if (Math.abs(g.v) > 0.005) lines.push({ day: g.day, on: g.day + 'T23:58', note: `${g.v > 0 ? 'Paid from' : 'Returned to'} our account ${bkOf(g.from)?.bank || ''}`, sub: g.c ? 'your commission included' : '', acct: true, ...(g.v > 0 ? { pay: g.v } : { chg: -g.v }) }); }); }
   money.filter(m => m.kind === 'out' && m.party === v && isIn(m.on, m)).forEach(m => lines.push({ day: m.on, on: m.on + 'T23:59', note: m.dir === 'from' ? 'Money from you' : `${m.forComm ? 'Commission paid' : 'Payment'} to you – ${moneyMode(m).split(' · ')[0]}`,
     sub: [m.ref, m.note, late(m.on)].filter(Boolean).join(' · '), pay: m.dir === 'from' ? -m.amount : m.amount }));
   money.filter(m => m.kind === 'in' && verified(m) && m.collector === v && isIn(m.on, m)).forEach(m => {
@@ -6853,8 +6883,8 @@ function vendorStatement(v, from, to, o = {}) {
   const pe = E.filter(e => isIn(e.day, e.ev)), outs = pe.filter(e => !e.rev), backs = pe.filter(e => e.rev);
   return { side: 'v', c: v, who: vendorLabel(v), by, from, to, base, view, adj, no: view ? view.no : base ? base.no + 1 : 0, open, lines, paid, chg, period, close, curs: [], work: stWork(pe, e => e.vAmount),
     nPay: lines.filter(l => l.pay && !l.adj).length, nChg: lines.filter(l => l.chg && !l.adj).length,
-    nOut: outs.length, out: r2(outs.reduce((s, e) => s + e.vAmount, 0)), comm: r2(T('comm') + lines.filter(l => !l.work && l.chg && !l.adj).reduce((s, l) => s + l.chg, 0)),
-    nBack: backs.length, back: r2(-backs.reduce((s, e) => s + e.vAmount + (e.vComm || 0), 0)), recd: T('pay', l => !l.work && !l.coll && !l.adj), coll: T('pay', l => l.coll) };
+    nOut: outs.length, out: r2(outs.reduce((s, e) => s + e.vAmount, 0)), comm: r2(T('comm') + lines.filter(l => !l.work && l.chg && !l.adj && !l.acct).reduce((s, l) => s + l.chg, 0)),
+    nBack: backs.length, back: r2(-backs.reduce((s, e) => s + e.vAmount + (e.vComm || 0), 0)), recd: r2(T('pay', l => !l.work && !l.coll && !l.adj) - T('chg', l => l.acct)), coll: T('pay', l => l.coll) };
 }
 // From / To as dates: a blank From = the first entry's date, a blank To = the last entry's date (else today)
 const csPeriodTxt = st => { const ds = (st.lines || []).map(l => l.day).filter(Boolean).sort(), f = st.from || ds[0], t = st.to || ds[ds.length - 1] || todayISO();
@@ -7001,7 +7031,7 @@ function peList(c, vs, by) {
 }
 // the balance today, and once the receipts and payments listed are confirmed
 function peBal(c, vs, rc, nu) {
-  if (vs) { const now = balanceOf('out', c); return [now, r2(now + nu.reduce((s, { e }) => s + e.vAmount + (e.vComm || 0), 0) + rc.reduce((s, { m }) => s + (m.vComm || 0) - m.amount, 0))].map(v => balTxt(v, fmtINR)); }
+  if (vs) { const now = balanceOf('out', c); return [now, r2(now + nu.reduce((s, { e }) => s + e.vAmount + (e.vComm || 0) - (e.draw || 0), 0) + rc.reduce((s, { m }) => s + (m.vComm || 0) - m.amount, 0))].map(v => balTxt(v, fmtINR)); }
   const now = balanceOf('in', c), q = {}, add = (k, v) => { q[k] = (q[k] || 0) + v; }; let d = 0;
   const txt = (v, L) => { const K = coOf(c), x = L.find(b => b.cur === K)?.q || 0; return K ? Math.abs(x) < 0.005 ? 'Settled' : `${bkAmt(Math.abs(x), K)} ${x > 0 ? 'Due' : 'Adv.'}` : [balTxt(v, fmtINR), curBalText(L)].filter(Boolean).join(' · '); };
   const L = clientCurBal(c); L.forEach(b => add(b.cur, b.q));
@@ -7108,7 +7138,7 @@ addEventListener('keydown', e => {
   if (b && (b[1] !== 'r' || rcLast)) $(b).click(); else if (o) openNewEntry(); else openMoney('in');
 }, true);
 // Alt+S = the Save button of the window open on top, else of the page shown: the same as clicking it (checks and password too)
-const SV_BTN = ['#neSave', '#mnSave', '#rtSave', '#bkSave', '#beSave', '#reSave', '#utrSave', '#ncSave', '#cpSave', '#dSave', '#amSave', '#cbSave', '#ivSave', '#cbsSave'], SV_ALL = [...SV_BTN, '.tsGo'].join(', ');
+const SV_BTN = ['#neSave', '#mnSave', '#rtSave', '#bkSave', '#beSave', '#reSave', '#utrSave', '#ncSave', '#cpSave', '#dSave', '#amSave', '#cbSave', '#ivSave', '#cbsSave', '#afSave'], SV_ALL = [...SV_BTN, '.tsGo'].join(', ');
 function svMark(b) { const t = b.firstChild; if (t?.nodeType !== 3 || !t.data.startsWith('Save')) return; const u = document.createElement('u'); u.className = 'hk'; u.textContent = 'S'; t.data = t.data.slice(1); b.prepend(u); }
 SV_BTN.forEach(s => { const b = $(s); b.title ||= 'Alt+S'; svMark(b); new MutationObserver(() => svMark(b)).observe(b, { childList: true }); }); // the text of some changes: "Save changes", "Save 5 account numbers"
 addEventListener('keydown', e => {
@@ -7370,19 +7400,22 @@ function bkrDates() {
 }
 const bkrSum = (L, k) => r2(L.reduce((t, x) => t + (x[k] || 0), 0));
 // each bank in its own currency; only what the bank statement counts (verified, not pending, not before the opening date)
-const BKR_IN = { Received: 'cl' }, BKR_OUT = { 'Paid to vendor': 'ven', 'Commission to vendor': 'com', Payout: 'own' };
+const BKR_IN = { Received: 'cl' }, BKR_OUT = { 'Paid to vendor': 'ven', 'Commission to vendor': 'com', 'Vendor commission': 'com', Payout: 'own', 'Payout by vendor': 'own', Expense: 'exp' };
+// the column a movement belongs to; a payout the bank returned is taken off the payouts
+const bkrCat = l => l.v > 0 && !/^(Payout by vendor|Vendor commission)$/.test(l.type) ? [BKR_IN[l.type] || 'oin', l.v] : [BKR_OUT[l.type] || 'oout', -l.v];
 function bkrBanks(from, to) {
   const legs = bkLegs();
-  return bkList().map(b => { const X = bkCalc(b, from, to, legs), o = { id: b.id, name: bkName(b.id), holder: b.holder || '', cur: b.cur, off: b.off, open: X.open, close: X.close, cl: 0, oin: 0, ven: 0, com: 0, own: 0, oout: 0, n: 0, wait: 0 };
-    X.rows.forEach(l => { if (l.bal == null) { o.wait++; return; } o.n++; const k = l.v > 0 ? BKR_IN[l.type] || 'oin' : BKR_OUT[l.type] || 'oout'; o[k] = r2(o[k] + Math.abs(l.v)); });
+  return bkList().map(b => { const X = bkCalc(b, from, to, legs), o = { id: b.id, name: bkName(b.id), holder: b.holder || '', cur: b.cur, off: b.off, open: X.open, close: X.close, cl: 0, oin: 0, ven: 0, com: 0, own: 0, exp: 0, oout: 0, n: 0, wait: 0 };
+    X.rows.forEach(l => { if (l.bal == null) { o.wait++; return; } o.n++; const [k, v] = bkrCat(l); o[k] = r2(o[k] + v); });
     return o; }).filter(o => !o.off || o.n || Math.abs(o.close) > 0.005);
 }
 // the vendor's account, seen as their money: + = your money is with them, − = you owe them
 function bkrVendors(from, to) {
   const inP = d => (!from || d >= from) && (!to || d <= to);
-  return acBook(acctEntries(), 'v', d => !!from && d < from, inP).map(x => {
+  const E = acctEntries(); return acBook(E, 'v', d => !!from && d < from, inP).map(x => {
     const M = money.filter(m => m.kind === 'out' && m.party === x.p && inP(m.on)), S = f => r2(M.filter(f).reduce((t, m) => t + m.amount, 0));
-    const o = { v: x.p, open: r2(-x.open), given: S(m => m.dir !== 'from' && !m.forComm), pay: r2(x.pay), comm: r2(x.comm), cpaid: S(m => m.dir !== 'from' && m.forComm), oth: r2(x.coll - S(m => m.dir === 'from')), close: r2(-x.close), n: x.n, np: M.length };
+    const o = { v: x.p, open: r2(-x.open), given: S(m => m.dir !== 'from' && !m.forComm), pay: r2(x.pay), comm: r2(x.comm), cpaid: S(m => m.dir !== 'from' && m.forComm), oth: r2(x.coll - S(m => m.dir === 'from')), draw: 0, close: r2(-x.close), n: x.n, np: M.length };
+    E.forEach(e => { if (e.vendor === x.p && e.from && inP(e.day)) { o.draw = r2(o.draw + e.draw - e.drawC); o.cpaid = r2(o.cpaid + e.drawC); } });
     return o; }).filter(o => o.n || o.np || ['open', 'close', 'comm', 'oth'].some(k => Math.abs(o[k]) > 0.005));
 }
 function bkrPays(from, to) {
@@ -7396,21 +7429,33 @@ function bkrPays(from, to) {
 const bkrBal = v => Math.abs(v) < 0.005 ? 'Settled' : v > 0 ? 'left with vendor' : 'you owe';
 // one description of the open list, for the screen and the files: rows of cells, numbers as numbers
 function bkrList() {
-  const [from, to] = bkrDates(), k = ['v', 'p'].includes(settings.bkrTab) ? settings.bkrTab : 'b', out = { k, from, to };
+  const [from, to] = bkrDates(), k = ['v', 'p', 'd'].includes(settings.bkrTab) ? settings.bkrTab : 'b', out = { k, from, to };
   if (k === 'b') {
-    const L = bkrBanks(from, to), cs = [...new Set(L.map(x => x.cur))].sort((a, b) => (a !== 'INR') - (b !== 'INR') || a.localeCompare(b)), K = ['open', 'cl', 'oin', 'ven', 'com', 'own', 'oout', 'close'];
+    const L = bkrBanks(from, to), cs = [...new Set(L.map(x => x.cur))].sort((a, b) => (a !== 'INR') - (b !== 'INR') || a.localeCompare(b)), K = ['open', 'cl', 'oin', 'ven', 'own', 'com', 'exp', 'oout', 'close'];
     const line = (x, name) => [name, x.cur, ...K.map(f => x[f]), x.n], n = bkrSum(L, 'n'), w = bkrSum(L, 'wait');
-    return { ...out, title: 'Bank report', file: 'Bank Report', n, num: [2, 3, 4, 5, 6, 7, 8, 9], keep: [2, 9], none: 'Add your bank accounts first: Bank accounts → + Bank account.',
-      head: ['Bank', 'Currency', 'Opening', '+ From clients', '+ Other in', '− To vendors', '− Vendor commission', '− Payouts by you', '− Other out', 'Closing', 'Entries'],
+    return { ...out, title: 'Bank report', file: 'Bank Report', n, num: [2, 3, 4, 5, 6, 7, 8, 9, 10], keep: [2, 10], none: 'Add your bank accounts first: Bank accounts → + Bank account.',
+      head: ['Bank', 'Currency', 'Opening', '+ From clients', '+ Other in', '− To vendors', '− Payouts', '− Commission', '− Expenses', '− Other out', 'Closing', 'Entries'],
       rows: L.map(x => ({ id: x.id, c: line(x, x.name + (x.holder ? ` · ${x.holder}` : '')) })), foot: cs.map(c => { const S = L.filter(x => x.cur === c), o = { cur: c, n: bkrSum(S, 'n') }; K.forEach(f => { o[f] = bkrSum(S, f); }); return line(o, 'Total'); }),
       note: w ? `${cpN(w)} waiting (to verify, pending or before the opening date) not counted.` : '' };
   }
+  if (k === 'd') {
+    const b = bkOf($('#bkrBank').value), K = ['open', 'add', 'own', 'com', 'exp', 'oout', 'close'], D = new Map(); if (!b) return { ...out, title: 'Daily report', n: 0, num: [], keep: [], head: [], rows: [], foot: [], note: '', none: 'Add your bank accounts first: Bank accounts → + Bank account.' };
+    const X = bkCalc(b, from, to), z = (day, open) => ({ day, open, add: 0, np: 0, nr: 0, own: 0, com: 0, exp: 0, oout: 0, close: open, n: 0 }); let bal = X.open;
+    X.rows.forEach(l => { if (l.bal == null) return; let o = D.get(l.on); if (!o) D.set(l.on, o = z(l.on, bal)); let [c, v] = bkrCat(l); if (c === 'cl' || c === 'oin') c = 'add'; else if (c === 'ven') c = 'oout';
+      o[c] = r2(o[c] + v); if (c === 'own') o[v < 0 ? 'nr' : 'np']++; if (l.type !== 'Vendor commission') o.n++; bal = o.close = l.bal; });
+    if (!D.size) D.set(to || todayISO(), z(to || todayISO(), X.open));
+    const L = [...D.values()], line = (o, name) => [name, ...K.slice(0, 2).map(f => o[f]), [o.np || !o.nr ? o.np : '', o.nr && `${o.nr} returned`].filter(x => x !== '' && x !== 0 || x === o.np && !o.nr).join(', '), ...K.slice(2).map(f => o[f])], T = z('', X.open), w = X.rows.filter(l => l.bal == null && l.type !== 'Vendor commission').length; ['add', 'np', 'nr', 'own', 'com', 'exp', 'oout'].forEach(f => { T[f] = bkrSum(L, f); }); T.close = X.close;
+    const u = vaUser(b.id), C = b.cur === 'INR' ? '₹' : b.cur;
+    return { ...out, title: `Daily report – ${bkName(b.id)}`, file: `Daily Report ${bkName(b.id).replace(/•/g, '')}`, who: [b.bank, b.holder, u && `used by ${vendorLabel(u)}`].filter(Boolean).join(' · '), n: bkrSum(L, 'n'), num: [1, 2, 4, 5, 6, 7, 8], keep: [1, 8], none: '',
+      head: ['Date', `Opening ${C}`, '+ Money added', 'Payouts', '− Paid out', '− Commission', '− Expenses', '− Other out', `Closing ${C}`], rows: L.map(o => ({ day: o.day, id: b.id, c: line(o, ymdToDmy(o.day)) })), foot: [line(T, 'Total')],
+      note: w ? `${cpN(w)} waiting (no UTR, to verify or pending) not counted yet.` : '' };
+  }
   if (k === 'v') {
-    const L = bkrVendors(from, to), K = ['open', 'given', 'pay', 'comm', 'cpaid', 'oth', 'close'], line = (x, name) => [name, ...K.map(f => ['open', 'close'].includes(f) ? Math.abs(x[f]) : x[f]), bkrBal(x.close), x.n + x.np], tot = {}; [...K, 'n', 'np'].forEach(f => { tot[f] = bkrSum(L, f); });
+    const L = bkrVendors(from, to), K = ['open', 'given', 'draw', 'pay', 'comm', 'cpaid', 'oth', 'close'], line = (x, name) => [name, ...K.map(f => ['open', 'close'].includes(f) ? Math.abs(x[f]) : x[f]), bkrBal(x.close), x.n + x.np], tot = {}; [...K, 'n', 'np'].forEach(f => { tot[f] = bkrSum(L, f); });
     const rows = L.map(x => { const c = line(x, vendorLabel(x.v)); c.splice(2, 0, bkrBal(x.open)); return { v: x.v, c }; }), ft = line(tot, 'Total'); ft.splice(2, 0, bkrBal(tot.open));
-    return { ...out, title: 'Vendor money and commission', file: 'Vendor Money and Commission', n: bkrSum(L, 'n') + bkrSum(L, 'np'), num: [1, 3, 4, 5, 6, 7, 8], keep: [1, 8], none: 'No payouts by vendors or payments to them in this period.',
-      head: ['Vendor', 'At start ₹', '', 'Money given ₹', 'Paid out by vendor ₹', 'Commission earned ₹', 'Commission paid ₹', 'Collected / returned ₹', 'At end ₹', '', 'Entries'], rows, foot: L.length ? [ft] : [],
-      note: 'At end = at start + money given + commission paid + collected / returned − paid out − commission earned. A payout counts once it has its UTR.' };
+    return { ...out, title: 'Vendor money and commission', file: 'Vendor Money and Commission', n: bkrSum(L, 'n') + bkrSum(L, 'np'), num: [1, 3, 4, 5, 6, 7, 8, 9], keep: [1, 9], none: 'No payouts by vendors or payments to them in this period.',
+      head: ['Vendor', 'At start ₹', '', 'Money given ₹', 'Used from your account ₹', 'Paid out by vendor ₹', 'Commission earned ₹', 'Commission paid ₹', 'Collected / returned ₹', 'At end ₹', '', 'Entries'], rows, foot: L.length ? [ft] : [],
+      note: 'At end = at start + money given + used from your account + commission paid + collected / returned − paid out − commission earned. A payout counts once it has its UTR.' };
   }
   const G = bkrPays(from, to), all = G.flatMap(g => g.L), S = (L, f) => r2(L.filter(f).reduce((t, m) => t + m.amount, 0)), row = (name, L) => [name, '', '', '', '', S(L, m => !m.forComm), S(L, m => m.forComm), S(L, () => true)];
   return { ...out, title: 'Payments to vendors by bank', file: 'Payments to Vendors by Bank', n: all.length, num: [5, 6, 7], keep: [], none: 'No payments to vendors in this period.',
@@ -7419,28 +7464,30 @@ function bkrList() {
     foot: all.length ? [row('Total', all)] : [], note: '' };
 }
 function renderBankRep() {
+  { const el = $('#bkrBank'), L = bkList().filter(b => !b.off || b.id === settings.bkrBank), want = [settings.bkrBank, L.find(b => vaUser(b.id))?.id, L[0]?.id].find(id => bkOf(id)); el.innerHTML = L.map(b => `<option value="${esc(b.id)}">${esc(bkName(b.id))}</option>`).join(''); el.value = want || ''; el.style.display = settings.bkrTab === 'd' ? '' : 'none'; }
   const D = bkrLast = bkrList(), cell = (c, i) => D.num.includes(i) ? `<td class="num">${!c && !D.keep.includes(i) ? '' : c < 0 ? `<span class="ivNeg">−${ivMoney(-c)}</span>` : ivMoney(c)}</td>` : `<td>${esc(c)}</td>`;
   document.querySelectorAll('#bkrTabs button').forEach(b => { const me = b.dataset.t === D.k; b.classList.toggle('on', me); b.setAttribute('aria-pressed', me); });
   $('#bkrCount').textContent = D.rows.length ? `Total entries: ${D.n}` : '';
   $('#bkrOut').innerHTML = D.rows.length ? `<table><thead><tr>${D.head.map((h, i) => `<th${D.num.includes(i) ? ' class="num"' : ''}>${esc(h)}</th>`).join('')}</tr></thead>
-    <tbody>${D.rows.map(r => r.sub ? `<tr style="background:#f1f4f7; font-weight:600">${r.c.map(cell).join('')}</tr>` : `<tr style="cursor:pointer" title="Click to open" ${r.id ? `data-b="${esc(r.id)}"` : r.v ? `data-v="${esc(r.v)}"` : `data-m="${esc(r.m)}"`}>${r.c.map(cell).join('')}</tr>`).join('')}</tbody>
+    <tbody>${D.rows.map(r => r.sub ? `<tr style="background:#f1f4f7; font-weight:600">${r.c.map(cell).join('')}</tr>` : `<tr style="cursor:pointer" title="Click to open" ${r.id ? `data-b="${esc(r.id)}" data-day="${r.day || ''}"` : r.v ? `data-v="${esc(r.v)}"` : `data-m="${esc(r.m)}"`}>${r.c.map(cell).join('')}</tr>`).join('')}</tbody>
     <tfoot>${D.foot.map(f => `<tr class="total">${f.map(cell).join('')}</tr>`).join('')}</tfoot></table>${D.note ? `<div class="note" style="padding:8px">${esc(D.note)}</div>` : ''}` : `<div class="empty" style="display:block">${esc(D.none)}</div>`;
   pageFit();
 }
 function bkrSpec() {
   const D = bkrLast, pl = t => typeof t === 'string' ? t.replace(/₹/g, 'Rs.').replace(/−/g, '-').replace(/[–→]/g, '-').replace(/•/g, '') : t, cells = c => c.map((x, i) => D.num.includes(i) ? !x && !D.keep.includes(i) ? '' : pdfNum(x) : pl(x)), body = D.rows.map(r => cells(r.c));
   const extra = D.foot.length > 1 ? D.foot.map(cells) : [];
-  return { title: `${D.title} - INTERNAL (not for clients or vendors)`, whoLbl: 'For', client: 'All banks and vendors', from: D.from, to: D.to || todayISO(), file: exportName(D.k === 'b' ? 'All banks' : 'All vendors', D.from, D.to, D.file) + ' (INTERNAL)', right: D.num,
+  return { title: `${pl(D.title)} - INTERNAL (not for clients or vendors)`, whoLbl: 'For', client: D.who ? pl(D.who) : 'All banks and vendors', from: D.from, to: D.to || todayISO(), file: exportName(D.k === 'd' ? D.file.replace('Daily Report ', '') : D.k === 'b' ? 'All banks' : 'All vendors', D.from, D.to, D.k === 'd' ? 'Daily Report' : D.file) + ' (INTERNAL)', right: D.num,
     head: D.head.map(pl), body: [...body, ...extra], foot: extra.length ? undefined : cells(D.foot[0]), bold: [...D.rows.flatMap((r, i) => r.sub ? [i] : []), ...extra.map((_, i) => body.length + i)], notes: [`Total entries: ${D.n}`, pl(D.note)].filter(Boolean) };
 }
 ['pdf', 'xlsx', 'csv'].forEach(k => $(`#bkr${k[0].toUpperCase()}${k.slice(1)}`).addEventListener('click', () => bkrLast?.rows.length ? exportAs(k, bkrSpec()) : toast('Nothing to export')));
-$('#bkrTabs').addEventListener('click', e => { const t = e.target.closest('button')?.dataset.t; if (t) { settings.bkrTab = t; save(); renderBankRep(); } });
+$('#bkrTabs').addEventListener('click', e => { const t = e.target.closest('button')?.dataset.t; if (t) { settings.bkrTab = t; save(); renderBankRep(); rpMark(); } });
+$('#bkrBank').addEventListener('change', e => { settings.bkrBank = e.target.value; save(); renderBankRep(); });
 $('#bkrPer').addEventListener('change', e => { settings.bkrPeriod = e.target.value; save(); renderBankRep(); });
 ['#bkrFrom', '#bkrTo'].forEach(s => $(s).addEventListener('change', () => { settings.bkrPeriod = 'custom'; save(); renderBankRep(); }));
 $('#bkrOut2').addEventListener('click', () => openMoney('out'));
 $('#bkrOut').addEventListener('click', e => { const d = e.target.closest('tr')?.dataset; if (!d) return;
   if (d.m) { const m = money.find(x => x.id === d.m); if (m) openMoney('out', m); }
-  else if (d.b) { settings.bpSel = d.b; settings.bpPeriod = 'custom'; $('#bpFrom').value = bkrLast.from; $('#bpTo').value = bkrLast.to; save(); location.hash = '#bankbook'; }
+  else if (d.b) { settings.bpSel = d.b; settings.bpPeriod = 'custom'; $('#bpFrom').value = d.day || bkrLast.from; $('#bpTo').value = d.day || bkrLast.to; save(); location.hash = '#bankbook'; }
   else if (d.v) { settings.csSide = 'v'; settings.csLastV = d.v; $('#csClient').dataset.side = ''; peOn = false; save(); rpShow('cs'); } });
 
 // ---------- Data entry log: what was entered each day and when ----------
@@ -8522,6 +8569,12 @@ function acctEntries(withNoUtr = false) {
   if (acMemo?.[withNoUtr]) return acMemo[withNoUtr];
   const res = acctEntriesCalc(withNoUtr); if (acMemo) acMemo[withNoUtr] = res; return res;
 }
+// ----- an account of yours that a vendor pays out from: settings.vendorAcct = {code: [{from: first day, bank: account id ('' = stopped), comm: their commission comes out of it too}]} -----
+const vaList = v => settings.vendorAcct?.[v] || [];
+function vaOn(v, day) { let x = null; vaList(v).forEach(a => { if (a.from <= day && (!x || a.from >= x.from)) x = a; }); return x?.bank && bkOf(x.bank) ? x : null; }
+const vaNow = v => vaList(v).reduce((x, a) => !x || a.from >= x.from ? a : x, null);
+const vaUser = id => Object.keys(settings.vendorAcct || {}).find(v => vaNow(v)?.bank === id) || '';
+function vaPut(v, a) { (settings.vendorAcct ||= {})[v] = [...vaList(v).filter(x => x.from < a.from), a]; } // the newest choice holds from its day on
 function acctEntriesCalc(withNoUtr) {
   return data.flatMap(r => {
     const out = []; let live = [];
@@ -8537,9 +8590,10 @@ function acctEntriesCalc(withNoUtr) {
         e.cur = evCur(ev, r); e.rate = evRate(ev, r);
         e.cad = e.cur && e.rate ? amount / e.rate : 0; e.cadComm = e.cur && e.rate ? e.cComm / e.rate : 0;
         if (!evOk(ev, r)) e.noUtr = true;
+        const va = vendor && vaOn(vendor, e.day); if (va) { e.from = va.bank; e.drawC = va.comm ? e.vComm : 0; e.draw = r2(vAmount + e.drawC); } // paid out of an account of yours: the vendor is not owed it
         out.push(e); live.push(e);
       } else if (ev.status === 'returned') {
-        live.forEach(e => out.push({ ...e, ev, rev: true, revOf: e, day: dayKey(ev.on), amount: -e.amount, vAmount: -e.vAmount, fx: -e.fx, cComm: -e.cComm, vComm: -e.vComm, cad: -e.cad, cadComm: -e.cadComm }));
+        live.forEach(e => out.push({ ...e, ev, rev: true, revOf: e, day: dayKey(ev.on), amount: -e.amount, vAmount: -e.vAmount, fx: -e.fx, cComm: -e.cComm, vComm: -e.vComm, ...(e.from ? { draw: -e.draw, drawC: -e.drawC } : {}), cad: -e.cad, cadComm: -e.cadComm }));
         live = [];
       }
     });
@@ -8587,7 +8641,7 @@ function acBook(E, side, before, inP) {
       const d = es.filter(e => f(e.day)), i = ins.filter(m => f(m.on)), o = outs.filter(m => f(m.on));
       const pay = tot(d, e => side === 'c' ? e.amount : e.vAmount), comm = tot(d, e => side === 'c' ? e.cComm : e.vComm) + tot(i, m => side === 'c' ? m.cComm : m.vComm);
       const rf = rets.filter(m => f(m.on)), held = tot(rf.filter(m => m.col), m => m.amount), ret = tot(rf.filter(m => !m.col), m => m.amount); // paid back to the client: taken off what was received
-      const got = side === 'c' ? tot(i, m => m.amount) - ret - held : tot(o, m => m.dir === 'from' ? -m.amount : m.amount);
+      const got = side === 'c' ? tot(i, m => m.amount) - ret - held : tot(o, m => m.dir === 'from' ? -m.amount : m.amount) + tot(d, e => e.draw);
       const coll = side === 'v' ? tot(i, m => m.amount) : 0;
       return { pay, n: eCount(d), comm, got, coll, ret, held, net: pay + comm - got - coll };
     };
@@ -9220,6 +9274,8 @@ $('#mnSave').addEventListener('click', async () => {
     if (fxCur && !coOf(toC) && !(toRate > 0)) { $('#mnToRate').focus(); return toast(`Enter ${toC}'s own rate for ${cur}`); }
     if (mnEdit && cash.some(e => e.moneyId === mnEdit.id)) return toast('This receipt came from your Cash Book, so the money is with you. Delete it there first.');
   }
+  if (mnKind === 'out' && !mnEdit && $('#mnDir').value !== 'from') { const va = vaOn(party, on), cm = $('#mnDir').value === 'comm';
+    if (va && (!cm || va.comm) && !confirm(cm ? `The commission of ${vendorLabel(party)} already comes out of ${bkName(va.bank)} by itself.\n\nSave this payment as well?` : `${vendorLabel(party)} pays out from your account ${bkName(va.bank)}.\n\nTo put money in that account, use + Add money on the Bank accounts page. Save this as money given to the vendor instead?`)) return; }
   if (mnEdit && !(await cbPwOk('save the changes into the books'))) return; // a saved receipt / payment: password
   const m = { id: mnEdit?.id || 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), kind: mnKind, party, on, amount, mode, ref: $('#mnRef').value.trim(), note: $('#mnNote').value.trim(), by: mnEdit?.by ?? settings.me, at: mnEdit ? mnEdit.at : new Date().toISOString() };
   if (mnEdit) { m.at = mnEdit.at; m.editedAt = new Date().toISOString(); m.editedBy = settings.me || ''; ['unverified', 'verifiedAt', 'verifiedBy', 'entryId', 'cb', 'source', 'si', 'sv', 'vsi', 'vsv', 'toSi', 'conv', 'noRate'].forEach(k => { if (mnEdit[k] !== undefined) m[k] = mnEdit[k]; }); }
@@ -11101,6 +11157,11 @@ function bkLegs() {
   data.forEach(r => payEvents(r).forEach((ev, i) => { if (!bkOf(ev.bank)) return; const amt = ev.amount ?? r.amount;
     L.push({ src: 'e', id: r.id, leg: 'pay' + i, on: dayKey(ev.on), at: ev.on || '', type: 'Payout', party: [r.client, r.name].filter(Boolean).join(' – '), ref: [r.orderNumber && 'Order ' + r.orderNumber, ev.ref, ev.note].filter(Boolean).join(' · '),
       sign: -1, cur: 'INR', qty: amt, inr: amt, bank: ev.bank, wait: evOk(ev, r) ? '' : 'No UTR' }); }));
+  // payouts (and commission) a vendor made out of this account
+  if (Object.keys(settings.vendorAcct || {}).length) acctEntries(true).forEach((e, i) => { if (!e.from) return; const r = e.r, base = { src: 'e', id: r.id, on: e.day, at: 'z' + (e.ev.on || ''), sign: -1, cur: 'INR', bank: e.from, /* z: after the money added that day */ wait: e.noUtr ? 'No UTR' : '' };
+    const ref = [r.orderNumber && 'Order ' + r.orderNumber, e.ev.ref, e.rev ? 'returned by bank' : '', e.ev.note].filter(Boolean).join(' · ');
+    L.push({ ...base, leg: 'v' + i, type: 'Payout by vendor', party: [vendorLabel(e.vendor), r.client, r.name].filter(Boolean).join(' – '), ref, qty: e.vAmount, inr: e.vAmount });
+    if (e.drawC) L.push({ ...base, leg: 'c' + i, type: 'Vendor commission', party: vendorLabel(e.vendor), ref: r.orderNumber ? 'Order ' + r.orderNumber : r.name || '', qty: e.drawC, inr: e.drawC }); });
   cash.forEach(e => {
     if (e.status === 'cancelled' || (e.type !== 'xfer' && e.moneyId && money.some(m => m.id === e.moneyId))) return; // counted once, as the linked receipt / payment
     const base = { src: 'c', id: e.id, on: e.on, at: e.at || '', ref: [e.ref, e.note].filter(Boolean).join(' · '), cur: e.cur || 'INR', qty: +e.qty || 0, inr: +e.inr || 0, wait: e.status === 'pending' ? 'Pending' : '' };
@@ -11157,8 +11218,17 @@ function bkOpen(b, cur, then) {
   $('#bkBank').value = b?.bank || ''; $('#bkHolder').value = b?.holder || ''; $('#bkNo').value = b?.no || ''; $('#bkCode').value = b ? bkCodeOf(b) : ''; $('#bkMail').value = b ? bkMailOf(b) : ''; $('#bkCur').value = b?.cur || cur || 'INR'; $('#bkCur').disabled = !!used;
   $('#bkOpenAmt').value = b?.open || ''; $('#bkOpenOn').value = b ? b.openOn || '' : ''; $('#bkDef').checked = b ? !!b.def : !bkList().some(x => x.cur === (cur || 'INR') && !x.off); $('#bkOff').checked = !!b?.off; $('#bkOffWrap').style.display = b ? '' : 'none';
   $('#bkDel').style.display = b && !used ? '' : 'none'; $('#bkNote').textContent = used ? 'The currency cannot be changed – this account already has entries.' : '';
+  const u = b ? vaUser(b.id) : '', a = u && vaNow(u);
+  $('#bkUse').innerHTML = '<option value="">No vendor</option>' + settings.vendors.map(v => `<option value="${esc(v.code)}">${esc(vendorLabel(v.code))}</option>`).join(''); $('#bkUse').value = u;
+  $('#bkUseFrom').value = a?.from || todayISO(); $('#bkUseC').checked = a ? !!a.comm : true; bkUseSync();
   $('#bkDlg').showModal(); $('#bkBank').focus();
 }
+// a vendor's payouts are in ₹, so only a ₹ account can be used for them
+function bkUseSync() {
+  const inr = (cNorm($('#bkCur').value) || 'INR') === 'INR', u = $('#bkUse').value, was = bkEdit ? vaUser(bkEdit.id) : ''; $('#bkUseWrap').style.display = inr ? '' : 'none';
+  $('#bkUseFromW').style.display = u || was ? '' : 'none'; $('#bkUseFromL').textContent = u ? 'From (work completed on)' : 'Stopped from'; $('#bkUseCW').style.display = u ? '' : 'none';
+}
+$('#bkUse').addEventListener('change', () => { if (!bkEdit || $('#bkUse').value !== vaUser(bkEdit.id)) $('#bkUseFrom').value = todayISO(); bkUseSync(); }); $('#bkCur').addEventListener('input', bkUseSync);
 $('#bkCancel').addEventListener('click', () => $('#bkDlg').close());
 $('#bkSave').addEventListener('click', () => {
   const bank = $('#bkBank').value.trim(), cur = cNorm($('#bkCur').value) || 'INR', no = $('#bkNo').value.trim();
@@ -11166,13 +11236,20 @@ $('#bkSave').addEventListener('click', () => {
   if (!/^[A-Z]{2,6}$/.test(cur)) { $('#bkCur').focus(); return toast('Type the currency, e.g. INR or CAD'); }
   if (no && bkList().some(x => x !== bkEdit && x.no === no && x.cur === cur)) return toast('That account number is already in the list');
   const email = $('#bkMail').value.trim(); if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { $('#bkMail').focus(); return toast('The email ID does not look right – e.g. name@example.com'); }
+  const use = cur === 'INR' ? $('#bkUse').value : '', useWas = bkEdit ? vaUser(bkEdit.id) : '', useOn = $('#bkUseFrom').value;
+  if ((use || useWas) && !useOn) { $('#bkUseFrom').focus(); return toast('Choose the day the vendor starts or stops'); }
+  if ((use || useWas) && useOn > todayISO()) { $('#bkUseFrom').focus(); return toast('The date is in the future – please check'); }
+  if (use && $('#bkOpenOn').value > useOn) { $('#bkUseFrom').focus(); return toast('The vendor cannot start before the opening balance date'); }
+  { const o = use && use !== useWas && vaNow(use); if (o?.bank && bkOf(o.bank) && !confirm(`${vendorLabel(use)} pays out from ${bkName(o.bank)} now.\n\nFrom ${ymdToDmy(useOn)}, use ${bank} instead?`)) return; }
   const b = bkEdit || { id: 'bk' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6) };
   Object.assign(b, { bank, holder: $('#bkHolder').value.trim(), no, code: $('#bkCode').value.trim(), email, cur, open: r2(parseFloat($('#bkOpenAmt').value) || 0), openOn: $('#bkOpenOn').value, off: $('#bkOff').checked, def: $('#bkDef').checked && !$('#bkOff').checked });
   if (!bkEdit) { (settings.myBanks ||= []).push(b); if (!bkThen) settings.bpSel = b.id; }
+  if (useWas && useWas !== use) vaPut(useWas, { from: useOn, bank: '' });
+  if (use) { if (use === useWas) { const a = vaNow(use); if (a.from !== useOn) settings.vendorAcct[use] = vaList(use).filter(x => x !== a); } vaPut(use, { from: useOn, bank: b.id, comm: $('#bkUseC').checked }); }
   if (b.def) bkList().forEach(x => { if (x !== b && x.cur === cur) x.def = false; });
   const then = bkThen; save(); $('#bkDlg').close(); toast(`${bkName(b.id)} ${bkEdit ? 'updated' : 'added'}`); renderAll(); then?.(b.id);
 });
-$('#bkDel').addEventListener('click', () => { const b = bkEdit; if (!b || !confirm(`Remove ${bkName(b.id)}? No entry uses it.`)) return; settings.myBanks = bkList().filter(x => x !== b); save(); $('#bkDlg').close(); renderAll(); toast('Bank account removed'); });
+$('#bkDel').addEventListener('click', () => { const b = bkEdit; if (!b || !confirm(`Remove ${bkName(b.id)}? No entry uses it.`)) return; settings.myBanks = bkList().filter(x => x !== b); Object.keys(settings.vendorAcct || {}).forEach(v => { settings.vendorAcct[v] = vaList(v).filter(a => a.bank !== b.id); }); save(); $('#bkDlg').close(); renderAll(); toast('Bank account removed'); });
 function bkSettings() {
   const L = bkList(), legs = bkLegs();
   $('#bkRows').innerHTML = L.map(b => `<tr data-id="${esc(b.id)}" style="cursor:pointer${b.off ? ';opacity:.55' : ''}"><td><b>${esc(b.bank)}</b>${b.def ? ' <span class="pill done">Default</span>' : ''}${b.off ? ' <span class="pill cancel">Closed</span>' : ''}</td><td>${esc(b.holder || '')}</td><td class="mono">${esc(b.no || '')}</td><td>${esc(bkCodeOf(b))}</td><td>${esc(bkMailOf(b))}</td><td>${esc(b.cur)}</td><td class="num">${esc(bkAmt(+b.open || 0, b.cur))}${b.openOn ? `<div class="note">on ${ymdToDmy(b.openOn)}</div>` : ''}</td><td class="num"><b>${esc(bkAmt(bkCalc(b, '', '', legs).close, b.cur))}</b></td><td><button>Change</button></td></tr>`).join('');
@@ -11180,6 +11257,37 @@ function bkSettings() {
 }
 $('#bkRows').addEventListener('click', e => { const b = bkOf(e.target.closest('tr')?.dataset.id); if (b) bkOpen(b); });
 ['#bkAdd', '#bpAdd'].forEach(s => $(s).addEventListener('click', () => bkOpen()));
+
+// ----- + Add money / + Expense on the Bank accounts page: a completed Cash Book entry on the account that is open -----
+let afB = null, afT = 'in';
+function afOpen(t) {
+  const b = afB = bkOf(settings.bpSel); if (!b) return toast('Choose the account first'); afT = t;
+  $('#afTitle').textContent = t === 'in' ? `Add money to ${bkName(b.id)}` : `Expense paid from ${bkName(b.id)}`; $('#afAmtL').textContent = `Amount ${b.cur === 'INR' ? '₹' : b.cur}`;
+  $('#afOn').value = todayISO(); $('#afAmt').value = $('#afRef').value = $('#afNote').value = ''; $('#afWho').value = 'Own money';
+  $('#afFrom').innerHTML = bkList().filter(x => x !== b && !x.off && x.cur === b.cur).map(x => `<option value="${esc(x.id)}">${esc(bkName(x.id))}</option>`).join('') + '<option value="cash">Cash in hand</option><option value="">Other – not from an account in this app</option>';
+  $('#afCat').innerHTML = cbCats().map(c => `<option>${esc(c)}</option>`).join('');
+  $('#afFromW').style.display = t === 'in' ? '' : 'none'; $('#afCatW').style.display = t === 'exp' ? '' : 'none'; afSync(); dowSync(); $('#afDlg').showModal(); $('#afAmt').focus();
+}
+function afSync() {
+  const b = afB, v = (parseFloat($('#afAmt').value) || 0) * (afT === 'in' ? 1 : -1), now = bkCalc(b).close, src = bkOf($('#afFrom').value); $('#afWhoW').style.display = afT === 'in' && !$('#afFrom').value ? '' : 'none';
+  const line = (x, n, d) => `<div>${esc(bkName(x.id))}: <b>${esc(bkAmt(n, x.cur))}</b>${d ? ` → <b class="${n + d < -0.005 ? 'ivNeg' : ''}">${esc(bkAmt(n + d, x.cur))}</b>` : ''}</div>`;
+  $('#afBal').innerHTML = line(b, now, v) + (afT === 'in' && src ? line(src, bkCalc(src).close, -v) : '');
+}
+$('#afAmt').addEventListener('input', afSync); $('#afFrom').addEventListener('change', afSync); $('#afCancel').addEventListener('click', () => $('#afDlg').close());
+$('#afSave').addEventListener('click', () => {
+  const b = afB, on = $('#afOn').value, q = r2(parseFloat($('#afAmt').value) || 0), from = $('#afFrom').value, who = $('#afWho').value.trim(), rate = b.cur === 'INR' ? 1 : ccSaved(b.cur);
+  if (!on) return toast('Choose the date'); if (on > todayISO()) return toast('The date is in the future – please check');
+  if (cbClosed(on)) return toast(`${ymdToDmy(on)} is closed in the Cash Book – reopen the day first`);
+  if (!(q > 0)) { $('#afAmt').focus(); return toast('Enter the amount'); }
+  if (!(rate > 0)) return toast(`No ₹ rate saved for ${b.cur} – enter this one in the Cash Book`);
+  if (afT === 'in' && !from && !who) { $('#afWho').focus(); return toast('Who put it in?'); }
+  if (b.openOn && on < b.openOn) return toast(`This account starts on ${ymdToDmy(b.openOn)} – an earlier entry is not counted`);
+  const d = new Date(), t = afT === 'exp' ? 'exp' : from ? 'xfer' : 'in', e = { id: 'cb' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), at: d.toISOString(), by: settings.me || '', type: t, on, time: `${pad(d.getHours())}:${pad(d.getMinutes())}`,
+    party: t === 'in' ? who : '', cat: t === 'exp' ? $('#afCat').value : '', qty: q, cur: b.cur, rate, inr: r2(q * rate), acct: t === 'xfer' && from === 'cash' ? 'cash' : 'bank', mode: t === 'xfer' ? '' : 'Bank transfer', ref: $('#afRef').value.trim(), handled: 'Self', status: 'done', note: $('#afNote').value.trim() };
+  if (t === 'xfer') { e.to = 'bank'; e.toBank = b.id; if (from !== 'cash') e.bankId = from; } else e.bankId = b.id;
+  cash.push(e); const link = cbSync(e), m = money.find(x => x.id === e.moneyId); save(); $('#afDlg').close(); renderAll();
+  toast(`${t === 'exp' ? 'Expense' : 'Money added'}: ${bkAmt(q, b.cur)}` + (link === 'linked' ? m.kind === 'in' ? ' · it is a client’s receipt: verify it in Accounts Receivable' : ' · also saved as money from the vendor' : ''));
+});
 
 // ----- Bank accounts page: balances, statement of one account, entries without a bank -----
 let bpLast = null, bpPick = new Set();
@@ -11190,6 +11298,7 @@ $('#bpIn').addEventListener('click', () => { openMoney('in'); const b = bkOf(set
 $('#bpOut').addEventListener('click', () => { openMoney('out'); const b = bkOf(settings.bpSel); if (!b || b.off || !$('#mnDlg').open) return;
   if (b.cur === 'USDT') $('#mnMode').value = 'USDT'; else if (['USDT', 'Cash'].includes($('#mnMode').value)) $('#mnMode').value = 'E-Transfer';
   $('#mnCur').value = b.cur; $('#mnRate').value = b.cur === 'USDT' ? settings.lastUsdtRate || '' : settings.fxRates?.[b.cur] || ''; bkSet('#mnBank', b.id); mnSync(false); });
+$('#bpAddM').addEventListener('click', () => afOpen('in')); $('#bpExp').addEventListener('click', () => afOpen('exp')); $('#bpEdit').addEventListener('click', () => { const b = bkOf(settings.bpSel); if (b) bkOpen(b); });
 $('#bpRep').addEventListener('click', () => { rpGo = 'bk'; location.hash = '#reports'; });
 $('#bpCards').addEventListener('click', e => { const id = e.target.closest('[data-b]')?.dataset.b; if (id) { settings.bpSel = id; bpPick.clear(); save(); renderMyBanks(); } });
 function renderMyBanks() {
@@ -11200,13 +11309,13 @@ function renderMyBanks() {
   if (settings.bpSel !== 'none' ? !bkOf(settings.bpSel) : !none.length) settings.bpSel = (L.find(b => !b.off) || L[0])?.id || (none.length ? 'none' : '');
   const kv = (k, v, c) => `<span class="ivKv"><span>${k}</span><b class="${c || ''}">${esc(v)}</b></span>`;
   $('#bpCards').innerHTML = shown.map(b => { const now = bkCalc(b, '', '', legs), p = bkCalc(b, from, to, legs); T[b.cur] = r2((T[b.cur] || 0) + now.close);
-    return `<button type="button" class="stat bpCard${settings.bpSel === b.id ? ' on' : ''}" data-b="${esc(b.id)}" aria-pressed="${settings.bpSel === b.id}"><span class="k">${esc(b.bank)} · ${esc(b.cur)}${b.off ? ' · closed' : ''}</span><span class="v${now.close < -0.005 ? ' ivNeg' : ''}">${esc(bkAmt(now.close, b.cur))}</span><span class="s">${esc(bkDetail(b)) || '&nbsp;'}</span>
+    return `<button type="button" class="stat bpCard${settings.bpSel === b.id ? ' on' : ''}" data-b="${esc(b.id)}" aria-pressed="${settings.bpSel === b.id}"><span class="k">${esc(b.bank)} · ${esc(b.cur)}${b.off ? ' · closed' : ''}${vaUser(b.id) ? ` · used by ${esc(vendorLabel(vaUser(b.id)))}` : ''}</span><span class="v${now.close < -0.005 ? ' ivNeg' : ''}">${esc(bkAmt(now.close, b.cur))}</span><span class="s">${esc(bkDetail(b)) || '&nbsp;'}</span>
       ${kv('Money in (period)', '+' + bkAmt(p.inn, b.cur), 'ivPos')}${kv('Money out (period)', (p.out ? '−' : '') + bkAmt(p.out, b.cur), p.out ? 'ivNeg' : '')}${now.wait ? kv('Waiting', bkAmt(now.wait, b.cur)) : ''}</button>`; }).join('') +
     (none.length ? `<button type="button" class="stat bpCard${settings.bpSel === 'none' ? ' on' : ''}" data-b="none" aria-pressed="${settings.bpSel === 'none'}"><span class="k">Bank not set</span><span class="v" style="color:var(--warn)">${none.length} entr${none.length === 1 ? 'y' : 'ies'}</span><span class="s">Receipts and payments without a bank. Open to choose one for them.</span></button>` : '');
   $('#bpEmpty').style.display = L.length ? 'none' : 'block';
   $('#bpTotal').textContent = shown.length > 1 ? 'All accounts now: ' + Object.entries(T).map(([c, v]) => bkAmt(v, c)).join('   ·   ') : '';
   const q = norm($('#bpSearch').value), hit = l => !q || norm([l.type, l.party, l.ref, l.inr, l.qty].join(' ')).includes(q), b = bkOf(settings.bpSel), un = settings.bpSel === 'none';
-  $('#bpView').style.display = b || un ? '' : 'none'; $('#bpAssign').style.display = un ? '' : 'none'; $('#bpPdf').style.display = $('#bpXls').style.display = b ? '' : 'none';
+  $('#bpView').style.display = b || un ? '' : 'none'; $('#bpAssign').style.display = un ? '' : 'none'; ['#bpPdf', '#bpXls', '#bpAddM', '#bpExp', '#bpEdit'].forEach(s => { $(s).style.display = b ? '' : 'none'; });
   bpLast = null; if (un) return bpNone(none.filter(l => (!from || l.on >= from) && (!to || l.on <= to) && hit(l)), none.length); if (!b) return;
   const X = bkCalc(b, from, to, legs), rows = X.rows.filter(hit), C = b.cur === 'INR' ? '₹' : b.cur, amt = (v, s) => `<span class="${s > 0 ? 'ivPos' : 'ivNeg'}">${ivMoney(Math.abs(v))}</span>`;
   $('#bpTitle').textContent = `${bkName(b.id)} statement`;

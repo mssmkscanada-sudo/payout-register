@@ -6760,11 +6760,11 @@ function rdNoVen(from, to) {
 }
 function rdNoCard(r) {
   const line = (t, v) => v ? `<dt>${t}</dt><dd>${v}</dd>` : '', q = coEnQ(r), S = STATUS[statusOf(r)];
-  return `<div class="rdCard no" data-e="${esc(r.id)}"><button type="button" class="rdName" title="Choose the vendor of this entry">${r.orderNumber ? esc(r.orderNumber) + ' · ' : ''}${esc(r.name || 'Entry')}</button><dl><dt>Vendor</dt><dd class="todo">No vendor</dd>${line('No. in the file', r.fileOrder && r.fileOrder !== r.orderNumber ? esc(r.fileOrder) : '')}${line('Client', esc(r.client || 'No client'))}${line('Amount', esc(q == null ? fmtINR(r.amount) : fmtQ(coOf(r.client), q)))}${line('Paid from', esc([...new Set(payEvents(r).map(ev => bkName(ev.bank)).filter(Boolean))].join(', ')))}${line('Status', `<span class="pill ${S.cls}">${S.label}</span>`)}</dl><div class="rdBtns"><button type="button">${isOpen(r) ? 'Choose vendor' : 'Open entry'}</button></div></div>`;
+  return `<div class="rdCard no" data-e="${esc(r.id)}"><button type="button" class="rdName" title="Choose the vendor of this entry">${r.orderNumber ? esc(r.orderNumber) + ' · ' : ''}${esc(r.name || 'Entry')}</button><dl><dt>Vendor</dt><dd class="todo">No vendor</dd>${line('No. in the file', r.fileOrder && r.fileOrder !== r.orderNumber ? esc(r.fileOrder) : '')}${line('Client', esc(r.client || 'No client'))}${line('Amount', esc(q == null ? fmtINR(r.amount) : fmtQ(coOf(r.client), q)))}${line('Paid from', esc([...new Set(payEvents(r).map(ev => bkName(ev.bank)).filter(Boolean))].join(', ')))}${line('Status', `<span class="pill ${S.cls}">${S.label}</span>`)}</dl><div class="rdBtns">${isOpen(r) ? '<button type="button">Choose vendor</button>' : ''}<button type="button" class="rdEd">Edit entry</button></div></div>`;
 }
 $('#rpDay').addEventListener('click', e => {
   const id = e.target.closest('.rdCard.no')?.dataset.e, r = id && data.find(x => x.id === id);
-  if (r) { if (!isOpen(r)) return openEditEntry(r); rpOpen('na'); naTicks.clear(); naTicks.add(r.id); renderNotAsg(); $('#naVendor').focus(); return; } // ticked, ready for the vendor
+  if (r) { if (!isOpen(r) || e.target.closest('.rdEd')) return openEditEntry(r); rpOpen('na'); naTicks.clear(); naTicks.add(r.id); renderNotAsg(); $('#naVendor').focus(); return; } // ticked, ready for the vendor
   const d = e.target.closest('.rdCard')?.dataset; if (!d) return; const k = e.target.closest('button')?.dataset.k || 'cs:' + d.s;
   rpCar[d.s] = d.w; rpCar.last = d.s; rdFrom = [d.s, d.w]; rpOpen(k);
 });
@@ -9793,20 +9793,23 @@ $('#neDlg').addEventListener('change', e => { if (e.target.id === 'neClient' && 
 
 // ---------- Manual Day Book entry ----------
 let neAdded = 0, neEdit = null; // neEdit = the record being edited (null when adding)
+// a paid entry can be changed in full (the password is asked at Save, and the payments and commissions follow); a cancelled, reassigned or given-twice one keeps its client, date, amount and vendor
+const nePaid = r => !!r && !isOpen(r) && nePmShow(r), neLocked = r => !!r && !isOpen(r) && !nePaid(r);
+let neVHand = false; // the vendor rate was typed by hand
 function neMode(edit) {
+  neVHand = false;
   neEdit = edit || null;
   $('#neTitle').textContent = edit ? 'Edit entry' : 'Add entry to Day Book';
   $('#neMore').style.display = edit ? 'none' : '';
   $('#neVendWrap').style.display = '';
   $('#neSave').textContent = edit ? 'Save changes' : 'Save';
   $('#neEditInfo').style.display = edit ? '' : 'none';
-  // a closed entry (Done, Cancelled…) keeps its client, date and amount – the Ledger totals depend on them
-  const lock = !!edit && !isOpen(edit);
+  const lock = neLocked(edit);
   // the currency and client rate can still be set: the ₹ stays, only the amount in that currency is worked out again
   ['#neClient', '#neRecv', '#neAmt', '#neFxAmt'].forEach(s => $(s).disabled = lock); // the vendor rate can still be corrected: the vendor commission follows
   ['#neCur', '#neRate'].forEach(s => $(s).disabled = false);
   $('#neEditInfo').innerHTML = !edit ? '' : `Status <b>${STATUS[statusOf(edit)].label}</b>${edit.vendor ? ' · with ' + esc(vendorLabel(edit.vendor)) : ''}` +
-    (lock ? ' · client, date and ₹ amount are locked because it is already in the Ledger (currency, client rate and vendor rate can still be set)' : '') +
+    (lock ? ' · client, date, amount and vendor cannot be changed' : nePaid(edit) ? ' · change any box; the Cash Book password is asked when you save, and the books and balances follow' : '') +
     ((edit.edits || []).length ? ` · edited ${edit.edits.length} time${edit.edits.length > 1 ? 's' : ''} before` : '');
 }
 // vendor list: your vendors in Settings, plus any vendor code already used on entries (e.g. from work files)
@@ -9845,8 +9848,8 @@ function openEditEntry(r) {
   // no vendor yet: one can be chosen here too
   // vendor: shown and changeable while the work is open; a closed entry shows who paid it
   neVendorOpts(r.vendor || '');
-  $('#neVendor').disabled = !isOpen(r);
-  $('#neVendNote').textContent = !isOpen(r) ? '(paid – cannot change)' : r.vendor ? '(change to reassign)' : '(optional)';
+  $('#neVendor').disabled = neLocked(r);
+  $('#neVendNote').textContent = neLocked(r) ? '(cannot change)' : nePaid(r) ? '(who paid it)' : r.vendor ? '(change to reassign)' : '(optional)';
   nePmInit(r); neSectInit(r);
   nePaySync(); neFxSync(offer);
   $('#neDlg').showModal();
@@ -10151,14 +10154,14 @@ function neFxSync(prefill) {
   $('#neCommNote').style.display = inr ? '' : 'none';
   $('#neCommNote').textContent = !inr ? '' : pct ? `Commission ${pct}%${amtNow ? ' = ' + fmtINR(commCalc({ rate: pct, type: 'pct' }, amtNow)) : ''} · rupees only`
     : ccm && +ccm.rate ? `Rupees only · client's commission ${commText(ccm)} applies` : 'Rupees only';
-  $('#neFxAmt').disabled = cur === 'INR' || !!(neEdit && !isOpen(neEdit));
+  $('#neFxAmt').disabled = cur === 'INR' || neLocked(neEdit);
   if (!fx && neFxFrom === 'inr') $('#neFxAmt').value = '';
   $('#neAmt').readOnly = false;
-  const closed = neEdit && !isOpen(neEdit);
-  if (closed) neFxFrom = 'inr'; // a closed entry keeps its ₹ amount and what the vendor got
+  const closed = neLocked(neEdit), paid = nePaid(neEdit);
+  if (closed) neFxFrom = 'inr'; // a closed entry keeps its ₹ amount
   if (fx) {
     const rt = parseFloat($('#neRate').value) || 0;
-    if (closed) $('#neVRate').value = rt ? +(rt * vFactor(neEdit)).toPrecision(12) : '';
+    if (closed || (paid && !neVHand)) $('#neVRate').value = rt && paid && rt === +neEdit.fxRate ? neEdit.vRate || '' : rt ? +(rt * vFactor(neEdit)).toPrecision(12) : '';
     const vr = parseFloat($('#neVRate').value) || rt;
     let q = parseFloat($('#neFxAmt').value) || 0, ca = parseFloat($('#neAmt').value) || 0;
     if (neFxFrom === 'inr') { q = ca && rt ? r2(ca / rt) : 0; $('#neFxAmt').value = q || ''; }
@@ -10167,8 +10170,10 @@ function neFxSync(prefill) {
     const va = r2(ca * (rt ? vr / rt : 1)), m = r2(ca - va);
     $('#neFxSum').innerHTML = q && rt ? `${fmtNum(q)} ${esc(cur)} · Vendor <b>${fmtINR(va)}</b><br>Rate margin <b style="color:${m < 0 ? 'var(--bad)' : 'var(--ok)'}">${fmtINR(m)}</b>` : '';
   } else { $('#neAmtNote').textContent = ''; $('#neFxSum').innerHTML = ''; }
+  if (paid) nePmFollow();
   neCheck();
 }
+$('#neVRate').addEventListener('input', () => { neVHand = true; });
 $('#neCur').addEventListener('input', () => { $('#neVRate').value = ''; neFxSync(false); });
 $('#neFxAmt').addEventListener('input', () => { neFxFrom = 'fx'; neFxSync(false); });
 $('#neAmt').addEventListener('input', () => { neFxFrom = 'inr'; neFxSync(false); });
@@ -10562,7 +10567,7 @@ function nePmLines() {
 const nePmTotal = () => r2(nePmLines().reduce((s, l) => s + l.amount, 0));
 function nePmSum() {
   if (!neEdit || $('#nePmWrap').style.display === 'none') return;
-  const amt = isOpen(neEdit) ? neEntryAmt() || neEdit.amount : neEdit.amount, tot = nePmTotal(), left = r2(amt - tot);
+  const amt = neLocked(neEdit) ? neEdit.amount : neEntryAmt() || neEdit.amount, tot = nePmTotal(), left = r2(amt - tot);
   // the last payment by date is Done when nothing is left; the others are parts
   const rows = [...document.querySelectorAll('#nePmRows .nePmRow')], last = [...rows].sort((a, b) => a.querySelector('.pmOn').value.localeCompare(b.querySelector('.pmOn').value)).pop();
   rows.forEach(d => { const done = left === 0 && d === last, p = d.querySelector('.pmSt'); p.textContent = done ? 'Done' : 'Part paid'; p.className = 'pill pmSt ' + (done ? 'done' : 'returned'); });
@@ -10571,26 +10576,39 @@ function nePmSum() {
     : left === 0 ? '<span style="color:var(--ok)"><b>fully paid – Done</b> (Accounts Payable)</span>'
     : `<b style="color:var(--bad)">${fmtINR(left)} still to pay</b> – <b>Part paid</b>, the rest goes back to the Day Book`);
 }
-$('#nePmRows').addEventListener('input', nePmSum);
-$('#nePmRows').addEventListener('change', e => { if (e.target.classList.contains('pmVen') && neEdit) pmToSync(e.target.closest('.nePmRow'), neEdit); nePmSum(); });
+// a paid entry with one payment for the whole amount: the payment follows the amount typed above, until its own amount is typed
+function nePmFollow() {
+  const L = document.querySelectorAll('#nePmRows .nePmRow'), i = L[0]?.querySelector('.pmAmt');
+  if (L.length === 1 && nePmStart.length === 1 && L[0].dataset.i === nePmStart[0].i && !i.dataset.hand && r2(nePmStart[0].amount) === r2(neEdit.amount) && neEntryAmt() > 0 && +i.value !== neEntryAmt()) i.value = neEntryAmt();
+  nePmSum();
+}
+$('#nePmRows').addEventListener('input', e => { if (e.target.classList.contains('pmAmt')) e.target.dataset.hand = '1'; nePmSum(); });
+// paid: the Vendor box and Paid by of the payments go together (a payment another client made stays theirs)
+$('#neVendor').addEventListener('change', () => {
+  if (!nePaid(neEdit)) return; const v = $('#neVendor').value;
+  document.querySelectorAll('#nePmRows .pmVen').forEach(p => { if (p.value.startsWith(COL) || (!v && p.value.startsWith('bk:'))) return; if (v && ![...p.options].some(o => o.value === v)) p.add(new Option(vendorLabel(v), v)); p.value = v; pmToSync(p.closest('.nePmRow'), neEdit); });
+  nePmSum();
+});
+$('#nePmRows').addEventListener('change', e => { if (e.target.classList.contains('pmVen') && neEdit) { pmToSync(e.target.closest('.nePmRow'), neEdit);
+  const V = [...new Set([...document.querySelectorAll('#nePmRows .pmVen')].map(p => p.value))]; if (nePaid(neEdit) && V.length === 1 && V[0] && !V[0].includes(':') && !V[0].startsWith(COL)) $('#neVendor').value = V[0]; } nePmSum(); });
 $('#nePmRows').addEventListener('click', e => { if (e.target.classList.contains('pmDel')) { e.target.closest('.nePmRow').remove(); nePmSum(); } });
 $('#neAmt').addEventListener('input', nePmSum);
 $('#nePmAdd').addEventListener('click', () => {
   const r = neEdit; if (!r) return;
-  const ls = nePmLines(), last = ls[ls.length - 1], amt = isOpen(r) ? neEntryAmt() || r.amount : r.amount;
+  const ls = nePmLines(), last = ls[ls.length - 1], amt = neLocked(r) ? r.amount : neEntryAmt() || r.amount;
   const d = nePmRow(r, { on: todayISO(), amount: Math.max(0, r2(amt - nePmTotal())) || '', rate: last?.rate || payRateFor(r), vendor: last?.vendor ?? r.vendor ?? '',
     company: last?.company || (settings.companies.includes(settings.lastCompany) ? settings.lastCompany : ''), mode: last?.mode || payModeOf(r), ref: '', note: '' });
   nePmSum(); d.querySelector('.pmAmt').focus();
 });
 // read the payments: null = not changed, false = something is wrong (a message was shown), else the lines
-function nePmRead(r, amount) {
+function nePmRead(r, amount, day = receivedDay(r), force = false) { // force: the amount changed, so the payments are checked against it
   if (!nePmShow(r)) return null;
-  const lines = nePmLines(); if (JSON.stringify(lines) === nePmStartTxt) return null;
+  const lines = nePmLines(); if (!force && JSON.stringify(lines) === nePmStartTxt) return null;
   const bad = (sel, d, msg) => { d?.querySelector(sel)?.focus(); toast(msg); return false; }, rows = [...document.querySelectorAll('#nePmRows .nePmRow')];
   for (const [k, l] of lines.entries()) {
     if (!l.on) return bad('.pmOn', rows[k], 'Choose the date of every payment');
     if (l.on > todayISO()) return bad('.pmOn', rows[k], 'A payment date is in the future – please check');
-    if (l.on < receivedDay(r)) return bad('.pmOn', rows[k], 'A payment is dated before the work was received – please check');
+    if (l.on < day) return bad('.pmOn', rows[k], 'A payment is dated before the work was received – please check');
     if (!(l.amount > 0)) return bad('.pmAmt', rows[k], 'Enter the amount of every payment (✕ removes one)');
     if (settings.companies.length && !l.company && !l.vendor.startsWith(COL)) return bad('.pmComp', rows[k], 'Choose the company of every payment');
     if (l.vendor.startsWith(COL) && payerCur(l.vendor.slice(COL.length), r) && !(l.toRate > 0)) return bad('.pmToRate', rows[k], `Enter ${l.vendor.slice(COL.length)}'s own rate`);
@@ -10675,18 +10693,22 @@ function neSave(more) {
 }
 // save an edit: only changed fields, each kept in the entry's edit log (old → new)
 const EDIT_LABELS = { charge: 'Charged by', date: 'Date', client: 'Client', subClient: 'Sub-client', workReceivedOn: 'Work received', sno: 'S.No', orderNumber: 'Order No.', name: 'Name', payMode: 'Pay by', accountNumber: 'Account No.',
-  ifsc: 'IFSC', bankName: 'Bank name', upi: 'UPI ID', cur: 'Currency', fxAmt: 'Foreign amount', fxRate: 'Client rate', vRate: 'Vendor rate', amount: 'Amount', priority: 'Priority', remarks: 'Remarks', payments: 'Payments', cm: 'Mode' };
+  ifsc: 'IFSC', bankName: 'Bank name', upi: 'UPI ID', cur: 'Currency', fxAmt: 'Foreign amount', fxRate: 'Client rate', vRate: 'Vendor rate', amount: 'Amount', priority: 'Priority', remarks: 'Remarks', payments: 'Payments', cm: 'Mode', vendor: 'Vendor' };
 async function neSaveEdit(sect, nv, inrPct = null) { // inrPct: INR chosen → commission % typed (0 = none, the client's own applies); null = another currency
-  const r = neEdit, vendNew = $('#neVendor').value, vend = isOpen(r) && vendNew !== (r.vendor || '') ? (vendNew || '-') : ''; // '-' = vendor removed
-  if (!isOpen(r)) { nv.client = r.client; nv.workReceivedOn = r.workReceivedOn; nv.amount = r.amount; }
-  const pm = nePmRead(r, nv.amount); if (pm === false) return;
+  const r = neEdit, vendNew = $('#neVendor').value, paid = nePaid(r), can = isOpen(r) || paid, vend = can && vendNew !== (r.vendor || '') ? (vendNew || '-') : ''; // '-' = vendor removed
+  if (!can) { nv.client = r.client; nv.workReceivedOn = r.workReceivedOn; nv.amount = r.amount; }
+  if (paid && dayKey(nv.workReceivedOn) === dayKey(r.workReceivedOn)) nv.workReceivedOn = r.workReceivedOn; // the same day, written another way
+  const day = dayKey(nv.workReceivedOn), newC = nv.client !== r.client;
+  if (paid && day !== receivedDay(r) && nePmLines().some(l => l.on && l.on < day)) { $('#neRecv').focus(); return toast('The work received date is after a payment of this entry – please check'); }
+  if (newC && nePmShow(r) && nePmLines().some(l => l.vendor === COL + nv.client)) { $('#neClient').focus(); return toast(`${nv.client} paid this entry – choose another payer first`); }
+  const pm = nePmRead(r, nv.amount, paid ? day : receivedDay(r), paid && nv.amount !== r.amount); if (pm === false) return;
   const show = (k, v) => k === 'payMode' ? PAYMODES[v || 'bank'] : k === 'amount' ? fmtINR(v) : k === 'bankName' && !v ? '(from IFSC)' : k === 'cur' && !v ? 'INR' : String(v ?? '');
-  const changes = Object.keys(EDIT_LABELS).filter(k => !['charge', 'payments'].includes(k) && String((k === 'payMode' ? payModeOf(r) : r[k]) ?? '') !== String(nv[k] ?? ''))
+  const changes = Object.keys(EDIT_LABELS).filter(k => !['charge', 'payments', 'vendor'].includes(k) && String((k === 'payMode' ? payModeOf(r) : r[k]) ?? '') !== String(nv[k] ?? ''))
     .map(k => ({ f: k, from: k === 'payMode' ? payModeOf(r) : r[k] ?? '', to: nv[k] }));
-  // how the entry is charged: INR + % = commission; a currency rate = charged by the rate (open entries only)
+  // how the entry is charged: INR + % = commission; a currency rate = charged by the rate
   const oldCh = r.entCharge === 'comm' ? `commission ${commText(r.entComm)}` : r.entCharge === 'rate' ? 'rate' : 'client setting';
   let newCharge = r.entCharge || '', newComm = r.entComm;
-  if (isOpen(r)) {
+  if (can) {
     if (inrPct) { newCharge = 'comm'; newComm = { rate: inrPct, type: 'pct' }; }
     else if (inrPct === 0 && r.entCharge === 'comm') { newCharge = ''; newComm = undefined; }
     else if (nv.cur && r.entCharge === 'comm') { newCharge = 'rate'; newComm = undefined; }
@@ -10694,13 +10716,15 @@ async function neSaveEdit(sect, nv, inrPct = null) { // inrPct: INR chosen → c
   const newCh = newCharge === 'comm' ? `commission ${commText(newComm)}` : newCharge === 'rate' ? 'rate' : 'client setting';
   const chargeChanged = newCh !== oldCh;
   if (!changes.length && !chargeChanged && !sect.pd && !sect.rc && !vend && !pm) { $('#neDlg').close(); return toast('Nothing changed'); }
+  const vendWas = r.vendor || '';
   if (!(await cbPwOk('save the changes into the books'))) return; // a saved entry: password before anything changes
+  if (changes.some(x => x.f === 'amount') && (r.history || []).length && !confirm(`Change the amount from ${fmtINR(r.amount)} to ${fmtINR(nv.amount)}?\nThe total of the day it was received changes too.`)) return;
+  if (paid && newC && !confirm(`Move this paid entry from ${r.client || 'no client'} to ${nv.client}?\nThe balances of both change.` + (money.some(m => m.kind === 'in' && m.entryId === r.id) ? `\nThe receipt saved with it stays with ${r.client}: change it in Reconcile.` : ''))) return;
   if (chargeChanged) {
     if (newCharge) r.entCharge = newCharge; else delete r.entCharge;
     if (newComm) r.entComm = newComm; else delete r.entComm;
     (r.edits ||= []).push({ on: new Date().toISOString(), by: settings.me || '', changes: [{ f: 'charge', from: oldCh, to: newCh + (newCharge === 'comm' ? ' (rupees only)' : '') }], from: 'Edit entry' });
   }
-  if (changes.some(x => x.f === 'amount') && (r.history || []).length && !confirm(`Change the amount from ${fmtINR(r.amount)} to ${fmtINR(nv.amount)}?\nThe total of the day it was received changes too.`)) return;
   // client changed and the order number was left as it was → take the next number of the new client's series
   if (changes.some(x => x.f === 'client') && nv.orderNumber === r.orderNumber && seriesOf(nv.client).scheme !== 'off' && confirm(`Give a new order number from ${nv.client}'s series?`)) {
     nv.orderNumber = takeOrder(nv.client, dayKey(nv.workReceivedOn));
@@ -10710,9 +10734,13 @@ async function neSaveEdit(sect, nv, inrPct = null) { // inrPct: INR chosen → c
   if (!r.bankName) delete r.bankName; if (!r.subClient) delete r.subClient;
   if (!r.cur) { delete r.cur; delete r.fxAmt; delete r.fxRate; delete r.vRate; }
   if (changes.length) (r.edits ||= []).push({ on: new Date().toISOString(), by: settings.me || '', changes: changes.map(x => ({ ...x, from: show(x.f, x.from), to: show(x.f, x.to) })) });
-  if (vend) assignVendor([r], vend === '-' ? '' : vend, todayISO());
+  if (vend && paid) { // already paid: no new work file for the vendor
+    r.vendor = vendNew; r.sentOn = ''; r.assignedOn = vendNew ? dateToISO(receivedDay(r) || todayISO()) : ''; r.vendorOrder = vendNew ? r.orderNumber || '' : ''; if (vendNew) delete r.byMe;
+    (r.edits ||= []).push({ on: new Date().toISOString(), by: settings.me || '', changes: [{ f: 'vendor', from: vendWas ? vendorLabel(vendWas) : '', to: vendNew ? vendorLabel(vendNew) : '' }], from: 'Edit entry' });
+  } else if (vend) assignVendor([r], vend === '-' ? '' : vend, todayISO());
   if (!isOpen(r) && changes.some(x => ['vRate', 'fxRate'].includes(x.f))) reVComm(r); // paid: the vendor commission at the new rate
   const pmSaid = pm ? nePmApply(r, pm) : '';
+  if (paid && (newC || chargeChanged || changes.some(x => x.f === 'cur'))) payEvents(r).forEach(ev => { delete ev.cComm; delete ev.vComm; Object.assign(ev, commFor(r, ev.amount ?? r.amount, ev.vendor ?? r.vendor ?? '', dayKey(ev.on))); }); // the commission of the new client or charge
   const said = neSectApply(r, sect);
   buildBanks(); save(); $('#neDlg').close(); renderAll();
   toast(['Saved', changes.length && `${changes.map(x => EDIT_LABELS[x.f]).join(', ')} changed`, vend && (vend === '-' ? 'vendor removed' : 'vendor ' + vendorLabel(vend)), pmSaid, ...said].filter(Boolean).join(' – '));

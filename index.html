@@ -1292,7 +1292,7 @@
       <a href="#settings/vendors" data-stab="vendors">Vendors</a>
       <a href="#settings/banks" data-stab="banks">Banks</a>
       <a href="#settings/mybanks" data-stab="mybanks">My bank accounts</a>
-      <a href="#settings/currencies" data-stab="currencies">Currencies</a>
+      <a href="#settings/currencies" data-stab="currencies">Currencies &amp; modes</a>
       <a href="#settings/cashbook" data-stab="cashbook">Cash Book</a>
       <a href="#settings/formats" data-stab="formats" id="fmtTab" style="display:none">Blank formats</a>
       <a href="#settings/files" data-stab="files">Report files</a>
@@ -1458,7 +1458,16 @@
       </div>
     </div>
     <div class="card stab" data-stab="currencies">
-      <h2 style="margin:0 0 6px">Currencies</h2>
+      <h2 style="margin:0 0 6px">Modes and their rates</h2>
+      <div class="note" style="margin-bottom:10px">The modes offered in Daily Entry. The rate here is the one a new entry starts with; it follows the last rate used. A change here does not change saved entries. The difference from the client’s rate shows as profit or loss in your reports, never in client or vendor files.</div>
+      <div class="toolbar" style="margin:0 0 10px">
+        <input id="cmNewN" placeholder="Mode, e.g. Cash" maxlength="40" aria-label="Mode name" style="width:180px" autocomplete="off">
+        <select id="cmNewC" aria-label="Currency"></select>
+        <input id="cmNewR" type="number" step="any" min="0" placeholder="Rate ₹" aria-label="Rate" style="width:110px">
+        <button id="cmAddBtn" class="primary">+ Add mode</button>
+      </div>
+      <div class="tablewrap"><table><thead><tr><th>Mode</th><th>Currency</th><th>Rate ₹</th><th></th></tr></thead><tbody id="cmRows"></tbody></table><div class="empty" id="cmEmpty">No modes yet. Add the first one above.</div></div>
+      <h2 style="margin:18px 0 6px">Currencies</h2>
       <div class="note" style="margin-bottom:10px">Type a short code in any currency box and the full currency is filled in – e.g. C becomes CAD. The full currency is what is saved and printed. These currencies are also the ones offered in the lists.</div>
       <div class="toolbar" style="margin:0 0 10px"><label for="cuRc">New receipts start in</label><select id="cuRc"></select><span class="note">You can still change it on each receipt</span></div>
       <div class="toolbar" style="margin:0 0 10px">
@@ -1756,6 +1765,13 @@
   <div class="actions"><button id="siNo">No, only checking</button><button id="siYes" class="ok">Yes, record it</button></div>
 </dialog>
 <!-- pay a client back the balance you hold for them -->
+<dialog id="cmDlg" style="max-width:440px">
+  <h2 id="cmT">Mode</h2>
+  <div class="grid2"><div><label class="f" for="cmSel">Mode</label><select id="cmSel"></select></div>
+  <div id="cmRW"><label class="f" for="cmR" id="cmRL">Mode rate</label><input id="cmR" type="number" step="any" min="0"></div></div>
+  <div class="note" id="cmOut" aria-live="polite" style="margin-top:10px; min-height:20px; font-size:14px"></div>
+  <div class="actions"><button id="cmNo">Cancel</button><button id="cmSave" class="ok">Save</button></div>
+</dialog>
 <dialog id="rtDlg" style="max-width:520px">
   <h3 id="rtTitle">Pay back</h3>
   <div class="bkInfo" id="rtHeld"></div>
@@ -3354,11 +3370,11 @@ function renderPayable() {
   $('#payRows').innerHTML = L.map(e => {
     const r = e.r, st = statusOf(r), mg = e.cComm - e.vComm + (e.fx || 0);
     const fxNote = !isFxEntry(r) ? '' : `<div class="note mono">${e.part ? '' : (e.rev ? '− ' : '') + esc(entryFxBoth(r))}</div>` +
-      (e.vendor && e.fx ? `<div class="note">vendor ${fmtINR(e.vAmount)}</div>` : '');
+      (e.vendor && Math.abs(e.amount - e.vAmount) > 0.005 ? `<div class="note">vendor ${fmtINR(e.vAmount)}</div>` : '');
     const type = e.rev ? '<span class="pill twice">Returned (−)</span>' : e.part ? '<span class="pill returned">Part</span>' : '<span class="pill done">Full</span>';
     return `<tr data-id="${r.id}"${e.rev ? ' style="background:#fff6f6"' : e.noUtr ? ' style="background:#fff8e6"' : ''}><td>${dowTag(receivedDay(r))}${esc(ymdToDmy(receivedDay(r)))}</td><td>${dowTag(e.ev.on)}${esc(fmtDate(new Date(e.ev.on)))}</td><td>${esc(r.client)}</td><td${dupOrd.has(r.id) ? ` class="ordDup" title="${ordDupTip(dupOrd.get(r.id))}"` : ''}>${esc(r.orderNumber)}</td>
       <td>${esc(r.name)}</td><td class="mono">${esc(payModeOf(r) === 'bank' ? r.accountNumber : payText(r))}</td><td>${esc(payerTxt(e))}</td><td>${type}${clientPaid(e)}</td>
-      ${n(e.amount).replace('</td>', fxNote + '</td>')}${n(e.cComm)}${n(e.vComm)}<td class="num" style="color:${mg < 0 ? 'var(--bad)' : 'var(--ok)'}">${fmtINR(mg)}${e.fx ? `<div class="note">incl. rate ${fmtINR(e.fx)}</div>` : ''}</td>
+      ${n(e.amount).replace('</td>', fxNote + '</td>')}${n(e.cComm)}${n(e.vComm)}<td class="num" style="color:${mg < 0 ? 'var(--bad)' : 'var(--ok)'}">${fmtINR(mg)}${e.fx ? `<div class="note">incl. rate ${fmtINR(e.fx)}</div>` : ''}${r.cm && !e.rev ? cmNote(r) : ''}</td>
       <td>${esc(e.ev.company || '')}${e.ev.mode ? `<div class="note">${esc(PAYMODES[e.ev.mode] || '')}</div>` : ''}</td>
       <td class="mono">${e.rev ? `<span class="note">${esc(e.ev.note || '')}</span>` : e.ev.ref ? esc(e.ev.ref) : (e.ev.mode || payModeOf(r)) === 'cash' ? '<span class="note">cash</span>' : '<span class="flag" style="margin:0">No UTR</span><button class="link addUtr">Add UTR…</button>'}</td>
       <td><span class="pill ${STATUS[st].cls}">${STATUS[st].label}</span><button class="link hist" title="History of this entry">history</button>${isOpen(r) && paidSoFar(r) ? `<div class="note" style="color:var(--bad)">${fmtINR(remaining(r))} left in Day Book</div>` : ''}</td></tr>`;
@@ -3425,7 +3441,7 @@ function dbRcDraw(on) {
   box.hidden = !L.length; if (!L.length) { box.innerHTML = ''; return; }
   const was = box.querySelector('details')?.open ?? true;
   box.innerHTML = `<details${was ? ' open' : ''} class="card" style="margin:0 0 10px; padding:8px 12px; background:#fff8e6"><summary style="cursor:pointer"><b>Receipts to verify (${L.length}) · ${esc(mixTot(L, m => m.amount, coRcQ))}</b> <span class="note">– money received, not counted yet. Verify each one against your bank and it goes to Accounts Receivable, the client's ledger and reports.</span></summary>
-    <div class="tablewrap" style="margin-top:8px"><table><thead><tr><th>Received on</th><th>Client</th><th>Mode</th><th class="num">Amount</th><th>Ref</th><th>Collected by</th><th>Note</th><th></th></tr></thead><tbody>${L.map(m => `<tr data-id="${esc(m.id)}"><td>${dowTag(m.on)}${ymdToDmy(m.on)}</td><td>${esc(m.party)}${fromNote(m)}</td><td>${esc(m.mode === 'Other currency' ? m.cur || 'Other' : m.mode || 'E-Transfer')}${fxText(m) ? `<div class="note">${esc(fxText(m))}</div>` : ''}</td><td class="num"><b>${coRcQ(m) != null ? esc(fmtQ(coOf(m.party), coRcQ(m))) : fmtINR(m.amount)}</b></td><td class="mono">${esc(m.ref || '')}</td><td>${esc(colWho(m))}</td><td>${esc(m.note || '')}</td><td style="white-space:nowrap"><button class="ok dbVer">Verify</button> <button class="dbEd">Edit</button></td></tr>`).join('')}</tbody></table></div></details>`;
+    <div class="tablewrap" style="margin-top:8px"><table><thead><tr><th>Received on</th><th>Client</th><th>Mode</th><th class="num">Amount</th><th>Ref</th><th>Collected by</th><th>Note</th><th></th></tr></thead><tbody>${L.map(m => `<tr data-id="${esc(m.id)}"><td>${dowTag(m.on)}${ymdToDmy(m.on)}</td><td>${esc(m.party)}${fromNote(m)}</td><td>${esc(m.mode === 'Other currency' ? m.cur || 'Other' : m.mode || 'E-Transfer')}${fxText(m) ? `<div class="note">${esc(fxText(m))}</div>` : ''}${cmNote(m)}</td><td class="num"><b>${coRcQ(m) != null ? esc(fmtQ(coOf(m.party), coRcQ(m))) : fmtINR(m.amount)}</b></td><td class="mono">${esc(m.ref || '')}</td><td>${esc(colWho(m))}</td><td>${esc(m.note || '')}</td><td style="white-space:nowrap"><button class="ok dbVer">Verify</button> <button class="dbEd">Edit</button></td></tr>`).join('')}</tbody></table></div></details>`;
 }
 $('#dbRc').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return; const m = money.find(x => x.id === b.closest('tr')?.dataset.id); if (!m) return;
@@ -3682,9 +3698,9 @@ emBox.addEventListener('click', e => { const d = e.target.closest('[data-i]'); i
 
 // ---------- Daily Entry page (was Testing): one form, every part stays on the screen ----------
 // Pay = a pending Day Book entry (the note is its name); Receive = a receipt to verify. Practice: nothing is saved (settings.tsReal turns it off)
-const tsNew = () => ({ kind: '', c: '', sub: '', isNew: false, on: todayISO(), cur: '', inInr: false, amt: '', rate: '', got: '', cc: '', cr: '', cInv: false, cv: null, cMore: false, v: null, note: '', more: false, add: false, find: '', miss: [] });
+const tsNew = () => ({ kind: '', c: '', sub: '', isNew: false, on: todayISO(), md: '', mr: '', mAdd: false, cur: '', inInr: false, amt: '', rate: '', got: '', cc: '', cr: '', cInv: false, cv: null, cMore: false, v: null, note: '', more: false, add: false, find: '', miss: [] });
 let ts = tsNew(), tsLast = null, tsKeepC = false; // tsLast: the last thing saved, for Undo; tsKeepC: keep the client for the next entry
-const TS_STEPS = ['kind', 'c', 'on', 'amt', 'got', 'conv', 'v', 'note']; // who collected the converted amount is no longer asked (you)
+const TS_STEPS = ['kind', 'c', 'md', 'on', 'amt', 'got', 'conv', 'v', 'note']; // who collected the converted amount is no longer asked (you)
 const tsRate = cur => +(cur === 'USDT' ? settings.lastUsdtRate : settings.fxRates?.[cur]) || '';
 // the client's own currencies, the usual one first: the currency of their last entry (or receipt), else as set for them
 function tsCurs() {
@@ -3695,7 +3711,28 @@ function tsCurs() {
   const first = last ? (ts.kind === 'pay' ? (isFxEntry(last) ? last.cur : 'INR') : fxOf(last)?.cur || 'INR') : comm ? 'INR' : known || used[0] || (ts.kind === 'pay' ? defCur() : rcCur());
   return [...new Set([first, ...used, known, 'INR', ...(ts.isNew ? [defCur(), rcCur()] : [])].filter(Boolean))];
 }
-function tsSetCur(cur) { if (ts.cur === cur) return; ts.cur = cur; ts.rate = cur === 'INR' ? '' : tsRate(cur); ts.inInr = false; tsSetConv(ts.cc === cur ? '' : ts.cc); }
+// ----- Mode: how the money goes (settings.cvModes = {name: {currency: last ₹ rate}}), kept on the entry or receipt as cm = {n: name, cur, r: ₹ rate}.
+// The difference between the client's rate and the mode's rate is your profit / (loss): Receive = mode rate above the client's rate, Pay = below it (as for the vendor rate).
+// It is worked out from the rates as they are now; it is in your margin only, never in a balance, a client copy or a vendor copy -----
+const cmNames = () => Object.keys(settings.cvModes || {}).sort((a, b) => a.localeCompare(b));
+const cmLast = (n, cur) => n && cur !== 'INR' ? settings.cvModes?.[n]?.[cur] || '' : '';
+const cmPL = (pay, inr, clientRate, modeRate) => !(clientRate > 0) || !(modeRate > 0) ? 0 : r2((pay ? -1 : 1) * (inr / clientRate * modeRate - inr));
+// a payment: at the client's rate of that payment. A vendor with a rate of their own already gives the rate margin, so the mode is not counted on top
+function cmFxE(r, ev, amount, vendor) { return !r.cm || evCur(ev, r) !== r.cm.cur || (vendor && isFxEntry(r) && vRateOf(r) !== +r.fxRate) ? 0 : cmPL(true, amount, evRate(ev, r), +r.cm.r); }
+// a receipt: none when the client has no ₹ rate (deals only in CAD, or received with no rate) or the money went to another client
+function cmFxM(m) { const f = m.kind === 'in' && m.cm && fxOf(m); return !f || f.cur !== m.cm.cur || m.toClient || coOf(m.party) === f.cur || (m.noRate && m.noRate === +f.rate) ? 0 : cmPL(false, +f.qty * +f.rate, +f.rate, +m.cm.r); }
+const plWord = v => `${v < 0 ? 'loss' : 'profit'} ${fmtINR(Math.abs(v))}`;
+const cmTxt = o => o.cm.n + (o.cm.r ? ` @ ₹${cRateFmt(+o.cm.r)} per ${o.cm.cur}` : '');
+// expected on an entry still open, booked once it is paid / verified
+const cmOf = o => !o.cm ? 0 : o.kind === 'in' ? cmFxM(o) : isFxEntry(o) ? cmFxE(o, {}, +o.amount, o.vendor) : 0;
+const cmNote = o => { if (!o.cm) return ''; const v = cmOf(o); return `<div class="note">Mode: <button type="button" class="link cmEd" data-id="${esc(o.id)}" title="Change the mode or its rate">${esc(cmTxt(o))}</button>${v ? ` · <span style="color:${v < 0 ? 'var(--bad)' : 'var(--ok)'}">${plWord(v)}</span>` : ''}</div>`; };
+const cmPut = (o, n, cur, r) => { if (!n) delete o.cm; else o.cm = { n, cur, r: r > 0 ? r : 0 }; };
+const cmKeep = (n, cur, r) => { if (!n) return; const M = settings.cvModes ||= {}; M[n] ||= {}; if (cur !== 'INR' && r > 0) M[n][cur] = r; };
+function cmAdd(name) { const n = name.trim().slice(0, 40), have = cmNames().find(x => x.toLowerCase() === n.toLowerCase()); if (n && !have) (settings.cvModes ||= {})[n] = {}; return have || n; }
+// the profit / (loss) of what is typed now, or null when there is nothing to compare
+function tsModePL() { const x = ts.cur ? tsAmt() : null, mr = parseFloat(ts.mr) || 0; return !ts.md || !x || ts.cur === 'INR' || x.none || !(x.rt > 0) || !(x.inr > 0) || !(mr > 0) ? null : cmPL(ts.kind === 'pay', x.inr, x.rt, mr); }
+const tsModeOk = () => !ts.md || ts.cur === 'INR' || (!!ts.cur && tsAmt().none) || parseFloat(ts.mr) > 0; // no client rate: nothing to compare, so the mode rate may stay empty
+function tsSetCur(cur) { if (ts.cur === cur) return; ts.cur = cur; ts.rate = cur === 'INR' ? '' : tsRate(cur); ts.mr = cmLast(ts.md, cur); ts.inInr = false; tsSetConv(ts.cc === cur ? '' : ts.cc); }
 // conversion: got = who collected the money, cc / cr = currency and rate it is converted at, cv = who collected the converted amount ('' = me, null = not chosen).
 // The rate is typed as 1 of the dearer currency (cInv: 1 converted = ? received); the link under the box turns it round
 function tsSetConv(c) { ts.cc = c; ts.cr = ''; ts.cInv = !!c && c !== 'INR' && ts.cur !== 'USDT' && (ts.cur === 'INR' || c === 'USDT' || inrPer(c) > inrPer(ts.cur)); ts.cMore = false; if (!c) ts.cv = null; }
@@ -3708,7 +3745,7 @@ function tsConv() { // the converted amount, or null while something is missing
 const convRate = v => `1 ${v.inv ? v.cur : v.from} = ${cRateFmt(v.rate)} ${v.inv ? v.from : v.cur}`;
 // for the lists of entries and receipts (your own screens only; not in statements, files or balances)
 const convNote = o => (o.noRate && !coOf(o.party) && o.noRate === +fxOf(o)?.rate ? `<div class="note">Received as ${esc(`${fxOf(o).cur} ${fmtNum(+fxOf(o).qty)}`)}, no rate</div>` : '') + (o.gotBy !== undefined ? `<div class="note">Collected by ${esc(o.gotBy ? vendorLabel(o.gotBy) : 'you')}</div>` : '') +
-  (o.conv ? `<div class="note">${esc(`Converted ${o.conv.from} ${fmtNum(o.conv.q)} to ${o.conv.cur} ${fmtNum(o.conv.amt)} (${convRate(o.conv)})${o.conv.by ? `, collected by ${vendorLabel(o.conv.by)}` : ''}`)}</div>` : '');
+  cmNote(o) + (o.conv ? `<div class="note">${esc(`Converted ${o.conv.from} ${fmtNum(o.conv.q)} to ${o.conv.cur} ${fmtNum(o.conv.amt)} (${convRate(o.conv)})${o.conv.by ? `, collected by ${vendorLabel(o.conv.by)}` : ''}`)}</div>` : '');
 // the amount typed, in the currency and in ₹
 // a receipt from a "Deals only in CAD" client: kept in CAD, no rate asked (the books keep their own ₹ value, never shown for this client)
 const tsCo = () => ts.kind === 'in' && !!ts.cur && ts.cur !== 'INR' && coOf(ts.c) === ts.cur && lastRateOf(ts.cur) > 0;
@@ -3724,18 +3761,18 @@ function tsAmtErr() {
   const x = tsAmt(); if (ts.cur !== 'INR' && !(x.rt > 0)) return `Enter the rate ₹ per ${ts.cur}${x.none ? ' this once – no earlier rate is saved for the books. After that 0 is fine' : ''}`;
   return !(x.inr > 0) || (ts.cur !== 'INR' && !(x.q > 0)) ? 'The amount is too small' : '';
 }
-const tsHas = k => k === 'kind' ? !!ts.kind : k === 'c' ? !!ts.c : k === 'on' ? !!ts.on && ts.on <= todayISO() : k === 'amt' ? !tsAmtErr() : k === 'got' ? ts.got !== null : k === 'conv' ? !!tsConv() : k === 'cv' ? !!ts.cc && ts.cv !== null : k === 'v' ? ts.v !== null : k === 'note' ? !!ts.note.trim() : false;
+const tsHas = k => k === 'kind' ? !!ts.kind : k === 'c' ? !!ts.c : k === 'md' ? !!ts.md && tsModeOk() : k === 'on' ? !!ts.on && ts.on <= todayISO() : k === 'amt' ? !tsAmtErr() : k === 'got' ? ts.got !== null : k === 'conv' ? !!tsConv() : k === 'cv' ? !!ts.cc && ts.cv !== null : k === 'v' ? ts.v !== null : k === 'note' ? !!ts.note.trim() : false;
 // still to fill: vendor and note only for Pay, who collected only for Receive, the conversion only when its currency is chosen
-const tsNeeds = k => k === 'note' || k === 'v' ? ts.kind === 'pay' : k === 'got' ? ts.kind !== 'pay' : k === 'conv' || k === 'cv' ? !!ts.cc : true;
+const tsNeeds = k => k === 'note' || k === 'v' ? ts.kind === 'pay' : k === 'got' ? ts.kind !== 'pay' : k === 'conv' || k === 'cv' ? !!ts.cc : k === 'md' ? !!ts.md : true;
 const tsOpen = () => TS_STEPS.filter(k => tsNeeds(k) && !tsHas(k));
-const tsName = k => ({ kind: 'Pay or Receive', c: 'Client', on: 'Date', amt: 'Amount', got: 'Collected by', conv: 'Conversion rate', cv: 'Converted amount collected by', v: 'Vendor', note: 'Note' })[k];
+const tsName = k => ({ kind: 'Pay or Receive', c: 'Client', md: 'Mode rate', on: 'Date', amt: 'Amount', got: 'Collected by', conv: 'Conversion rate', cv: 'Converted amount collected by', v: 'Vendor', note: 'Note' })[k];
 const tsAmtTxt = () => { const x = tsAmt(); return ts.cur === 'INR' ? `INR ${fmtNum(x.inr)}` : x.none ? `${ts.cur} ${fmtNum(x.q)}` : `${ts.cur} ${fmtNum(x.q)} @ ${fmtNum(x.rt)} = ${fmtINR(x.inr)}`; };
 const tsTotal = () => { const x = tsAmt(); return ts.cur === 'INR' || !x.none ? fmtINR(x.inr) : `${ts.cur} ${fmtNum(x.q)}`; }; // amount × rate, or the amount itself with no rate
 const TS_ME = '\u0001me'; // Which vendor will pay? → Me: you pay it yourself (own company), no vendor
 const tsWho = v => v && v !== TS_ME ? vendorLabel(v) : 'Me';
 const tsVTxt = () => ts.v === TS_ME ? 'Paid by me' : ts.v ? vendorLabel(ts.v) : 'No vendor yet';
 const tsConvTxt = () => { const v = tsConv(); return v ? `${v.cur} ${fmtNum(v.amt)} (${convRate(v)})` : ''; };
-const tsSumTxt = () => [ts.kind === 'pay' ? 'Pay' : 'Receive', ts.sub ? `${ts.c} (${ts.sub})` : ts.c, ymdToDmy(ts.on), tsAmtTxt(), ts.got !== null && `Collected by ${tsWho(ts.got)}`, tsConv() && `Converted to ${tsConvTxt()}`, ts.kind === 'pay' && tsVTxt(), ts.note.trim()].filter(Boolean).join(' · ');
+const tsSumTxt = () => [ts.kind === 'pay' ? 'Pay' : 'Receive', ts.sub ? `${ts.c} (${ts.sub})` : ts.c, ts.md && `Mode ${ts.md}${parseFloat(ts.mr) > 0 && ts.cur !== 'INR' ? ` @ ₹${cRateFmt(+ts.mr)}` : ''}`, ymdToDmy(ts.on), tsAmtTxt(), tsModePL() && plWord(tsModePL()), ts.got !== null && `Collected by ${tsWho(ts.got)}`, tsConv() && `Converted to ${tsConvTxt()}`, ts.kind === 'pay' && tsVTxt(), ts.note.trim()].filter(Boolean).join(' · ');
 function renderTs(force, next) {
   const pr = !settings.tsReal; $('#tsPr').checked = pr; $('#tsPrWrap').classList.toggle('on', pr); $('#tsPrTxt').textContent = pr ? 'on – nothing is saved' : 'off – entries are saved';
   if (!force && $('#tsBox').contains(document.activeElement) && document.activeElement.matches('input')) return; // typing: leave the box alone
@@ -3749,17 +3786,22 @@ function renderTs(force, next) {
   const s2 = `<div class="tsBtns c">${L.map(c => B('c', c, c, c === ts.c ? 'on' : '')).join('')}${ts.isNew && ts.c ? B('c', ts.c, ts.c + ' (new)', 'on') : ''}${B('c', '', '+ New client', 'new', 'add')}</div>${!settings.clients.length && !rec ? '<p class="note">No clients yet – add them in Settings → Clients.</p>' : ''}${subsOf(ts.c).length ? `<div class="note" style="margin:10px 0 4px">Which client of ${esc(ts.c)}?</div><div class="tsBtns">${B('sub', '', ts.c + ' (itself)', ts.sub ? '' : 'on')}${subsOf(ts.c).map(k => B('sub', k, k, k === ts.sub ? 'on' : '')).join('')}</div>` : ''}
     ${ts.add ? `<label class="f" for="tsNewC">New client name</label><div class="tsRow"><div><input id="tsNewC" autocomplete="off"></div><button type="button" class="primary" data-a="addOk" style="min-height:40px">Add</button></div>` : ''}`;
   const find = settings.clients.length > 20 ? `<span class="grow"></span><input id="tsFind" placeholder="Search client…" autocomplete="off" value="${esc(ts.find)}" aria-label="Search client">` : '';
-  // 3 · date
+  // 3 · mode and its rate
+  const sM = `<div class="tsBtns">${B('md', '', 'No mode', ts.md ? 'new' : 'on')}${[...new Set([...cmNames(), ts.md].filter(Boolean))].map(n => B('md', n, n, n === ts.md ? 'on' : '')).join('')}${B('md', '', '+ New mode', 'new', 'mAdd')}</div>
+    ${ts.mAdd ? `<div class="tsRow" style="margin-top:10px"><div><label class="f" for="tsNewM" style="margin-top:0">Mode name</label><input id="tsNewM" autocomplete="off" maxlength="40" placeholder="e.g. Cash, Wire"></div><button type="button" class="primary" data-a="mAddOk" style="min-height:40px; align-self:end">Add</button></div>` : ''}
+    ${ts.md && ts.cur ? ts.cur === 'INR' ? '<div class="note" style="margin-top:8px">A rupee entry has no rate, so there is no profit or loss from the mode.</div>' : `<div class="tsRow" style="margin-top:14px"><div><label class="f" for="tsMr" style="margin-top:0">Mode rate ₹ per ${esc(ts.cur)}</label><input id="tsMr" class="big" type="number" inputmode="decimal" step="any" min="0" value="${esc(ts.mr)}" placeholder="rate"></div></div>
+    <div class="note" id="tsMeq" aria-live="polite" style="margin-top:8px; min-height:18px; font-size:14px"></div>` : ''}`;
+  // 4 · date
   const own = ts.on && ts.on !== t && ts.on !== y;
   const s3 = `<div class="tsBtns">${B('on', t, 'Today', ts.on === t ? 'on' : '')}${B('on', y, 'Yesterday', ts.on === y ? 'on' : '')}<input type="date" max="2099-12-31" id="tsOn" value="${own ? ts.on : ''}" class="${own ? 'on' : ''}" aria-label="Choose another date" title="Choose another date"></div>`;
-  // 4 · currency and amount
+  // 5 · currency and amount
   const C = tsCurs(); if (!ts.cur) tsSetCur(C[0]);
   const mine = C.includes(ts.cur) ? C : [...C, ts.cur], rest = curs().map(x => x.c).filter(x => !mine.includes(x)), fx = ts.cur !== 'INR';
   const s4 = `<div class="tsBtns">${mine.map(c => B('amt', c, c, c === ts.cur ? 'on' : '', 'cur')).join('')}${coOf(ts.c) || !rest.length ? '' : ts.more ? rest.map(c => B('amt', c, c, 'new', 'cur')).join('') : B('amt', '', 'Other…', 'new', 'more')}</div>
     <div class="tsRow" style="margin-top:14px"><div><label class="f" for="tsAmt" style="margin-top:0">Amount in ${fx && (!ts.inInr || tsCo()) ? esc(ts.cur) : '₹'}${fx && !tsCo() ? ` <button type="button" class="link" data-a="flip">type in ${ts.inInr ? esc(ts.cur) : '₹'} instead</button>` : ''}</label><input id="tsAmt" class="big" type="number" inputmode="decimal" step="any" min="0" value="${esc(ts.amt)}"></div>
     ${fx && !tsCo() ? `<div><label class="f" for="tsRt" style="margin-top:0">Rate ₹ per ${esc(ts.cur)}</label><input id="tsRt" class="big" type="number" inputmode="decimal" step="any" min="0" value="${esc(ts.rate)}" placeholder="${pay ? "today's rate" : '0 = no rate'}"></div>` : ''}</div>
     <div class="note" id="tsEq" aria-live="polite" style="margin-top:8px; min-height:18px; font-size:14px"></div>`;
-  // 5 · who collected it, 6 · conversion currency and rate, 7 · who collected the converted amount, 8 · vendor (Pay only)
+  // 6 · who collected it, 7 · conversion currency and rate, 8 · vendor (Pay only)
   const addV = (k, what) => `${ts.addV === k ? `<div class="tsRow" style="margin-top:10px"><div style="max-width:130px"><label class="f" for="tsNewVc" style="margin-top:0">Code</label><input id="tsNewVc" autocomplete="off" placeholder="e.g. V12"></div><div><label class="f" for="tsNewVn" style="margin-top:0">${what} name</label><input id="tsNewVn" autocomplete="off"></div><button type="button" class="primary" data-a="addVOk" data-s="${k}" style="min-height:40px; align-self:end">Add</button></div>` : ''}`;
   const who = (k, on) => `<div class="tsBtns v">${B(k, '', 'Me', on === '' ? 'on' : 'new')}${settings.vendors.map(v => B(k, v.code, vendorLabel(v.code), v.code === on ? 'on' : '')).join('')}${B(k, '', '+ New collector', 'new', 'addV')}</div>${addV(k, 'Collector')}`;
   const s5 = who('got', ts.got);
@@ -3770,7 +3812,7 @@ function renderTs(force, next) {
   const s8 = `<div class="tsBtns v">${B('v', TS_ME, 'Me', ts.v === TS_ME ? 'on' : 'new')}${settings.vendors.map(v => B('v', v.code, vendorLabel(v.code), v.code === ts.v ? 'on' : '')).join('')}${B('v', '', 'No vendor yet', ts.v === '' ? 'on' : 'new')}${B('v', '', '+ New vendor', 'new', 'addV')}</div>${addV('v', 'Vendor')}`;
   // last · note
   const sN = `<input id="tsNote" autocomplete="off" value="${esc(ts.note)}" placeholder="${rec ? 'Anything to remember' : 'Who is it for? It is used as the name'}" style="width:100%; font-size:17px; padding:10px 14px">`;
-  $('#tsBox').innerHTML = `<div class="tsGrid"><div class="tsMain">${sec('kind', 1, 'Pay or Receive', s1)}${sec('c', 2, 'Client', s2, find)}${sec('on', 3, pay ? 'Work received on' : 'Received on', s3)}${sec('amt', 4, 'Currency and amount', s4)}${sec('got', 5, `Who collected the money?${pay ? ' (optional)' : ''}`, s5)}${sec('conv', 6, 'Conversion currency and rate', s6)}${pay ? sec('v', 7, 'Which vendor will pay?', s8) : ''}${sec('note', pay ? 8 : 7, rec ? 'Note (optional)' : 'Note – used as the name', sN)}</div><div class="tsSide" id="tsSide"></div></div>`;
+  $('#tsBox').innerHTML = `<div class="tsGrid"><div class="tsMain">${sec('kind', 1, 'Pay or Receive', s1)}${sec('c', 2, 'Client', s2, find)}${sec('md', 3, 'Mode (optional)', sM)}${sec('on', 4, pay ? 'Work received on' : 'Received on', s3)}${sec('amt', 5, 'Currency and amount', s4)}${sec('got', 6, `Who collected the money?${pay ? ' (optional)' : ''}`, s5)}${sec('conv', 7, 'Conversion currency and rate', s6)}${pay ? sec('v', 8, 'Which vendor will pay?', s8) : ''}${sec('note', pay ? 9 : 8, rec ? 'Note (optional)' : 'Note – used as the name', sN)}</div><div class="tsSide" id="tsSide"></div></div>`;
   tsSync(); if (next) tsFocusNext();
 }
 // the summary on the side, the ticks on each part, and the ₹ line under the amount
@@ -3778,9 +3820,10 @@ function tsSync() {
   const e = $('#tsEq'), side = $('#tsSide'); if (!side) return; const pay = ts.kind === 'pay', rec = ts.kind === 'in', x = ts.cur ? tsAmt() : null, pr = !settings.tsReal;
   const tot = pay ? 'Total' : 'Total received', okAmt = x && (x.none ? x.q > 0 : x.inr > 0 && (ts.cur === 'INR' || x.q > 0));
   if (e) e.innerHTML = !okAmt ? '' : `${tot}: <b class="tsTot">${esc(tsTotal())}</b><div class="note">${esc(ts.cur === 'INR' ? '' : x.co ? `${ts.c} deals only in ${ts.cur}, so it stays in ${ts.cur} – no ₹ rate needed.` : x.none ? `No rate, so it stays in ${ts.cur}.${x.rt ? ` The books value it at the last rate, ₹${fmtNum(x.rt)}.` : ''}` : ts.inInr ? `${fmtINR(x.inr)} ÷ ${fmtNum(x.rt)} = ${ts.cur} ${fmtNum(x.q)}` : `${ts.cur} ${fmtNum(x.q)} × ${fmtNum(x.rt)}`)}</div>`;
+  const me = $('#tsMeq'), mv = tsModePL(); if (me) me.innerHTML = mv != null ? `${mv < 0 ? 'Loss' : 'Profit'}: <b class="tsTot" style="color:${mv < 0 ? 'var(--bad)' : 'var(--ok)'}">${fmtINR(Math.abs(mv))}</b><div class="note">${esc(`Client rate ${cRateFmt(x.rt)}, mode rate ${cRateFmt(+ts.mr)}, on ${ts.cur} ${fmtNum(x.q)}`)}</div>` : x && x.none && x.q > 0 ? 'No rate for the client, so there is no profit or loss to work out.' : '';
   const ce = $('#tsCeq'), cv = tsConv(); if (ce) ce.innerHTML = cv ? `Total converted: <b class="tsTot">${esc(`${cv.cur} ${fmtNum(cv.amt)}`)}</b><div class="note">${esc(`${cv.from} ${fmtNum(cv.q)} ${cv.inv ? '÷' : '×'} ${cRateFmt(cv.rate)}`)}</div>` : '';
   $('#tsBox').querySelectorAll('.tsSec').forEach(s => { const k = s.dataset.sec, ok = tsHas(k); s.classList.toggle('done', ok); s.classList.toggle('miss', !ok && ts.miss.includes(k)); });
-  const rows = [['Type', ts.kind && (pay ? 'Pay' : 'Receive')], ['Client', ts.c && ts.c + (ts.isNew ? ' (new)' : '')], ['Date', tsHas('on') && ymdToDmy(ts.on)], ['Amount', tsHas('amt') && (ts.cur === 'INR' ? tsAmtTxt() : `${ts.cur} ${fmtNum(x.q)}${x.none ? '' : ` × ${fmtNum(x.rt)}`}`)], [pay ? 'Total' : 'Total received', tsHas('amt') && tsTotal()],
+  const rows = [['Type', ts.kind && (pay ? 'Pay' : 'Receive')], ['Client', ts.c && ts.c + (ts.isNew ? ' (new)' : '')], ['Mode', ts.md && ts.md + (parseFloat(ts.mr) > 0 && ts.cur !== 'INR' ? ` @ ${cRateFmt(+ts.mr)}` : '')], ['Date', tsHas('on') && ymdToDmy(ts.on)], ['Amount', tsHas('amt') && (ts.cur === 'INR' ? tsAmtTxt() : `${ts.cur} ${fmtNum(x.q)}${x.none ? '' : ` × ${fmtNum(x.rt)}`}`)], [pay ? 'Total' : 'Total received', tsHas('amt') && tsTotal()], [mv < 0 ? 'Loss' : 'Profit', mv ? fmtINR(Math.abs(mv)) : ''],
     ['Collected by', ts.got !== null && tsWho(ts.got)], ['Total converted', tsConvTxt() || ts.cc],
     ['Vendor', pay && ts.v !== null && tsVTxt()], ['Note', ts.note.trim()]].filter(r => r[1]);
   const open = tsOpen();
@@ -3799,38 +3842,40 @@ function tsSync() {
 // the cursor goes to the first part still open (or to Save when all is filled)
 function tsFocusNext() {
   const k = tsOpen()[0], s = k && $(`#tsBox [data-sec="${k}"]`);
-  const f = !s ? $('#tsBox [data-a="save"]') : k === 'amt' ? (ts.cur !== 'INR' && parseFloat(ts.amt) > 0 ? $('#tsRt') : $('#tsAmt')) : k === 'conv' ? $('#tsCr') : s.querySelector('#tsNewC, #tsFind, #tsNote') || s.querySelector('button.on, button');
+  const f = !s ? $('#tsBox [data-a="save"]') : k === 'amt' ? (ts.cur !== 'INR' && parseFloat(ts.amt) > 0 ? $('#tsRt') : $('#tsAmt')) : k === 'conv' ? $('#tsCr') : k === 'md' ? $('#tsMr') : s.querySelector('#tsNewC, #tsFind, #tsNote') || s.querySelector('button.on, button');
   (s || f)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); f?.focus({ preventScroll: true });
 }
 // a new value was chosen: on to the first part still open
-function tsGo() { ts.more = ts.add = false; ts.addV = ''; ts.find = ''; renderTs(true, true); }
+function tsGo() { ts.more = ts.add = ts.mAdd = false; ts.addV = ''; ts.find = ''; renderTs(true, true); }
 function tsClient(c, isNew) { if (c !== ts.c) { ts.c = c; ts.sub = ''; ts.cur = ''; tsSetCur(tsCurs()[0]); } ts.isNew = isNew; if (!ts.cur) tsSetCur(tsCurs()[0]); tsGo(); }
 // after saving: Pay / Receive and the date stay, the client too if asked
-function tsAfter() { const o = ts; ts = tsNew(); ts.kind = o.kind; ts.on = o.on; if (tsKeepC) Object.assign(ts, { c: o.c, sub: o.sub, isNew: o.isNew && !settings.clients.includes(o.c), cur: o.cur, rate: o.rate, inInr: o.inInr }); }
+function tsAfter() { const o = ts; ts = tsNew(); ts.kind = o.kind; ts.on = o.on; if (tsKeepC) Object.assign(ts, { c: o.c, sub: o.sub, isNew: o.isNew && !settings.clients.includes(o.c), cur: o.cur, rate: o.rate, inInr: o.inInr, md: o.md, mr: o.mr }); }
 function tsReceipt() { // as the receipt window would save it: the client's and vendor's last commission, the bank of that currency
-  const x = tsAmt(), cur = ts.cur, mode = cur === 'USDT' ? 'USDT' : 'E-Transfer', c = ts.c, K = settings.rcHow?.[c]?.[cur], zero = { rate: 0, type: 'pct' };
+  const x = tsAmt(), cur = ts.cur, L = t => t.toLowerCase().replace(/[^a-z]/g, ''), mode = cur === 'USDT' ? 'USDT' : ['Wire', 'Cash', 'Cheque'].find(k => L(k) === L(ts.md)) || 'E-Transfer', c = ts.c, // a mode of the same name is the receipt's mode too
+    K = settings.rcHow?.[c]?.[cur], zero = { rate: 0, type: 'pct' };
   const m = { id: 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), kind: 'in', party: c, on: ts.on, amount: x.inr, mode, ref: '', note: ts.note.trim(), by: settings.me || '', at: new Date().toISOString(), unverified: true, source: 'Daily Entry' };
   if (cur === 'USDT') { m.usdt = x.q; m.usdtRate = x.rt; } else if (cur !== 'INR') { m.cur = cur; m.fxQty = x.q; m.fxRate = x.rt; }
   if (x.none && !x.co) m.noRate = x.rt; // the rate only values it in ₹; the note goes once another rate is entered
   const inCur = cur !== 'INR' && K && K.how !== 'rate' && +K.rate, cc = inCur ? zero : collRate('collRates', c, mode) || zero;
   m.collector = ts.got || ''; m.cRate = cc; m.cComm = commCalc(cc, m.amount); if (inCur) { m.cc = { rate: +K.rate, type: K.type || 'pct' }; ccApply(m); }
   if (m.collector) { const vc = collRate('vendorCollRates', m.collector, mode) || zero; m.vRate = vc; m.vComm = commCalc(vc, m.amount); }
-  else { const bk = bkDefault(cur); if (bk) m.bank = bk; }
+  else if (mode !== 'Cash') { const bk = bkDefault(cur); if (bk) m.bank = bk; }
+  cmPut(m, ts.md, cur, cur === 'INR' ? 0 : parseFloat(ts.mr));
   const v = tsConv(); if (v) m.conv = v; // written down only: balances and stock of currency do not use it
   return m;
 }
 function tsSave() {
   const open = tsOpen(), pay = ts.kind === 'pay', x = tsAmt(), name = ts.note.trim(), txt = tsSumTxt();
-  if (open.length) { ts.miss = open; tsSync(); tsFocusNext(); return toast(open[0] === 'amt' ? tsAmtErr() : open[0] === 'conv' ? `Enter the rate to convert ${ts.cur} to ${ts.cc}` : open[0] === 'on' && ts.on > todayISO() ? 'The date is in the future – please check' : 'Still to fill: ' + open.map(tsName).join(', ')); }
+  if (open.length) { ts.miss = open; tsSync(); tsFocusNext(); return toast(open[0] === 'amt' ? tsAmtErr() : open[0] === 'md' ? `Enter the mode rate for ${ts.md}` : open[0] === 'conv' ? `Enter the rate to convert ${ts.cur} to ${ts.cc}` : open[0] === 'on' && ts.on > todayISO() ? 'The date is in the future – please check' : 'Still to fill: ' + open.map(tsName).join(', ')); }
   if (!settings.tsReal) { tsLast = { pr: true, txt }; tsAfter(); renderTs(true, true); return toast('Practice only – nothing was saved'); }
   const was = JSON.parse(JSON.stringify(settings)), cur = ts.cur, fx = cur !== 'INR'; let o, more;
-  addClientName(ts.c);
+  addClientName(ts.c); cmKeep(ts.md, cur, parseFloat(ts.mr));
   if (fx && !x.none) { if (cur === 'USDT') settings.lastUsdtRate = x.rt; else (settings.fxRates ||= {})[cur] = x.rt; }
   if (pay) {
     o = { id: crypto.randomUUID(), client: ts.c, workReceivedOn: ymdToDmy(ts.on), sno: nextSno(), orderNumber: takeOrder(ts.c, ts.on), name, accountNumber: '', ifsc: '', payMode: 'bank', upi: '', amount: x.inr, priority: '', remarks: '', doneBy: '', doneOn: '', utr: '',
       source: 'Daily Entry', importedAt: new Date().toISOString(), history: [] };
     if (fx) Object.assign(o, { cur, fxAmt: x.q, fxRate: x.rt, vRate: x.rt });
-    if (ts.sub) o.subClient = ts.sub; if (ts.got !== null) o.gotBy = ts.got; const cv = tsConv(); if (cv) o.conv = cv;
+    if (ts.sub) o.subClient = ts.sub; if (ts.got !== null) o.gotBy = ts.got; const cv = tsConv(); if (cv) o.conv = cv; cmPut(o, ts.md, cur, fx ? parseFloat(ts.mr) : 0);
     if (ts.v === TS_ME) o.byMe = true; derive(o); if (ts.v && ts.v !== TS_ME) assignVendor([o], ts.v, todayISO());
     o.addedAt = new Date().toISOString(); o.addedBy = settings.me || ''; data.push(o); settings.lastSno = parseInt(o.sno);
     more = [o.orderNumber && `Order ${o.orderNumber}`, 'in the Day Book, pending – add the bank details there'].filter(Boolean).join(' · ');
@@ -3866,6 +3911,8 @@ $('#tsBox').addEventListener('click', e => {
   else if (a === 'addOk') {
     const n = $('#tsNewC').value.trim(); if (!n) { $('#tsNewC').focus(); return toast('Type the client name'); }
     const have = settings.clients.find(c => c.toLowerCase() === mainOf(n).toLowerCase()); if (have) toast(`${have} is already a client – chosen`); tsClient(have || n, !have); }
+  else if (a === 'mAdd') { ts.mAdd = true; renderTs(true); $('#tsNewM').focus(); }
+  else if (a === 'mAddOk') { const n = $('#tsNewM').value; if (!n.trim()) { $('#tsNewM').focus(); return toast('Type the mode name, e.g. Cash'); } ts.md = cmAdd(n); ts.mr = cmLast(ts.md, ts.cur); save(); ts.mAdd = false; renderTs(true); ($('#tsMr') || $('#tsBox [data-s="md"].on'))?.focus(); }
   else if (a === 'cur') { tsSetCur(v); ts.more = false; renderTs(true); $('#tsAmt')?.focus(); }
   else if (a === 'more') { ts.more = true; renderTs(true); }
   else if (a === 'cMore') { ts.cMore = true; renderTs(true); }
@@ -3875,12 +3922,13 @@ $('#tsBox').addEventListener('click', e => {
   else if (s === 'kind') { if (ts.kind !== v) { ts.kind = v; ts.v = null; if (ts.c) { ts.cur = ''; tsSetCur(tsCurs()[0]); } } tsGo(); }
   else if (s === 'c') tsClient(v, false);
   else if (s === 'sub') { ts.sub = v; renderTs(true); }
+  else if (s === 'md') { if (v !== ts.md) { ts.md = v; ts.mr = cmLast(v, ts.cur); } ts.mAdd = false; renderTs(true); ($('#tsMr') || $('#tsBox [data-s="md"].on'))?.focus({ preventScroll: true }); }
   else if (s === 'on') { ts.on = v; tsGo(); }
   else if (s === 'conv') { if (v !== ts.cc) tsSetConv(v); renderTs(true); (v ? $('#tsCr') : $('#tsBox [data-s="conv"].on'))?.focus({ preventScroll: true }); if (v) $('#tsCr').scrollIntoView({ block: 'center' }); }
   else if (s === 'got' || s === 'cv' || s === 'v') { ts[s] = v; tsGo(); }
 });
 $('#tsBox').addEventListener('input', e => { const t = e.target;
-  if (t.id === 'tsAmt') ts.amt = t.value; else if (t.id === 'tsRt') ts.rate = t.value; else if (t.id === 'tsCr') ts.cr = t.value; else if (t.id === 'tsNote') ts.note = t.value;
+  if (t.id === 'tsAmt') ts.amt = t.value; else if (t.id === 'tsRt') ts.rate = t.value; else if (t.id === 'tsCr') ts.cr = t.value; else if (t.id === 'tsMr') ts.mr = t.value; else if (t.id === 'tsNote') ts.note = t.value;
   else if (t.id === 'tsFind') { ts.find = t.value; const q = ts.find.toLowerCase(); $('#tsBox').querySelectorAll('.tsBtns.c button[data-a="pick"]').forEach(b => { b.style.display = b.dataset.v.toLowerCase().includes(q) ? '' : 'none'; }); return; }
   else return;
   tsSync(); });
@@ -3890,6 +3938,8 @@ $('#tsBox').addEventListener('change', e => { const t = e.target;
 $('#tsBox').addEventListener('keydown', e => { // Enter = on to the next part
   if (e.key !== 'Enter' || !e.target.matches('input') || e.target.type === 'checkbox') return; e.preventDefault(); const id = e.target.id;
   if (id === 'tsNewC') $('#tsBox [data-a="addOk"]')?.click();
+  else if (id === 'tsNewM') $('#tsBox [data-a="mAddOk"]')?.click();
+  else if (id === 'tsMr') { if (!tsModeOk()) return toast(`Enter the mode rate for ${ts.md}`); tsFocusNext(); }
   else if (id === 'tsNewVc') $('#tsNewVn')?.focus();
   else if (id === 'tsNewVn') $('#tsBox [data-a="addVOk"]')?.click();
   else if (id === 'tsNote') tsSave();
@@ -3897,6 +3947,43 @@ $('#tsBox').addEventListener('keydown', e => { // Enter = on to the next part
   else if (id === 'tsCr') { if (!tsConv() && !tsAmtErr()) return toast(`Enter the rate to convert ${ts.cur} to ${ts.cc}`); tsFocusNext(); }
   else if (id === 'tsOn') { const d = e.target.value; if (!d || dtHalf(e.target)) return toast('Choose the date'); if (d > todayISO()) return toast('The date is in the future – please check'); ts.on = d; tsGo(); }
   else if (id === 'tsFind') { const L = [...$('#tsBox').querySelectorAll('.tsBtns.c button[data-a="pick"]')].filter(b => b.style.display !== 'none'); if (L.length === 1) L[0].click(); } });
+
+// ----- change the mode of a saved entry or receipt (its name is a link in the Day Book, Accounts Payable and Accounts Receivable) -----
+let cmO = null;
+const cmCur = () => cmO.kind === 'in' ? fxOf(cmO)?.cur || 'INR' : entCur(cmO);
+function cmDraw() {
+  const cur = cmCur(), n = $('#cmSel').value, r = parseFloat($('#cmR').value) || 0; $('#cmRW').style.display = n && cur !== 'INR' ? '' : 'none'; $('#cmRL').textContent = `Mode rate ₹ per ${cur}`;
+  const x = { ...cmO }; cmPut(x, n, cur, r); const v = cmOf(x);
+  $('#cmOut').innerHTML = !n ? 'No mode: no profit or loss from it.' : v ? `${v < 0 ? 'Loss' : 'Profit'}: <b style="color:${v < 0 ? 'var(--bad)' : 'var(--ok)'}">${fmtINR(Math.abs(v))}</b>` : 'No profit or loss: the rates are the same, or there is no client rate to compare with.';
+}
+document.addEventListener('click', e => { const b = e.target.closest?.('.cmEd'); if (!b) return; e.preventDefault(); e.stopPropagation();
+  cmO = data.find(r => r.id === b.dataset.id) || money.find(m => m.id === b.dataset.id); if (!cmO?.cm) return;
+  $('#cmT').textContent = `Mode – ${cmO.kind === 'in' ? cmO.party : cmO.name}`;
+  $('#cmSel').innerHTML = '<option value="">No mode</option>' + [...new Set([...cmNames(), cmO.cm.n])].map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('');
+  $('#cmSel').value = cmO.cm.n; $('#cmR').value = cmO.cm.cur === cmCur() ? cmO.cm.r || '' : ''; cmDraw(); $('#cmDlg').showModal(); }, true);
+$('#cmSel').addEventListener('change', () => { const n = $('#cmSel').value; $('#cmR').value = n === cmO.cm.n && cmO.cm.cur === cmCur() ? cmO.cm.r || '' : cmLast(n, cmCur()); cmDraw(); });
+$('#cmR').addEventListener('input', cmDraw);
+$('#cmNo').addEventListener('click', () => $('#cmDlg').close());
+$('#cmSave').addEventListener('click', async () => {
+  const o = cmO, n = $('#cmSel').value, cur = cmCur(), r = parseFloat($('#cmR').value) || 0, was = cmTxt(o);
+  if (n && cur !== 'INR' && !(r > 0) && !(o.kind === 'in' && (coOf(o.party) === cur || o.noRate))) { $('#cmR').focus(); return toast('Enter the mode rate'); }
+  if (!(await cbPwOk('save the changes into the books'))) return; // a saved entry: password, as everywhere else
+  cmPut(o, n, cur, r);
+  if (o.kind === 'in') { o.editedAt = new Date().toISOString(); o.editedBy = settings.me || ''; }
+  else (o.edits ||= []).push({ on: new Date().toISOString(), by: settings.me || '', changes: [{ f: 'cm', from: was, to: o.cm ? cmTxt(o) : 'No mode' }], from: 'mode' });
+  acMemo = null; save(); $('#cmDlg').close(); renderAll(); toast('Mode saved');
+});
+// Settings → Currencies: the modes and their rates, one line for each currency of a mode
+function cmList() {
+  const C = curs().map(x => x.c).filter(c => c !== 'INR'), L = cmNames().flatMap(n => { const k = Object.keys(settings.cvModes[n]).sort(); return (k.length ? k : ['']).map((c, i) => ({ n, c, i })); });
+  const was = $('#cmNewC').value; $('#cmNewC').innerHTML = C.map(c => `<option>${esc(c)}</option>`).join(''); $('#cmNewC').value = C.includes(was) ? was : C.includes(defCur()) ? defCur() : C[0] || '';
+  $('#cmRows').innerHTML = L.map(x => `<tr data-n="${esc(x.n)}" data-c="${esc(x.c)}"><td>${x.i ? '' : `<b>${esc(x.n)}</b>`}</td><td>${esc(x.c) || '–'}</td><td>${x.c ? `<input class="cmRt" type="number" step="any" min="0" value="${esc(settings.cvModes[x.n][x.c])}" aria-label="Rate of ${esc(x.n)} in ${esc(x.c)}" style="width:110px">` : '<span class="note">no rate yet</span>'}</td><td>${x.i ? '' : '<button class="cmDel">Remove</button>'}</td></tr>`).join('');
+  $('#cmEmpty').style.display = L.length ? 'none' : 'block';
+}
+$('#cmAddBtn').addEventListener('click', () => { const n = $('#cmNewN').value; if (!n.trim()) { $('#cmNewN').focus(); return toast('Type the mode name, e.g. Cash'); }
+  const k = cmAdd(n), r = parseFloat($('#cmNewR').value) || 0; cmKeep(k, $('#cmNewC').value, r); save(); $('#cmNewN').value = $('#cmNewR').value = ''; cmList(); renderTs(); toast(`${k} saved`); });
+$('#cmRows').addEventListener('change', e => { const t = e.target.closest('.cmRt'); if (!t) return; const { n, c } = t.closest('tr').dataset, r = parseFloat(t.value); if (!(r > 0)) { cmList(); return toast('Enter a rate above 0'); } settings.cvModes[n][c] = r; save(); toast('Rate saved'); });
+$('#cmRows').addEventListener('click', e => { if (!e.target.closest('.cmDel')) return; const { n } = e.target.closest('tr').dataset; if (!confirm(`Remove the mode ${n} from the list? Saved entries keep it.`)) return; delete settings.cvModes[n]; if (ts.md === n) ts.md = ts.mr = ''; save(); cmList(); renderTs(true); });
 
 // ---------- Settings → Help (FAQ) ----------
 // the pictures are in the folder "help" beside this page (made-up data only); they load when Help is opened
@@ -3914,6 +4001,7 @@ const HELP = [
   ['report', 'Make a report and find it again', '#settings/files', ['Click <b>+ Make report…</b> and choose a pending report or a client report.', 'It is saved in <b>Settings → Report files</b>, where you can download it, open it or send it.', 'Client reports never show vendors, commission or margin.']],
 ];
 const HELP_Q = [
+  ['How do I add a mode with its own rate, and see the profit or loss?', ['In <a href="#testing">Daily Entry</a>, under <b>Mode</b>, click <b>+ New mode</b>, type its name and then its rate. The rate is remembered for next time. All modes are in <a href="#settings/currencies">Settings → Currencies &amp; modes</a>.', 'On <b>Receive</b>, a mode rate above the client’s rate is a profit. On <b>Pay</b>, a mode rate below the client’s rate is a profit.', 'It counts once the receipt is verified or the payment is Done, and shows in the Profit &amp; Loss, the summaries, the ledger and every Margin column. Balances do not change, and client and vendor files never show it.', 'To correct it on a saved entry, click the mode’s name on the entry.']],
   ['My vendor pays out from my account (e.g. Star Enterprise). How do I add money and see it day by day?', ['In <a href="#bankbook">Bank accounts</a>, click <b>+ Bank account</b> and type its name. Under <b>Vendor who pays out from this account</b>, choose the vendor and the first day.', 'Open the account and click <b>+ Add money</b> each time you put money in, and <b>+ Expense</b> for charges and other costs.', 'Give the vendor work as usual. When you mark a payout Done, the amount and their commission come off the account.', 'The daily report is in <a href="#reports">Reports</a> → <b>Bank report</b> → <b>Daily</b>. Choose the account and <b>Today</b>, or a whole month.']],
   ['How do I put money in the bank for a vendor to use, and where is their commission?', ['In <a href="#bankbook">Bank accounts</a>, click your bank, then <b>+ Payment to vendor</b>. Choose the vendor and <b>Money for payouts</b>, type the amount and save. It goes out of your bank and is held in the vendor’s account.', 'When you mark their payouts Done, the amount and their commission are taken off by themselves. The commission rate is in <a href="#settings/vendors">Settings → Vendors</a>.', 'If you pay the commission separately, enter it the same way and choose <b>Commission paid to the vendor</b>.', 'To see it all, open <a href="#reports">Reports</a> → <b>Bank report</b>: <b>By bank</b>, <b>By vendor</b> (what is left with each vendor) and <b>Payments to vendors</b>.']],
   ['How do I find entries without an account number and fill them in?', ['In <a href="#reports">Reports</a>, open <b>Account no. missing</b>. Type the number (and IFSC) beside each entry; Enter goes to the next one. Then click <b>Save</b> or press <b>Alt+S</b>.', 'Many at once: click <b>Paste many…</b> and paste the cells from Excel. If the lines have the order number or name, each number goes to that entry. To put one number on several entries, tick them.', 'To ask the client for the numbers, choose the client and send the <b>Excel</b> file from <b>Files</b>. When it comes back filled in, copy its rows and paste them in <b>Paste many…</b>.']],
@@ -4760,8 +4848,8 @@ function renderMoneyDashIn(onlyClient) {
     const z = k => b[k] ??= { n: 0, amt: 0, ce: 0, cp: 0, fx: 0, qa: {}, qce: {}, qcp: {}, qm: {} };
     E.forEach(e => { if (!e.day) return; const x = z(keyOf(e.day)); if (!x) return; x.n += e.rev ? -1 : 1; x.amt += e.amount; x.ce += e.cComm || 0; x.cp += e.vComm || 0; x.fx += e.fx || 0;
       const k = K(e.client); qAdd(x.qa, k, eQ(e, k, e.amount)); qAdd(x.qce, k, eQ(e, k, e.cComm)); qAdd(x.qcp, k, eQ(e, k, e.vComm)); qAdd(x.qm, k, eQ(e, k, (e.cComm || 0) - (e.vComm || 0) + (e.fx || 0))); });
-    ins.forEach(m => { if (!m.on) return; const x = z(keyOf(m.on)); x.ce += m.cComm || 0; x.cp += m.vComm || 0;
-      const k = K(m.party); qAdd(x.qce, k, mQ(m, k, m.cComm)); qAdd(x.qcp, k, mQ(m, k, m.vComm)); qAdd(x.qm, k, mQ(m, k, (m.cComm || 0) - (m.vComm || 0))); });
+    ins.forEach(m => { if (!m.on) return; const x = z(keyOf(m.on)); x.ce += m.cComm || 0; x.cp += m.vComm || 0; x.fx += cmFxM(m);
+      const k = K(m.party); qAdd(x.qce, k, mQ(m, k, m.cComm)); qAdd(x.qcp, k, mQ(m, k, m.vComm)); qAdd(x.qm, k, mQ(m, k, (m.cComm || 0) - (m.vComm || 0) + cmFxM(m))); });
     return b;
   };
   const line = (label, x) => `<td class="num">${x.n}</td><td class="num">${fmtINR(x.amt)}</td><td class="num">${fmtINR(x.ce)}</td><td class="num">${fmtINR(x.cp)}</td><td class="num" style="color:${x.ce - x.cp + x.fx < 0 ? 'var(--bad)' : 'var(--ok)'}"><b>${fmtINR(x.ce - x.cp + x.fx)}</b>${Math.abs(x.fx) > 0.005 ? `<div class="note">incl. rate ${fmtINR(x.fx)}</div>` : ''}</td>`;
@@ -7138,7 +7226,7 @@ addEventListener('keydown', e => {
   if (b && (b[1] !== 'r' || rcLast)) $(b).click(); else if (o) openNewEntry(); else openMoney('in');
 }, true);
 // Alt+S = the Save button of the window open on top, else of the page shown: the same as clicking it (checks and password too)
-const SV_BTN = ['#neSave', '#mnSave', '#rtSave', '#bkSave', '#beSave', '#reSave', '#utrSave', '#ncSave', '#cpSave', '#dSave', '#amSave', '#cbSave', '#ivSave', '#cbsSave', '#afSave'], SV_ALL = [...SV_BTN, '.tsGo'].join(', ');
+const SV_BTN = ['#neSave', '#mnSave', '#rtSave', '#bkSave', '#beSave', '#reSave', '#utrSave', '#ncSave', '#cpSave', '#dSave', '#amSave', '#cbSave', '#ivSave', '#cbsSave', '#afSave', '#cmSave'], SV_ALL = [...SV_BTN, '.tsGo'].join(', ');
 function svMark(b) { const t = b.firstChild; if (t?.nodeType !== 3 || !t.data.startsWith('Save')) return; const u = document.createElement('u'); u.className = 'hk'; u.textContent = 'S'; t.data = t.data.slice(1); b.prepend(u); }
 SV_BTN.forEach(s => { const b = $(s); b.title ||= 'Alt+S'; svMark(b); new MutationObserver(() => svMark(b)).observe(b, { childList: true }); }); // the text of some changes: "Save changes", "Save 5 account numbers"
 addEventListener('keydown', e => {
@@ -7638,13 +7726,13 @@ function plCalc(side, p, from, to) {
   const o = {
     commPay: S(fwd, e => e.cComm), commRev: S(back, e => e.cComm), commColl: S(M, m => m.cComm),
     vPay: S(fwd, e => e.vComm), vRev: S(back, e => e.vComm), vColl: S(M, m => m.vComm),
-    fx: S(E, e => e.fx), payouts: S(E, e => e.amount), n: eCount(E), nRev: back.length, coll: S(p ? M : M.filter(m => !m.toClient), m => m.amount), nColl: (p ? M : M.filter(m => !m.toClient)).length };
+    fx: S(E, e => e.fx - e.mfx), mode: r2(S(E, e => e.mfx) + S(M, cmFxM)), payouts: S(E, e => e.amount), n: eCount(E), nRev: back.length, coll: S(p ? M : M.filter(m => !m.toClient), m => m.amount), nColl: (p ? M : M.filter(m => !m.toClient)).length };
   o.revenue = r2(o.commPay + o.commRev + o.commColl);
-  o.other = o.fx > 0 ? o.fx : 0;
-  o.income = r2(o.revenue + o.other);
+  o.other = o.fx > 0 ? o.fx : 0; o.modeGain = Math.max(0, o.mode);
+  o.income = r2(o.revenue + o.other + o.modeGain);
   o.vendorCost = r2(o.vPay + o.vRev + o.vColl);
-  o.fxLoss = o.fx < 0 ? -o.fx : 0;
-  o.expenses = r2(o.vendorCost + o.fxLoss);
+  o.fxLoss = o.fx < 0 ? -o.fx : 0; o.modeLoss = Math.max(0, -o.mode);
+  o.expenses = r2(o.vendorCost + o.fxLoss + o.modeLoss);
   o.profit = r2(o.income - o.expenses);
   return o;
 }
@@ -7665,12 +7753,14 @@ function plLines(side, p, cur, prev) {
     ['   Total revenue from operations', cur.revenue, prev.revenue, 't'],
     ['II. Other income', null, null, 'h'],
     ['   Exchange / rate difference gain', cur.other, prev.other],
+    ...(cur.mode || prev.mode ? [['   Profit from modes (mode rate against client rate)', cur.modeGain, prev.modeGain]] : []),
     ['III. Total income (I + II)', cur.income, prev.income, 't'],
     ['IV. Expenses', null, null, 'h'],
     [side === 'v' ? '   Commission paid to this vendor – payouts' : '   Commission & brokerage to vendors – payouts', cur.vPay, prev.vPay],
     ['   Less: vendor commission reversed on bank returns', cur.vRev, prev.vRev],
     [side === 'v' ? '   Commission paid to this vendor – collections' : '   Commission to vendors – collections', cur.vColl, prev.vColl],
     ['   Exchange / rate difference loss', cur.fxLoss, prev.fxLoss],
+    ...(cur.mode || prev.mode ? [['   Loss from modes (mode rate against client rate)', cur.modeLoss, prev.modeLoss]] : []),
     ['   Total expenses', cur.expenses, prev.expenses, 't'],
     ['V. Profit / (Loss) before tax (III - IV)', cur.profit, prev.profit, 'g'],
     ['   Net margin (% of total income)', accPct(cur.profit, cur.income), accPct(prev.profit, prev.income), 'm'],
@@ -7688,8 +7778,8 @@ const plCell = v => v == null ? '' : typeof v === 'string' ? v : acc(v);
 function plSummary(side, from, to) {
   return plParties(side).map(p => ({ p, ...plCalc(side, p, from, to) })).filter(x => x.n || x.nColl || x.income || x.expenses).sort((a, b) => b.profit - a.profit);
 }
-const PL_SUM_HEAD = side => [side === 'c' ? 'Client' : 'Vendor', 'Payouts Rs. (agent)', 'Payments', 'Commission earned', 'Comm on collections', 'Rate gain / (loss)', side === 'c' ? 'Vendor commission' : 'Paid to vendor', 'Profit / (loss)', 'Margin %'];
-const plSumRow = (x, label) => [label ?? plName(x.side, x.p), acc(x.payouts), String(x.n), acc(x.commPay + x.commRev), acc(x.commColl), acc(x.fx), acc(x.vendorCost), acc(x.profit), accPct(x.profit, x.income)];
+const PL_SUM_HEAD = side => [side === 'c' ? 'Client' : 'Vendor', 'Payouts Rs. (agent)', 'Payments', 'Commission earned', 'Comm on collections', 'Rate gain / (loss)', 'Mode profit / (loss)', side === 'c' ? 'Vendor commission' : 'Paid to vendor', 'Profit / (loss)', 'Margin %'];
+const plSumRow = (x, label) => [label ?? plName(x.side, x.p), acc(x.payouts), String(x.n), acc(x.commPay + x.commRev), acc(x.commColl), acc(x.fx), acc(x.mode), acc(x.vendorCost), acc(x.profit), accPct(x.profit, x.income)];
 let plLast = null;
 function renderPL() {
   settings.plView ||= 'all';
@@ -7705,12 +7795,12 @@ function renderPL() {
   const per = `${from ? ymdToDmy(from) : 'start'} to ${ymdToDmy(to)}`, pper = pf ? `${ymdToDmy(pf)} to ${ymdToDmy(pt)}` : '';
   if (side !== 'all' && !p) { // summary: one line per client / vendor
     const rows = plSummary(side, from, to).map(x => ({ ...x, side }));
-    const tot = rows.reduce((t, x) => { ['payouts', 'n', 'nColl', 'commPay', 'commRev', 'commColl', 'fx', 'vendorCost', 'profit', 'income'].forEach(k => t[k] = r2((t[k] || 0) + x[k])); return t; }, { n: 0, nColl: 0 });
+    const tot = rows.reduce((t, x) => { ['payouts', 'n', 'nColl', 'commPay', 'commRev', 'commColl', 'fx', 'mode', 'vendorCost', 'profit', 'income'].forEach(k => t[k] = r2((t[k] || 0) + x[k])); return t; }, { n: 0, nColl: 0 });
     plLast = { kind: 'sum', count: plCount(tot), side, from, to, head: PL_SUM_HEAD(side), body: rows.map(x => plSumRow(x)), foot: plSumRow(tot, 'Total') };
     box.innerHTML = `<div class="note" style="margin:4px 0 8px">${side === 'c' ? 'Profit from each client' : 'Profit from the work each vendor did'}, ${esc(per)}. Highest profit first. Choose a ${side === 'c' ? 'client' : 'vendor'} above for the full Profit &amp; Loss account.</div>
       <div style="margin:0 0 8px"><b>${plCount(tot)}</b></div>
       <div class="tablewrap" style="max-height:480px"><table class="ledger"><thead><tr>${plLast.head.map((h, i) => `<th${i ? ' class="num"' : ''}>${esc(h)}</th>`).join('')}</tr></thead>
-      <tbody>${rows.map(x => `<tr data-p="${esc(x.p)}" style="cursor:pointer" title="Open the Profit & Loss account">${plSumRow(x).map((c, i) => `<td${i ? ' class="num"' : ''}${i === 7 ? ` style="color:${x.profit < 0 ? 'var(--bad)' : 'var(--ok)'};font-weight:600"` : ''}>${i ? esc(c) : `<b>${esc(c)}</b>`}</td>`).join('')}</tr>`).join('')}</tbody>
+      <tbody>${rows.map(x => `<tr data-p="${esc(x.p)}" style="cursor:pointer" title="Open the Profit & Loss account">${plSumRow(x).map((c, i) => `<td${i ? ' class="num"' : ''}${i === 8 ? ` style="color:${x.profit < 0 ? 'var(--bad)' : 'var(--ok)'};font-weight:600"` : ''}>${i ? esc(c) : `<b>${esc(c)}</b>`}</td>`).join('')}</tr>`).join('')}</tbody>
       <tfoot>${rows.length ? `<tr class="total">${plLast.foot.map((c, i) => `<td${i ? ' class="num"' : ''}>${esc(c)}</td>`).join('')}</tr>` : ''}</tfoot></table>
       ${rows.length ? '' : '<div class="empty">Nothing in this period.</div>'}</div>`;
     return;
@@ -7739,7 +7829,7 @@ function plSpec() {
   const who = s.kind === 'sum' ? (s.side === 'c' ? 'All clients' : 'All vendors') : s.side === 'all' ? 'Whole business' : s.side === 'c' ? s.p : vendorLabel(s.p);
   const what = s.kind === 'sum' ? `Profit and Loss ${s.side === 'c' ? 'client' : 'vendor'}-wise` : 'Profit and Loss';
   const base = { client: who, from: s.from, to: s.to, file: exportName(who, s.from, s.to, what) };
-  if (s.kind === 'sum') return { ...base, title: `Profit & Loss – ${s.side === 'c' ? 'client' : 'vendor'}-wise`, sub: `${s.count} · amounts in Rs. · (loss) in brackets`, head: s.head, body: s.body, foot: s.foot, right: [1, 2, 3, 4, 5, 6, 7, 8] };
+  if (s.kind === 'sum') return { ...base, title: `Profit & Loss – ${s.side === 'c' ? 'client' : 'vendor'}-wise`, sub: `${s.count} · amounts in Rs. · (loss) in brackets`, head: s.head, body: s.body, foot: s.foot, right: [1, 2, 3, 4, 5, 6, 7, 8, 9] };
   const bold = s.L.map((l, i) => ['h', 't', 'g'].includes(l[3]) ? i : -1).filter(i => i >= 0);
   return { ...base, title: `Statement of Profit and Loss – ${who}`, sub: `${s.count} · amounts in Rs. · (loss) in brackets · previous period ${s.pper || '–'}`,
     head: ['Particulars', `Current period ${s.per}`, `Previous period ${s.pper || '–'}`], body: s.L.map(([t, a, b]) => [t, plCell(a), plCell(b)]),
@@ -8067,12 +8157,12 @@ $('#exportBtn').addEventListener('click', () => {
   const E = forExport(acctEntries(), e => e.day, e => e.r);
   if (E.length) XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(E.map(e => ({
     'Done on': ymdToDmy(e.day), 'Client': e.client, 'Vendor': e.vendor, 'Order Number': e.r.orderNumber, 'Vendor Order': e.r.vendorOrder || '', 'Name': e.r.name,
-    'Amount': e.amount, 'Currency': entryFxBoth(e.r), 'Vendor amount': e.vAmount, 'Comm earned (client)': e.cComm, 'Comm paid (vendor)': e.vComm, 'Rate margin': e.fx || 0,
+    'Amount': e.amount, 'Currency': entryFxBoth(e.r), 'Vendor amount': e.vAmount, 'Comm earned (client)': e.cComm, 'Comm paid (vendor)': e.vComm, 'Rate margin': r2(e.fx - e.mfx), 'Mode': e.r.cm?.n || '', 'Mode rate': e.r.cm?.r || '', 'Mode profit / (loss)': e.mfx || 0,
     'Margin': r2(e.cComm - e.vComm + (e.fx || 0)) }))), 'Commission');
   if (money.length) XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet([...money].sort((a, b) => a.on.localeCompare(b.on)).map(m => ({
     'Date': ymdToDmy(m.on), 'Type': m.kind === 'in' ? 'Received from client' : m.col ? `Received by client for you, from ${m.from}` : m.kind === 'ret' ? 'Paid back to client' : m.dir === 'from' ? 'Received from vendor' : outTxt(m), 'Client / Vendor': m.party, 'Received from': m.payer || '', 'Amount': m.amount,
     'Mode': m.mode || '', 'USDT': m.usdt || '', 'USDT rate': m.usdtRate || '', 'Ref': m.ref, 'Collected by': m.kind === 'in' ? (m.toClient ? 'Client ' + m.toClient : m.collector || 'You') : '',
-    'Comm earned': m.cComm || 0, 'Comm to vendor': m.vComm || 0, 'Bank': bkName(m.bank), 'Note': m.note, 'By': m.by, ...(money.some(x => x.cc) ? { 'Commission cut': m.cc?.qty ?? '', 'Balance left': m.cc?.left ?? '', 'In currency': m.cc ? fxOf(m)?.cur || '' : '' } : {}) }))), 'Receipts & Payments');
+    'Comm earned': m.cComm || 0, 'Comm to vendor': m.vComm || 0, 'Conversion mode': m.cm?.n || '', 'Mode rate': m.cm?.r || '', 'Mode profit / (loss)': cmFxM(m), 'Bank': bkName(m.bank), 'Note': m.note, 'By': m.by, ...(money.some(x => x.cc) ? { 'Commission cut': m.cc?.qty ?? '', 'Balance left': m.cc?.left ?? '', 'In currency': m.cc ? fxOf(m)?.cur || '' : '' } : {}) }))), 'Receipts & Payments');
   if (cash.length) XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet([...cash].sort(cbSort).map(e => ({
     'Date': ymdToDmy(e.on), 'Time': e.time || '', 'Type': CB_TYPES[e.type], 'Party / category': e.type === 'exp' ? e.cat : e.type === 'xfer' ? '' : cbPartyText(e),
     'Account': e.type === 'xfer' ? `${cbAcctName(e.acct, e.bankId)} -> ${cbAcctName(e.to, e.toBank)}` : cbAcctName(e.acct, e.bankId), 'Amount': e.qty, 'Currency': e.cur, 'Rate': e.rate, 'Value ₹': e.inr,
@@ -8292,8 +8382,8 @@ function regFilterText(copy) {
 //  client copy: no vendor, no vendor commission, no margin       vendor copy: no client commission, no client rate, no margin; amounts at the vendor's rate
 //  internal: every column (for you / your accountant only – marked INTERNAL)
 const COPY_HIDE = {
-  client: ['Vendor', 'Comm payable', 'Comm paid', 'Comm to vendor', 'Margin', 'Collected by', 'Received in bank', 'UTR'],
-  vendor: ['Vendor', 'Comm earned', 'Margin', 'Rate', 'In currency', 'Comm on collections', 'Received in bank', 'UTR'] };
+  client: ['Conversion mode', 'Mode rate', 'Mode profit / (loss)', 'Vendor', 'Comm payable', 'Comm paid', 'Comm to vendor', 'Margin', 'Collected by', 'Received in bank', 'UTR'],
+  vendor: ['Conversion mode', 'Mode rate', 'Mode profit / (loss)', 'Vendor', 'Comm earned', 'Margin', 'Rate', 'In currency', 'Comm on collections', 'Received in bank', 'UTR'] };
 const COPY_TAG = { client: 'client copy', vendor: 'vendor copy', internal: 'INTERNAL' };
 const copyOf = sel => $(sel)?.value || 'client';
 function applyCopy(s, copy, extraHide = []) { // extraHide: more columns to leave out of this one report's copy
@@ -8355,12 +8445,13 @@ function arSpec(copy = copyOf('#arCopy')) {
   const by = $('#arBy').value, vend = by && by !== '-' && !by.startsWith(COL) ? by : '';
   if (!copyGuard(copy, ms.map(m => m.party), vend)) return false;
   const cur = {}; ms.forEach(m => { const f = fxOf(m); if (f) cur[f.cur] = (cur[f.cur] || 0) + +f.qty; });
+  const CC = ms.some(m => m.cc), CM = ms.some(m => m.cm), mdAt = 15 + (CC ? 2 : 0);
   const sel = s => { const o = $(s).selectedOptions?.[0]; return $(s).value && o ? o.text : ''; };
   const client = clientOf(ms.map(m => m.party), $('#arClient').value), [from, to] = spanOf(ms.map(m => m.on));
-  return applyCopy({ title: 'Accounts Receivable – receipts', client, from, to, sub: [sel('#arCur'), sel('#arMode'), copy === 'client' ? '' : sel('#arBy'), `${ms.length} receipt${ms.length === 1 ? '' : 's'}`].filter(Boolean).join(' · '), file: exportName(copy === 'vendor' ? vendorLabel(vend) : client, from, to, 'Accounts Receivable'), right: [5, 6, 7, 10, 11],
-    head: ['Date', 'Client', 'Received from', 'Mode', 'Currency', 'Foreign amount', 'Rate', 'Amount Rs.', 'Ref', 'Collected by', 'Comm earned', 'Comm to vendor', 'Note', 'Verified', 'Received in bank', ...(ms.some(m => m.cc) ? ['Commission cut', 'Balance left'] : [])],
-    body: ms.map(m => { const f = fxOf(m); return [ymdToDmy(m.on), m.party, m.payer || '', m.mode || 'E-Transfer', f?.cur || 'INR', f ? fmtNum(+f.qty) : '', f && !m.cc ? fmtNum(+f.rate) : '', pdfNum(m.amount), m.ref || '', colWho(m), m.cComm ? pdfNum(m.cComm) : '', m.vComm ? pdfNum(m.vComm) : '', m.note || '', verified(m) ? 'Yes' : 'To verify', bkName(m.bank), ...(ms.some(x => x.cc) ? m.cc ? [`${pdfNum(m.cc.qty)} ${f.cur}`, `${pdfNum(m.cc.left)} ${f.cur}`] : ['', ''] : [])]; }),
-    foot: ['Total', '', '', '', '', curTotals(cur), '', pdfNum(ms.reduce((s, m) => s + m.amount, 0)), '', '', pdfNum(ms.reduce((s, m) => s + (m.cComm || 0), 0)), pdfNum(ms.reduce((s, m) => s + (m.vComm || 0), 0)), '', ms.some(m => !verified(m)) ? `${ms.filter(m => !verified(m)).length} to verify` : '', '', ...(ms.some(m => m.cc) ? ['', ''] : [])] }, copy, copy === 'vendor' ? ['Commission cut', 'Balance left'] : copy === 'client' && coOf(client) ? ['Amount Rs.', 'Rate', 'Comm earned'] : []); // a client who deals in one currency sees no ₹
+  return applyCopy({ title: 'Accounts Receivable – receipts', client, from, to, sub: [sel('#arCur'), sel('#arMode'), copy === 'client' ? '' : sel('#arBy'), `${ms.length} receipt${ms.length === 1 ? '' : 's'}`].filter(Boolean).join(' · '), file: exportName(copy === 'vendor' ? vendorLabel(vend) : client, from, to, 'Accounts Receivable'), right: [5, 6, 7, 10, 11, ...(CM ? [mdAt + 1, mdAt + 2] : [])],
+    head: ['Date', 'Client', 'Received from', 'Mode', 'Currency', 'Foreign amount', 'Rate', 'Amount Rs.', 'Ref', 'Collected by', 'Comm earned', 'Comm to vendor', 'Note', 'Verified', 'Received in bank', ...(CC ? ['Commission cut', 'Balance left'] : []), ...(CM ? ['Conversion mode', 'Mode rate', 'Mode profit / (loss)'] : [])],
+    body: ms.map(m => { const f = fxOf(m); return [ymdToDmy(m.on), m.party, m.payer || '', m.mode || 'E-Transfer', f?.cur || 'INR', f ? fmtNum(+f.qty) : '', f && !m.cc ? fmtNum(+f.rate) : '', pdfNum(m.amount), m.ref || '', colWho(m), m.cComm ? pdfNum(m.cComm) : '', m.vComm ? pdfNum(m.vComm) : '', m.note || '', verified(m) ? 'Yes' : 'To verify', bkName(m.bank), ...(ms.some(x => x.cc) ? m.cc ? [`${pdfNum(m.cc.qty)} ${f.cur}`, `${pdfNum(m.cc.left)} ${f.cur}`] : ['', ''] : []), ...(CM ? [m.cm?.n || '', m.cm?.r ? cRateFmt(+m.cm.r) : '', cmFxM(m) ? acc(cmFxM(m)) : ''] : [])]; }),
+    foot: ['Total', '', '', '', '', curTotals(cur), '', pdfNum(ms.reduce((s, m) => s + m.amount, 0)), '', '', pdfNum(ms.reduce((s, m) => s + (m.cComm || 0), 0)), pdfNum(ms.reduce((s, m) => s + (m.vComm || 0), 0)), '', ms.some(m => !verified(m)) ? `${ms.filter(m => !verified(m)).length} to verify` : '', '', ...(CC ? ['', ''] : []), ...(CM ? ['', '', acc(r2(ms.reduce((s, m) => s + cmFxM(m), 0)))] : [])] }, copy, copy === 'vendor' ? ['Commission cut', 'Balance left'] : copy === 'client' && coOf(client) ? ['Amount Rs.', 'Rate', 'Comm earned'] : []); // a client who deals in one currency sees no ₹
 }
 const arExport = kind => { if (kind === 'xlsx' && typeof XLSX === 'undefined') return toast('The Excel tool could not load – check the internet connection and reload');
   const s = arSpec(); if (s === false) return; if (!s) return toast('No receipts to export'); exportAs(kind, s); };
@@ -8581,8 +8672,8 @@ function acctEntriesCalc() {
       if (ev.status === 'part' || ev.status === 'done') {
         const amount = ev.amount ?? r.amount, vendor = ev.vendor ?? r.vendor ?? '';
         // vendor side at the vendor rate (foreign-currency entries); the difference is the rate margin
-        const vAmount = vendor ? toVendor(r, amount) : amount, fx = r2(amount - vAmount);
-        const e = { r, ev, part: ev.status === 'part', rev: false, day: dayKey(ev.on), client: r.client, vendor, amount, vAmount, fx,
+        const vAmount = vendor ? toVendor(r, amount) : amount, mfx = cmFxE(r, ev, amount, vendor), fx = r2(amount - vAmount + mfx); // mfx: from the mode's rate
+        const e = { r, ev, part: ev.status === 'part', rev: false, day: dayKey(ev.on), client: r.client, vendor, amount, vAmount, fx, mfx,
           cComm: evFx(ev, r) ? 0 : ev.cComm ?? commCalc(entCommOn(r, dayKey(ev.on)), amount),
           vComm: vendor ? (ev.vComm ?? commCalc(vendorCommOn(vendor, dayKey(ev.on)), vAmount)) : 0 };
         // the client side in the payment's currency at that day's rate (e.g. CAD)
@@ -8593,7 +8684,7 @@ function acctEntriesCalc() {
         out.push(e); live.push(e);
       } else if (ev.status === 'returned') {
         live.forEach(e => { delete e.noUtr; }); // it came back: no UTR to ask for any more
-        live.forEach(e => out.push({ ...e, ev, rev: true, revOf: e, day: dayKey(ev.on), amount: -e.amount, vAmount: -e.vAmount, fx: -e.fx, cComm: -e.cComm, vComm: -e.vComm, ...(e.from ? { draw: -e.draw, drawC: -e.drawC } : {}), cad: -e.cad, cadComm: -e.cadComm }));
+        live.forEach(e => out.push({ ...e, ev, rev: true, revOf: e, day: dayKey(ev.on), amount: -e.amount, vAmount: -e.vAmount, fx: -e.fx, mfx: -e.mfx, cComm: -e.cComm, vComm: -e.vComm, ...(e.from ? { draw: -e.draw, drawC: -e.drawC } : {}), cad: -e.cad, cadComm: -e.cadComm }));
         live = [];
       }
     });
@@ -8678,7 +8769,7 @@ function clientLedger(c, from, to, want) {
   });
   M.filter(m => inP(m.on)).forEach(m => {
     const f = fxOf(m), mq = cur && f && f.cur === cur;
-    lines.push({ on: m.on + 'T23:59', day: m.on, part: m.payFor ? `Paid for you${f ? ' · ' + fxText(m) : ''}${m.note ? ' – ' + m.note : ''}` : `Receipt${fromLine(m)} – ${moneyMode(m)}${m.collector ? ` (collected by ${m.collector})` : ''}${m.note ? ' – ' + m.note : ''}`, own: m.toClient ? ` (collected by client ${m.toClient})` : '', ref: m.ref || '', dr: 0, cr: m.amount, dq: 0, cq: mq ? +f.qty : 0, ce: m.cComm || 0, cp: m.vComm || 0 });
+    lines.push({ on: m.on + 'T23:59', day: m.on, part: m.payFor ? `Paid for you${f ? ' · ' + fxText(m) : ''}${m.note ? ' – ' + m.note : ''}` : `Receipt${fromLine(m)} – ${moneyMode(m)}${m.collector ? ` (collected by ${m.collector})` : ''}${m.note ? ' – ' + m.note : ''}`, own: m.toClient ? ` (collected by client ${m.toClient})` : '', ref: m.ref || '', dr: 0, cr: m.amount, dq: 0, cq: mq ? +f.qty : 0, ce: m.cComm || 0, cp: m.vComm || 0, fx: cmFxM(m) });
     if (m.cComm) lines.push({ on: m.on + 'T23:59', day: m.on, part: `Commission on collection`, ref: '', dr: m.cComm, cr: 0, dq: mq && +f.rate ? m.cComm / f.rate : 0, cq: 0, sub: true });
   });
   money.forEach(m => { if (m.kind !== 'ret' || m.party !== c || !inP(m.on)) return; const f = fxOf(m);
@@ -8922,7 +9013,7 @@ function renderAccounts() {
   $('#acStats').innerHTML =
     stat('Comm earned from clients', earned, `${fromTxt} – ${toTxt}`) +
     stat('Comm paid to vendors', paidC, `${fromTxt} – ${toTxt}`) +
-    (fxP => stat('Margin', earned - paidC + fxP, Math.abs(fxP) > 0.005 ? `earned − paid to vendors + rate margin ${fmtINR(fxP)}` : 'earned − paid to vendors', earned - paidC + fxP < 0 ? 'var(--bad)' : 'var(--ok)'))(E.filter(e => inP(e.day)).reduce((s, e) => s + (e.fx || 0), 0)) +
+    (fxP => stat('Margin', earned - paidC + fxP, Math.abs(fxP) > 0.005 ? `earned − paid to vendors + rate margin ${fmtINR(fxP)}` : 'earned − paid to vendors', earned - paidC + fxP < 0 ? 'var(--bad)' : 'var(--ok)'))(E.filter(e => inP(e.day)).reduce((s, e) => s + (e.fx || 0), 0) + money.reduce((s, m) => s + (m.kind === 'in' && verified(m) && inP(m.on) ? cmFxM(m) : 0), 0)) +
     stat('Receivable', sumK(R, 'close'), `clients owe you, end of ${toTxt}`) +
     stat('Payable', sumK(P, 'close'), `you owe vendors, end of ${toTxt}`);
   const ms = ownMoney().filter(m => inP(m.on)).sort((a, b) => b.on.localeCompare(a.on));
@@ -8931,7 +9022,7 @@ function renderAccounts() {
     <td>${esc(m.kind === 'out' ? vendorLabel(m.party) : m.party)}${fromNote(m)}</td><td class="num">${fmtINR(m.amount)}</td>
     <td>${esc(moneyMode(m))}</td>
     <td>${m.kind === 'in' ? esc(colWho(m)) : ''}</td>
-    <td class="note">${[m.cComm ? `+ ${fmtINR(m.cComm)} earned` : '', m.vComm ? `− ${fmtINR(m.vComm)} to vendor` : ''].filter(Boolean).join('<br>')}</td>
+    <td class="note">${[m.cComm ? `+ ${fmtINR(m.cComm)} earned` : '', m.vComm ? `− ${fmtINR(m.vComm)} to vendor` : '', cmFxM(m) ? `mode ${plWord(cmFxM(m))}` : ''].filter(Boolean).join('<br>')}</td>
     <td>${esc(m.note || '')}</td><td>${esc(m.by || '')}</td></tr>`).join('');
   // collections by mode in the period
   const ins = ms.filter(m => m.kind === 'in'), modes = ['E-Transfer', 'Wire', 'Cash', 'USDT', 'Cheque', 'Other currency'];
@@ -9278,7 +9369,7 @@ $('#mnSave').addEventListener('click', async () => {
     if (va && (!cm || va.comm) && !confirm(cm ? `The commission of ${vendorLabel(party)} already comes out of ${bkName(va.bank)} by itself.\n\nSave this payment as well?` : `${vendorLabel(party)} pays out from your account ${bkName(va.bank)}.\n\nTo put money in that account, use + Add money on the Bank accounts page. Save this as money given to the vendor instead?`)) return; }
   if (mnEdit && !(await cbPwOk('save the changes into the books'))) return; // a saved receipt / payment: password
   const m = { id: mnEdit?.id || 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), kind: mnKind, party, on, amount, mode, ref: $('#mnRef').value.trim(), note: $('#mnNote').value.trim(), by: mnEdit?.by ?? settings.me, at: mnEdit ? mnEdit.at : new Date().toISOString() };
-  if (mnEdit) { m.at = mnEdit.at; m.editedAt = new Date().toISOString(); m.editedBy = settings.me || ''; ['unverified', 'verifiedAt', 'verifiedBy', 'entryId', 'cb', 'source', 'si', 'sv', 'vsi', 'vsv', 'toSi', 'conv', 'noRate'].forEach(k => { if (mnEdit[k] !== undefined) m[k] = mnEdit[k]; }); }
+  if (mnEdit) { m.at = mnEdit.at; m.editedAt = new Date().toISOString(); m.editedBy = settings.me || ''; ['unverified', 'verifiedAt', 'verifiedBy', 'entryId', 'cb', 'source', 'si', 'sv', 'vsi', 'vsv', 'toSi', 'conv', 'noRate', 'cm'].forEach(k => { if (mnEdit[k] !== undefined) m[k] = mnEdit[k]; }); }
   else { m.at = new Date().toISOString(); if (mnKind === 'in') m.unverified = true; } // a new receipt counts once it is verified in Accounts Receivable
   if (mnKind === 'in') { const from = $('#mnPayer').value.trim(); if (from) m.payer = from; if ($('#mnSub').value) m.subParty = $('#mnSub').value; if (toC && mnEdit?.subTo && mnEdit.toClient === toC) m.subTo = mnEdit.subTo; }
   if (mode === 'USDT') { m.usdt = parseFloat($('#mnQty').value) || 0; m.usdtRate = parseFloat($('#mnRate').value) || 0; if (!ccOn() || !ccSaved(cur)) settings.lastUsdtRate = m.usdtRate; }
@@ -10340,7 +10431,7 @@ function neSave(more) {
 }
 // save an edit: only changed fields, each kept in the entry's edit log (old → new)
 const EDIT_LABELS = { charge: 'Charged by', date: 'Date', client: 'Client', subClient: 'Sub-client', workReceivedOn: 'Work received', sno: 'S.No', orderNumber: 'Order No.', name: 'Name', payMode: 'Pay by', accountNumber: 'Account No.',
-  ifsc: 'IFSC', bankName: 'Bank name', upi: 'UPI ID', cur: 'Currency', fxAmt: 'Foreign amount', fxRate: 'Client rate', vRate: 'Vendor rate', amount: 'Amount', priority: 'Priority', remarks: 'Remarks', payments: 'Payments' };
+  ifsc: 'IFSC', bankName: 'Bank name', upi: 'UPI ID', cur: 'Currency', fxAmt: 'Foreign amount', fxRate: 'Client rate', vRate: 'Vendor rate', amount: 'Amount', priority: 'Priority', remarks: 'Remarks', payments: 'Payments', cm: 'Mode' };
 async function neSaveEdit(sect, nv, inrPct = null) { // inrPct: INR chosen → commission % typed (0 = none, the client's own applies); null = another currency
   const r = neEdit, vendNew = $('#neVendor').value, vend = isOpen(r) && vendNew !== (r.vendor || '') ? (vendNew || '-') : ''; // '-' = vendor removed
   if (!isOpen(r)) { nv.client = r.client; nv.workReceivedOn = r.workReceivedOn; nv.amount = r.amount; }
@@ -10505,7 +10596,7 @@ function renderSummaryIn() {
   const K = cadCache(), inP = d => d >= from && d <= to, Q = { pay: {}, ce: {}, cp: {}, pr: {}, coll: {}, rec: {}, owed: {}, adv: {}, open: {} };
   E.forEach(e => { if (!e.day || !inP(e.day)) return; const k = K(e.client); qAdd(Q.pay, k, eQ(e, k, e.amount)); qAdd(Q.ce, k, eQ(e, k, e.cComm)); qAdd(Q.cp, k, eQ(e, k, e.vComm)); qAdd(Q.pr, k, eQ(e, k, (e.cComm || 0) - (e.vComm || 0) + (e.fx || 0))); });
   money.forEach(m => { if (m.kind !== 'in' || !verified(m)) return; const k = K(m.party), q = mQ(m, k, m.amount, true); if (!m.toClient) qAdd(Q.rec, k, q);
-    if (m.on && inP(m.on)) { if (!m.toClient) qAdd(Q.coll, k, q); qAdd(Q.ce, k, mQ(m, k, m.cComm)); qAdd(Q.cp, k, mQ(m, k, m.vComm)); qAdd(Q.pr, k, mQ(m, k, (m.cComm || 0) - (m.vComm || 0))); } });
+    if (m.on && inP(m.on)) { if (!m.toClient) qAdd(Q.coll, k, q); qAdd(Q.ce, k, mQ(m, k, m.cComm)); qAdd(Q.cp, k, mQ(m, k, m.vComm)); qAdd(Q.pr, k, mQ(m, k, (m.cComm || 0) - (m.vComm || 0) + cmFxM(m))); } });
   C.forEach(x => clientCurBal(x.p).forEach(b => qAdd(b.q > 0 ? Q.owed : Q.adv, { cur: b.cur }, Math.abs(b.q))));
   open.forEach(r => { const k = K(r.client), left = paidSoFar(r) ? remaining(r) : r.amount; qAdd(Q.open, k, isFxEntry(r) && k && r.cur === k.cur && +r.fxRate ? left / r.fxRate : left / (k?.rate || 1)); });
   const expQ = o => qText(o) || '';
@@ -10599,11 +10690,11 @@ function exSpec() {
   return ({ title: 'Executive summary', client: 'All clients', from: x.from, to: x.to, sub: `amounts in Rs. and in each client's currency · previous period ${ymdToDmy(x.pf)} to ${ymdToDmy(x.pt)}`,
     file: exportName('All clients', x.from, x.to, 'Executive Summary'), right: [1, 2, 3],
     head: ['Measure', 'This period (Rs.)', 'This period (CAD etc.)', 'Previous period (Rs.)'],
-    body: [row('Commission earned', x.cur.revenue, x.prev.revenue, q.ce), row('Comm payable (commission to vendors)', x.cur.vendorCost, x.prev.vendorCost, q.cp), row('Exchange / rate difference', x.cur.fx, x.prev.fx),
+    body: [row('Commission earned', x.cur.revenue, x.prev.revenue, q.ce), row('Comm payable (commission to vendors)', x.cur.vendorCost, x.prev.vendorCost, q.cp), row('Exchange / rate difference', x.cur.fx, x.prev.fx), row('Mode profit / (loss)', x.cur.mode, x.prev.mode),
       row('Profit / (Loss) before tax', x.cur.profit, x.prev.profit, q.pr), row('Payouts done (agent)', x.cur.payouts, x.prev.payouts, q.pay), row('Payments', String(x.cur.n), String(x.prev.n)),
       row('Received from clients (verified)', x.cur.coll, x.prev.coll, q.coll), row('Total received from clients, to date (verified)', x.recAll, null, q.rec), row('Clients owe you now', x.owed, null, q.owed), row('Advances held from clients', x.adv, null, q.adv),
       row('You owe vendors now', x.youOwe, null), row('Vendors owe you now', x.vOwe, null), row(`Work to transfer (${x.nOpen} entries)`, x.openAmt, null, q.open)],
-    bold: [3], notes: [...(rateLines.length ? ['Average rates by client (weighted: total Rs. / total currency):', ...rateLines, ''] : []),
+    bold: [4], notes: [...(rateLines.length ? ['Average rates by client (weighted: total Rs. / total currency):', ...rateLines, ''] : []),
       ...(x.alerts.length ? ['Needs attention:', ...x.alerts.map(a => '• ' + a)] : ['Needs attention: all clear.'])] });
 }
 // ---------- New Executive summary: one client's account report (key figures, work status, months, balance, vendors, observations) ----------
@@ -10632,14 +10723,14 @@ function nxCalc(c, from = '', to = '') {
   const rets = money.filter(m => m.kind === 'ret' && m.party === c && (!per || inP(m.on))), retAmt = r2(rets.reduce((s, m) => s + m.amount, 0)), heldAmt = r2(rets.reduce((s, m) => s + (m.col ? m.amount : 0), 0));
   const got = r2(insV.reduce((s, m) => s + m.amount, 0) - retAmt);
   const confirmed = sumE(e => e.amount), commE = r2(sumE(e => e.cComm) + insV.reduce((s, m) => s + (m.cComm || 0), 0));
-  const commP = r2(sumE(e => e.vComm) + insV.reduce((s, m) => s + (m.vComm || 0), 0)), fx = sumE(e => e.fx), margin = r2(commE - commP + fx);
+  const commP = r2(sumE(e => e.vComm) + insV.reduce((s, m) => s + (m.vComm || 0), 0)), fx = sumE(e => e.fx - e.mfx), mfx = r2(sumE(e => e.mfx) + insV.reduce((s, m) => s + cmFxM(m), 0)), margin = r2(commE - commP + fx + mfx);
   const before = from ? nxCalc(c, '', prevDay(from)) : null, opening = before ? before.bal : 0; // the balance before the first date
   const bal = r2(opening + confirmed + commE - got); // > 0 client owes you, < 0 advance held for the client
   // in the client's currency (e.g. CAD): each payment / receipt at its own rate, else the client's average rate
   const k = cadOf(c), rst = k ? rateStats(c, per ? inP : null).find(s => s.cur === k.cur) || null : null;
   const qE = f => E.reduce((s, e) => s + eQ(e, k, f(e) || 0), 0), qM = (f, isAmt) => insV.reduce((s, m) => s + mQ(m, k, f(m) || 0, isAmt), 0);
-  const Q = k ? { confirmed: qE(e => e.amount), got: qM(m => m.amount, true) - rets.reduce((s, m) => s + mQ(m, k, m.amount, true), 0), commE: qE(e => e.cComm) + qM(m => m.cComm), commP: qE(e => e.vComm) + qM(m => m.vComm), fx: qE(e => e.fx) } : null;
-  if (Q) { Q.margin = Q.commE - Q.commP + Q.fx; Q.opening = before?.Q?.bal || 0; Q.bal = Q.opening + Q.confirmed + Q.commE - Q.got; }
+  const Q = k ? { confirmed: qE(e => e.amount), got: qM(m => m.amount, true) - rets.reduce((s, m) => s + mQ(m, k, m.amount, true), 0), commE: qE(e => e.cComm) + qM(m => m.cComm), commP: qE(e => e.vComm) + qM(m => m.vComm), fx: qE(e => e.fx - e.mfx), mfx: qE(e => e.mfx) + qM(cmFxM) } : null;
+  if (Q) { Q.margin = Q.commE - Q.commP + Q.fx + Q.mfx; Q.opening = before?.Q?.bal || 0; Q.bal = Q.opening + Q.confirmed + Q.commE - Q.got; }
   // once the pending work is done: the client is charged the work + its commission (client's rule; none on CAD / by-rate entries)
   const pendComm = r2(open.reduce((s, r) => s + (commFor(r, remaining(r)).cComm || 0), 0)), pendCommF = open.reduce((s, r) => s + (commFor(r, remaining(r)).cComm || 0) * ratio(r), 0);
   const after = r2(bal + toX + pendComm);
@@ -10648,7 +10739,7 @@ function nxCalc(c, from = '', to = '') {
   const M = {}, mz = key => M[key] ||= { days: new Set(), n: 0, amt: 0, cE: 0, cP: 0, fx: 0, qa: 0, qE: 0, qP: 0 };
   E.forEach(e => { const key = (e.day || '').slice(0, 7); if (!key) return; const x = mz(key);
     x.days.add(e.day); x.n += e.rev ? -1 : 1; x.amt += e.amount; x.cE += e.cComm || 0; x.cP += e.vComm || 0; x.fx += e.fx || 0; x.qa += eQ(e, k, e.amount); x.qE += eQ(e, k, e.cComm); x.qP += eQ(e, k, e.vComm); });
-  insV.forEach(m => { if (!m.cComm && !m.vComm) return; const x = mz(m.on.slice(0, 7)); x.cE += m.cComm || 0; x.cP += m.vComm || 0; x.qE += mQ(m, k, m.cComm); x.qP += mQ(m, k, m.vComm); });
+  insV.forEach(m => { if (!m.cComm && !m.vComm && !cmFxM(m)) return; const x = mz(m.on.slice(0, 7)); x.fx += cmFxM(m); x.cE += m.cComm || 0; x.cP += m.vComm || 0; x.qE += mQ(m, k, m.cComm); x.qP += mQ(m, k, m.vComm); });
   const months = Object.keys(M).sort().reverse().map(key => { const x = M[key], [y, mo] = key.split('-'), d = [...x.days].sort();
     return { label: `${MONTHS[+mo - 1]} ${y}` + (d.length ? ` (${d.length > 3 ? ymdToDmy(d[0]) + ' – ' + ymdToDmy(d[d.length - 1]) : d.map(ymdToDmy).join(', ')})` : ''), n: x.n, amt: r2(x.amt), cE: r2(x.cE), cP: r2(x.cP), m: r2(x.cE - x.cP + x.fx), qa: x.qa, qE: x.qE, qP: x.qP }; });
   // vendors
@@ -10682,7 +10773,7 @@ function nxCalc(c, from = '', to = '') {
   vendors.filter(x => x.pend && !x.phone).forEach(x => O.push({ t: `${vendorLabel(x.v)} has no WhatsApp number.`, s: 'Add one in Settings → Vendors so pending-work reminders can be sent.', internal: true }));
   if (margin < -0.005) O.push({ t: `Loss of ${fmtINR(-margin)} on ${who}.`, s: 'Vendor commission is higher than the commission earned – check the rates.', internal: true });
   const next = bal < -0.005 ? `Settle or carry forward ${who}'s advance` : bal > 0.005 ? `Collect ${fmtINR(bal)} from ${who}` : toX > 0.005 ? `Transfer the remaining ${fmtINR(toX)}` : '';
-  return { c, who, sub: subNow, today, tDmy, ret: r2(retAmt - heldAmt), held: heldAmt, main, k, rs: rst, Q, xfer: r2(xfer), xferF, full, partN, open, toX, toXF, total, totalF, canc, twice, todayEv, confirmed, nPay: eCount(E), got, commE, commP, fx, margin, bal, pendComm, pendCommF, after,
+  return { c, who, sub: subNow, today, tDmy, ret: r2(retAmt - heldAmt), held: heldAmt, main, k, rs: rst, Q, xfer: r2(xfer), xferF, full, partN, open, toX, toXF, total, totalF, canc, twice, todayEv, confirmed, nPay: eCount(E), got, commE, commP, fx, mfx, margin, bal, pendComm, pendCommF, after,
     unver, months, vendors, noVendor, O, next, from, to, per, nWork: work.length, opening, hasToday: inP(today), isNow: !to || to >= today };
 }
 // the report as sections (used by the screen and by PDF / Excel / CSV); client copy = nothing about vendors or margin
@@ -10700,7 +10791,7 @@ function nxSections(x, copy) {
     ...(x.pendComm > 0.005 ? [['Commission on pending work', n(x.pendComm), ...qf(x.pendCommF)]] : []),
     [afterLbl, n(Math.abs(x.after)), ...qf(Q ? Math.abs(Q.after) : null)]];
   const key = [[`Total work received from ${x.who}`, n(x.total), ...qf(x.totalF)], ['Confirmed payouts', n(x.confirmed), ...qf(Q?.confirmed)], ['Still to transfer' + asT, n(x.toX), ...qf(x.toXF)], [`Received from ${x.who}${x.ret ? ', less paid back' : ''}${x.held ? `, less received for ${x.who} from others` : ''}`, n(x.got), ...qf(Q?.got)], [`Commission earned from ${x.who}`, n(x.commE), ...qf(Q?.commE)],
-    ...(I ? [['Comm payable to vendors', n(x.commP), ...qf(Q?.commP)], ...(Math.abs(x.fx) > 0.005 ? [['Exchange / rate difference', n(x.fx), ...qf(Q?.fx)]] : []), ['Net margin', n(x.margin), ...qf(Q?.margin)]] : []),
+    ...(I ? [['Comm payable to vendors', n(x.commP), ...qf(Q?.commP)], ...(Math.abs(x.fx) > 0.005 ? [['Exchange / rate difference', n(x.fx), ...qf(Q?.fx)]] : []), ...(Math.abs(x.mfx) > 0.005 ? [['Mode profit / (loss)', acc(x.mfx), ...(Q ? [acc(r2(Q.mfx))] : [])]] : []), ['Net margin', n(x.margin), ...qf(Q?.margin)]] : []),
     ...rateRows, ...(x.from ? [[opLbl, n(Math.abs(x.opening)), ...qf(Q ? Math.abs(Q.opening) : null)]] : []),
     [(x.bal < -0.005 ? `Advance held for ${x.who}` : x.bal > 0.005 ? `Balance due from ${x.who}` : `${x.who} balance`) + onTo, n(Math.abs(x.bal)), ...qf(Q ? Math.abs(Q.bal) : null)],
     ...afterRows];
@@ -10768,7 +10859,7 @@ function renderNxIn() {
   nxLast = x;
   $('#nxTitle').textContent = `${x.who} Client Account Report`;
   $('#nxAsOf').textContent = (x.per ? nxPerTxt(x) : `To date, as of ${x.tDmy}`) + (x.main ? ` · ${x.main} amounts at the rate on each entry` : '');
-  const intCols = new Set(['Comm payable (Rs.)', 'Margin (Rs.)', ...(x.k ? [`Comm payable (${x.k.cur})`] : [])]), intRows = new Set(['Comm payable to vendors', 'Net margin', 'Exchange / rate difference']);
+  const intCols = new Set(['Comm payable (Rs.)', 'Margin (Rs.)', ...(x.k ? [`Comm payable (${x.k.cur})`] : [])]), intRows = new Set(['Comm payable to vendors', 'Net margin', 'Exchange / rate difference', 'Mode profit / (loss)']);
   const tag = ' <span class="int">internal</span>';
   const table = s => `<div class="tablewrap" style="max-height:none; display:inline-block; max-width:100%"><table class="ledger"><thead><tr>${s.head.map((h, i) => `<th${s.right.includes(i) ? ' class="num"' : ''}>${esc(h)}${intCols.has(h) ? tag : ''}</th>`).join('')}</tr></thead>
     <tbody>${s.body.map((r, ri) => `<tr${s.bold?.includes(ri) ? ' class="tot"' : ''}>${r.map((v, i) => `<td${s.right.includes(i) ? ' class="num"' : ''}>${esc(v)}${i === 0 && intRows.has(v) ? tag : ''}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
@@ -11442,7 +11533,7 @@ function fillCurs(extra) {
 function renderCurs() {
   fillCurs();
   $('#cuRc').innerHTML = [...new Set([...curs().map(x => x.c), rcCur()])].map(c => `<option>${esc(c)}</option>`).join(''); $('#cuRc').value = rcCur();
-  $('#cuRows').innerHTML = curs().map(x => { const r = x.c === 'INR' ? 0 : lastRateOf(x.c); return `<tr data-c="${esc(x.c)}"><td><input class="cuS mono" value="${esc(x.s)}" maxlength="4" aria-label="Short code for ${esc(x.c)}" style="width:80px; text-transform:uppercase" autocomplete="off"></td><td><b>${esc(x.c)}</b></td><td><input class="cuN" value="${esc(x.n)}" aria-label="Name of ${esc(x.c)}" style="width:200px" autocomplete="off"></td><td class="num">${r ? fmtINR(r) : '–'}</td><td>${curFixed(x.c) ? '<span class="note">always on the list</span>' : '<button class="cuDel">Remove</button>'}</td></tr>`; }).join('');
+  cmList(); $('#cuRows').innerHTML = curs().map(x => { const r = x.c === 'INR' ? 0 : lastRateOf(x.c); return `<tr data-c="${esc(x.c)}"><td><input class="cuS mono" value="${esc(x.s)}" maxlength="4" aria-label="Short code for ${esc(x.c)}" style="width:80px; text-transform:uppercase" autocomplete="off"></td><td><b>${esc(x.c)}</b></td><td><input class="cuN" value="${esc(x.n)}" aria-label="Name of ${esc(x.c)}" style="width:200px" autocomplete="off"></td><td class="num">${r ? fmtINR(r) : '–'}</td><td>${curFixed(x.c) ? '<span class="note">always on the list</span>' : '<button class="cuDel">Remove</button>'}</td></tr>`; }).join('');
 }
 $('#cuRc').addEventListener('change', e => { settings.rcCur = e.target.value; save(); toast(`New receipts start in ${rcCur()}`); });
 $('#cuRows').addEventListener('change', e => {

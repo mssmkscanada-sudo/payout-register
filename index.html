@@ -3265,7 +3265,7 @@ function srch(text) {
     L.forEach(n => { const h = html(n.data); if (h) { const t = document.createElement('template'); t.innerHTML = h; n.replaceWith(t.content); } }); };
   return { hit, mark };
 }
-const srText = r => [r.name, r.orderNumber, r.accountNumber, r.upi, r.ifsc, rowBank(r), r.client, r.subClient, r.vendorOrder, r.remarks];
+const srText = r => [r.name, r.orderNumber, r.fileOrder, r.accountNumber, r.upi, r.ifsc, rowBank(r), r.client, r.subClient, r.vendorOrder, r.remarks];
 const REG_F = ['#fClient', '#fCur', '#fRecv', '#fBank', '#fPay', '#fVendor', '#fStatus', '#fAge', '#fCompany'], AR_F = ['#arClient', '#arCur', '#arMode', '#arBy', '#arVer'];
 const srOn = F => F.filter(s => $(s).value).length; // how many filters are on
 // the ✕, "Clear filters", and what to say when nothing is found; box: '#reg' or '#ar'
@@ -6752,7 +6752,7 @@ function rdEntries(from, to, when) {
   const E = data.filter(r => inP(receivedDay(r)) || (r.vendor && inP(dayKey(r.assignedOn || r.sentOn))) || (r.history || []).some(h => inP(dayKey(h.on)))).sort((a, b) => byNo(a.client || '', b.client || '') || byNo(a.orderNumber || '', b.orderNumber || ''));
   const M = money.filter(m => m.kind === 'in' && inP(m.on)).sort((a, b) => byNo(a.party || '', b.party || '') || String(a.on).localeCompare(String(b.on)));
   const line = (t, v) => v ? `<dt>${t}</dt><dd>${v}</dd>` : '', all = rdAll === from + '|' + to, amt = (v, q, c) => q == null ? fmtINR(v) : fmtQ(coOf(c), q);
-  const eCard = r => `<div class="rdCard e" data-e="${esc(r.id)}"><button type="button" class="rdName" title="Open this entry">${r.orderNumber ? esc(r.orderNumber) + ' · ' : ''}${esc(r.name || 'Entry')}</button><dl>${line('Amount', esc(amt(r.amount, coEnQ(r), r.client)))}${line('Client', r.client ? esc(r.client) : '<span class="todo">No client</span>')}${line('Vendor', r.vendor ? esc(vendorLabel(r.vendor)) : '–')}${line('Received on', ymdToDmy(receivedDay(r)))}${line('Status', `<span class="pill ${STATUS[statusOf(r)].cls}">${STATUS[statusOf(r)].label}</span>`)}</dl></div>`;
+  const eCard = r => `<div class="rdCard e" data-e="${esc(r.id)}"><button type="button" class="rdName" title="Open this entry">${r.orderNumber ? esc(r.orderNumber) + ' · ' : ''}${esc(r.name || 'Entry')}</button><dl>${line('No. in the file', r.fileOrder && r.fileOrder !== r.orderNumber ? esc(r.fileOrder) : '')}${line('Amount', esc(amt(r.amount, coEnQ(r), r.client)))}${line('Client', r.client ? esc(r.client) : '<span class="todo">No client</span>')}${line('Vendor', r.vendor ? esc(vendorLabel(r.vendor)) : '–')}${line('Received on', ymdToDmy(receivedDay(r)))}${line('Status', `<span class="pill ${STATUS[statusOf(r)].cls}">${STATUS[statusOf(r)].label}</span>`)}</dl></div>`;
   const mCard = m => `<div class="rdCard e" data-m="${esc(m.id)}"><button type="button" class="rdName" title="Open this receipt">${m.ref ? esc(m.ref) + ' · ' : ''}Receipt</button><dl>${line('Amount', esc(amt(m.amount, coRcQ(m), m.party)))}${line('Client', esc(m.party || ''))}${line('Received from', esc(m.payer || ''))}${line('Date', ymdToDmy(m.on))}${line('Status', verified(m) ? 'Verified' : '<span class="todo">To verify</span>')}</dl></div>`;
   const sec = (L, t, f) => !L.length ? '' : `<h3>${t} (${L.length}) · ${when}</h3><div class="rdCols">${(all ? L : L.slice(0, MAX)).map(f).join('')}</div>${all || L.length <= MAX ? '' : `<button type="button" class="rdMore" style="margin-top:8px">Show all ${L.length}</button>`}`;
   return sec(E, 'Entries', eCard) + sec(M, 'Receipts', mCard);

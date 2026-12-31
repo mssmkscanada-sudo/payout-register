@@ -3734,7 +3734,7 @@ emBox.addEventListener('click', e => { const d = e.target.closest('[data-i]'); i
 
 // ---------- Daily Entry page (was Testing): one form, every part stays on the screen ----------
 // Pay = a pending Day Book entry (the note is its name); Receive = a receipt to verify. Practice: nothing is saved (settings.tsReal turns it off)
-const tsNew = () => ({ kind: '', c: '', sub: '', isNew: false, on: todayISO(), md: '', mr: '', mAdd: false, cur: '', inInr: false, amt: '', rate: '', got: '', cc: '', cr: '', cInv: false, cv: null, cMore: false, v: null, note: '', more: false, add: false, find: '', miss: [] });
+const tsNew = () => ({ kind: '', c: '', isNew: false, on: todayISO(), md: '', mr: '', mAdd: false, cur: '', inInr: false, amt: '', rate: '', got: '', cc: '', cr: '', cInv: false, cv: null, cMore: false, v: null, note: '', more: false, add: false, find: '', miss: [] });
 let ts = tsNew(), tsLast = null, tsKeepC = false; // tsLast: the last thing saved, for Undo; tsKeepC: keep the client for the next entry
 const TS_STEPS = ['kind', 'c', 'md', 'on', 'amt', 'got', 'conv', 'v', 'note']; // who collected the converted amount is no longer asked (you)
 const tsRate = cur => +(cur === 'USDT' ? settings.lastUsdtRate : settings.fxRates?.[cur]) || '';
@@ -3808,7 +3808,7 @@ const TS_ME = '\u0001me'; // Which vendor will pay? → Me: you pay it yourself 
 const tsWho = v => v && v !== TS_ME ? vendorLabel(v) : 'Me';
 const tsVTxt = () => ts.v === TS_ME ? 'Paid by me' : ts.v ? vendorLabel(ts.v) : 'No vendor yet';
 const tsConvTxt = () => { const v = tsConv(); return v ? `${v.cur} ${fmtNum(v.amt)} (${convRate(v)})` : ''; };
-const tsSumTxt = () => [ts.kind === 'pay' ? 'Pay' : 'Receive', ts.sub ? `${ts.c} (${ts.sub})` : ts.c, ts.md && `Mode ${ts.md}${parseFloat(ts.mr) > 0 && ts.cur !== 'INR' ? ` @ ₹${cRateFmt(+ts.mr)}` : ''}`, ymdToDmy(ts.on), tsAmtTxt(), tsModePL() && plWord(tsModePL()), ts.got !== null && `Collected by ${tsWho(ts.got)}`, tsConv() && `Converted to ${tsConvTxt()}`, ts.kind === 'pay' && tsVTxt(), ts.note.trim()].filter(Boolean).join(' · ');
+const tsSumTxt = () => [ts.kind === 'pay' ? 'Pay' : 'Receive', ts.c, ts.md && `Mode ${ts.md}${parseFloat(ts.mr) > 0 && ts.cur !== 'INR' ? ` @ ₹${cRateFmt(+ts.mr)}` : ''}`, ymdToDmy(ts.on), tsAmtTxt(), tsModePL() && plWord(tsModePL()), ts.got !== null && `Collected by ${tsWho(ts.got)}`, tsConv() && `Converted to ${tsConvTxt()}`, ts.kind === 'pay' && tsVTxt(), ts.note.trim()].filter(Boolean).join(' · ');
 function renderTs(force, next) {
   const pr = !settings.tsReal; $('#tsPr').checked = pr; $('#tsPrWrap').classList.toggle('on', pr); $('#tsPrTxt').textContent = pr ? 'on – nothing is saved' : 'off – entries are saved';
   if (!force && $('#tsBox').contains(document.activeElement) && document.activeElement.matches('input')) return; // typing: leave the box alone
@@ -3819,7 +3819,7 @@ function renderTs(force, next) {
   const s1 = `<div class="tsBig"><button type="button" data-a="pick" data-s="kind" data-v="pay" class="${pay ? 'on' : ''}" aria-pressed="${pay}">Pay<small>Work to pay for a client</small></button><button type="button" data-a="pick" data-s="kind" data-v="in" class="${rec ? 'on' : ''}" aria-pressed="${rec}">Receive<small>Money from a client</small></button></div>`;
   // 2 · client
   const L = settings.clients.filter(c => !ts.find || c.toLowerCase().includes(ts.find.toLowerCase()));
-  const s2 = `<div class="tsBtns c">${L.map(c => B('c', c, c, c === ts.c ? 'on' : '')).join('')}${ts.isNew && ts.c ? B('c', ts.c, ts.c + ' (new)', 'on') : ''}${B('c', '', '+ New client', 'new', 'add')}</div>${!settings.clients.length && !rec ? '<p class="note">No clients yet – add them in Settings → Clients.</p>' : ''}${subsOf(ts.c).length ? `<div class="note" style="margin:10px 0 4px">Which client of ${esc(ts.c)}?</div><div class="tsBtns">${B('sub', '', ts.c + ' (itself)', ts.sub ? '' : 'on')}${subsOf(ts.c).map(k => B('sub', k, k, k === ts.sub ? 'on' : '')).join('')}</div>` : ''}
+  const s2 = `<div class="tsBtns c">${L.map(c => B('c', c, c, c === ts.c ? 'on' : '')).join('')}${ts.isNew && ts.c ? B('c', ts.c, ts.c + ' (new)', 'on') : ''}${B('c', '', '+ New client', 'new', 'add')}</div>${!settings.clients.length && !rec ? '<p class="note">No clients yet – add them in Settings → Clients.</p>' : ''}
     ${ts.add ? `<label class="f" for="tsNewC">New client name</label><div class="tsRow"><div><input id="tsNewC" autocomplete="off"></div><button type="button" class="primary" data-a="addOk" style="min-height:40px">Add</button></div>` : ''}`;
   const find = settings.clients.length > 20 ? `<span class="grow"></span><input id="tsFind" placeholder="Search client…" autocomplete="off" value="${esc(ts.find)}" aria-label="Search client">` : '';
   // 3 · mode and its rate
@@ -3883,9 +3883,9 @@ function tsFocusNext() {
 }
 // a new value was chosen: on to the first part still open
 function tsGo() { ts.more = ts.add = ts.mAdd = false; ts.addV = ''; ts.find = ''; renderTs(true, true); }
-function tsClient(c, isNew) { if (c !== ts.c) { ts.c = c; ts.sub = ''; ts.cur = ''; tsSetCur(tsCurs()[0]); } ts.isNew = isNew; if (!ts.cur) tsSetCur(tsCurs()[0]); tsGo(); }
+function tsClient(c, isNew) { if (c !== ts.c) { ts.c = c; ts.cur = ''; tsSetCur(tsCurs()[0]); } ts.isNew = isNew; if (!ts.cur) tsSetCur(tsCurs()[0]); tsGo(); }
 // after saving: Pay / Receive and the date stay, the client too if asked
-function tsAfter() { const o = ts; ts = tsNew(); ts.kind = o.kind; ts.on = o.on; if (tsKeepC) Object.assign(ts, { c: o.c, sub: o.sub, isNew: o.isNew && !settings.clients.includes(o.c), cur: o.cur, rate: o.rate, inInr: o.inInr, md: o.md, mr: o.mr }); }
+function tsAfter() { const o = ts; ts = tsNew(); ts.kind = o.kind; ts.on = o.on; if (tsKeepC) Object.assign(ts, { c: o.c, isNew: o.isNew && !settings.clients.includes(o.c), cur: o.cur, rate: o.rate, inInr: o.inInr, md: o.md, mr: o.mr }); }
 function tsReceipt() { // as the receipt window would save it: the client's and vendor's last commission, the bank of that currency
   const x = tsAmt(), cur = ts.cur, L = t => t.toLowerCase().replace(/[^a-z]/g, ''), mode = cur === 'USDT' ? 'USDT' : ['Wire', 'Cash', 'Cheque'].find(k => L(k) === L(ts.md)) || 'E-Transfer', c = ts.c, // a mode of the same name is the receipt's mode too
     K = settings.rcHow?.[c]?.[cur], zero = { rate: 0, type: 'pct' };
@@ -3911,11 +3911,11 @@ function tsSave() {
     o = { id: crypto.randomUUID(), client: ts.c, workReceivedOn: ymdToDmy(ts.on), sno: nextSno(), orderNumber: takeOrder(ts.c, ts.on), name, accountNumber: '', ifsc: '', payMode: 'bank', upi: '', amount: x.inr, priority: '', remarks: '', doneBy: '', doneOn: '', utr: '',
       source: 'Daily Entry', importedAt: new Date().toISOString(), history: [] };
     if (fx) Object.assign(o, { cur, fxAmt: x.q, fxRate: x.rt, vRate: x.rt });
-    if (ts.sub) o.subClient = ts.sub; if (ts.got !== null) o.gotBy = ts.got; const cv = tsConv(); if (cv) o.conv = cv; cmPut(o, ts.md, cur, fx ? parseFloat(ts.mr) : 0);
+    if (ts.got !== null) o.gotBy = ts.got; const cv = tsConv(); if (cv) o.conv = cv; cmPut(o, ts.md, cur, fx ? parseFloat(ts.mr) : 0);
     if (ts.v === TS_ME) o.byMe = true; derive(o); if (ts.v && ts.v !== TS_ME) assignVendor([o], ts.v, todayISO());
     o.addedAt = new Date().toISOString(); o.addedBy = settings.me || ''; data.push(o); settings.lastSno = parseInt(o.sno);
     more = [o.orderNumber && `Order ${o.orderNumber}`, 'in the Day Book, pending – add the bank details there'].filter(Boolean).join(' · ');
-  } else { o = tsReceipt(); if (ts.sub) o.subParty = ts.sub; money.push(o); more = 'in the Day Book under Receipts to verify – Verify it there and it goes to Accounts Receivable'; }
+  } else { o = tsReceipt(); money.push(o); more = 'in the Day Book under Receipts to verify – Verify it there and it goes to Accounts Receivable'; }
   acMemo = null; save();
   // only the settings this entry changed (order numbers, rates, a new client) go back with Undo
   // (one by one inside a group: this client's order number goes back even when another client's changed since)
@@ -3957,7 +3957,6 @@ $('#tsBox').addEventListener('click', e => {
   else if (a !== 'pick') return;
   else if (s === 'kind') { if (ts.kind !== v) { ts.kind = v; ts.v = null; if (ts.c) { ts.cur = ''; tsSetCur(tsCurs()[0]); } } tsGo(); }
   else if (s === 'c') tsClient(v, false);
-  else if (s === 'sub') { ts.sub = v; renderTs(true); }
   else if (s === 'md') { if (v !== ts.md) { ts.md = v; ts.mr = cmLast(v, ts.cur); } ts.mAdd = false; renderTs(true); ($('#tsMr') || $('#tsBox [data-s="md"].on'))?.focus({ preventScroll: true }); }
   else if (s === 'on') { ts.on = v; tsGo(); }
   else if (s === 'conv') { if (v !== ts.cc) tsSetConv(v); renderTs(true); (v ? $('#tsCr') : $('#tsBox [data-s="conv"].on'))?.focus({ preventScroll: true }); if (v) $('#tsCr').scrollIntoView({ block: 'center' }); }

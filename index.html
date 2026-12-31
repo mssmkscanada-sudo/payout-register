@@ -346,6 +346,11 @@
   [data-page="reports"] .toolbar .srchBar { flex: 1 1 150px; max-width: 280px; min-width: 0; margin: 0; } #rpTop .srchBar { max-width: 460px; } [data-page="reports"] .srchBar input { padding: 7px 32px 7px 10px; font-size: 14px; } #rpSw { font-weight: 700; } #rpBack { white-space: nowrap; }
   .rpCols { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 14px; align-items: start; } .rpCols > div { background: var(--card); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; } .rpCols h3 { margin: 0; padding: 12px 16px; font-size: 15px; background: #f0f2f6; }
   .rpLn { display: grid; grid-template-columns: 1fr auto; gap: 1px 10px; width: 100%; padding: 12px 16px; text-align: left; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: none; } .rpLn:hover { background: #f4f7fd; } .rpLn:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; } .rpLn b { color: var(--accent); font-size: 15px; } .rpLn i { font-style: normal; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; } .rpLn i.todo { color: var(--warn); } .rpLn span { grid-column: 1 / 3; color: var(--muted); font-size: 13px; }
+  /* the cards of the clients and vendors with work, payments or receipts on the dates chosen */
+  #rpDay h3 { margin: 4px 0 2px; font-size: 15px; } #rpDay h3 ~ h3 { margin-top: 16px; } #rpDay .rdTot { margin: 0 0 8px; } #rpDay { margin-bottom: 18px; } .rdCols { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(270px, 100%), 1fr)); gap: 12px; }
+  .rdCard { background: var(--card); border: 1px solid var(--line); border-top: 3px solid var(--accent); border-radius: 8px; padding: 10px 14px 12px; cursor: pointer; display: flex; flex-direction: column; } .rdCard.v { border-top-color: var(--ok); } .rdCard:hover { background: #f4f7fd; } .rdCard:focus-within { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .rdCard .rdName { border: 0; background: none; padding: 0 0 6px; text-align: left; font-size: 15px; font-weight: 700; color: var(--accent); overflow-wrap: anywhere; } .rdCard .rdName:focus-visible { outline: none; }
+  .rdCard dl { margin: 0 0 10px; display: grid; grid-template-columns: auto 1fr; gap: 3px 10px; font-size: 13.5px; } .rdCard dt { color: var(--muted); } .rdCard dd { margin: 0; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; } .rdCard .todo { color: var(--warn); } .rdCard .rdBtns { margin-top: auto; display: flex; gap: 6px; } .rdCard .rdBtns button { padding: 3px 10px; font-size: 12px; }
   #rpFind h3 { margin: 16px 0 6px; font-size: 15px; } #rpFind td button { padding: 3px 10px; font-size: 12px; }
   #csViewBar .mBar, #csViewBar #csMonths { margin: 0; } #csViewBar .mBar button { padding: 7px 14px; font: inherit; } #csViewBar #csMonths { margin-left: auto; }
   @media (max-width: 599.98px) { [data-page="reports"] [data-rpt] > .oneLine { flex-wrap: wrap; overflow-x: visible; } #rpSw { flex: 1 1 55% !important; min-width: 0; } [data-page="reports"] .toolbar .srchBar { flex: 1 1 100%; max-width: none; } #csViewBar #csMonths { margin-left: 0; } #rpTop select { flex: 1 1 40%; min-width: 0; } #rpTop h2 { width: 100%; } }
@@ -939,7 +944,8 @@
     <div class="toolbar arBar" id="rpTop" style="margin-top:4px">
       <h2 style="margin:0 8px 0 0">Reports</h2>
       <select id="rpWho" title="The reports open with this client or vendor" aria-label="Client or vendor" autocomplete="off"></select>
-      <select id="rpPer" title="The reports open with these dates" aria-label="Dates" autocomplete="off"><option value="">Dates: as each report</option><option value="today">Today</option><option value="yesterday">Yesterday</option><option value="month">This month</option><option value="lastmonth">Last month</option><option value="fy">This year (Apr–Mar)</option><option value="all">All dates</option><option value="custom" hidden></option></select>
+      <select id="rpPer" title="The reports open with these dates" aria-label="Dates" autocomplete="off"><option value="">Dates: as each report</option><option value="today">Today</option><option value="yesterday">Yesterday</option><option value="month">This month</option><option value="lastmonth">Last month</option><option value="fy">This year (Apr–Mar)</option><option value="all">All dates</option><option value="custom">Choose dates…</option></select>
+      <label class="note rpDate" style="display:none">From <input type="date" max="2099-12-31" id="rpDFrom"></label><label class="note rpDate" style="display:none">To <input type="date" max="2099-12-31" id="rpDTo"></label>
     <div class="srchBar" id="rptSrch">
       <div class="srchBox"><input id="rptSearch" placeholder="Search name, order no., UTR, amount, date…" aria-label="Search this report" autocomplete="off" spellcheck="false" title="Words in any order, e.g. ravi 50000 or 05-12. In a report, lines that do not match are hidden on the screen only (PDF, Excel and messages keep everything). Press / to come here, Esc to clear."><button type="button" class="srchX" title="Clear the search (Esc)" aria-label="Clear the search" hidden>✕</button></div>
       <span class="note" id="rptNote" hidden></span>
@@ -950,7 +956,7 @@
     </div>
     <div hidden><button type="button" id="rpBack" title="Back to the list of all reports">‹ All reports</button><select id="rpSw" title="Go to another report" aria-label="Report" autocomplete="off"></select></div>
     <div class="note helpBox" id="rpHelp" hidden>
-      <div data-h="home">Click a report to open it. The client, vendor or dates you choose here, or in any report, stay when you go to another report. The number beside a report is what is in it now. Search finds clients, vendors, entries and receipts of any date.</div>
+      <div data-h="home">Choose only the dates, with no client or vendor, and a card appears for each client and vendor with work, payments or receipts on those dates; click a card to open their statement for the same dates. For one day, click <b>Choose dates…</b> and pick it under From. Click a report to open it. The client, vendor or dates you choose here, or in any report, stay when you go to another report. The number beside a report is what is in it now. Search finds clients, vendors, entries and receipts of any date.</div>
       <div data-h="cs" id="csHint"></div>
       <div data-h="si">Every statement recorded as sent, newest first. <b>Open</b> shows it again exactly as issued; <b>PDF</b> downloads it again.</div>
       <div data-h="rc">Choose a client and a month to reconcile their account: the balance at the start and end of the month, and every entry of that month in one place – work still to be paid, payments without a UTR, paid entries (Accounts Payable), receipts to verify and verified (Accounts Receivable), and money paid back. The buttons above the list show one part on its own; yellow ones still need work. PDF, Excel and CSV always hold the whole month. Click <b>Open</b> on a line to finish it, <b>Edit</b> to change it, or tick several lines and click <b>Edit ticked…</b>. INTERNAL – shows vendors and commission.</div>
@@ -964,7 +970,7 @@
       <div data-h="pl">You act as an agent: money paid out for clients is not income. Income is the commission earned (on payouts and collections) and the rate difference; the cost is the commission to vendors. Click a client or vendor in the summary to see them on their own. INTERNAL.</div>
     </div>
 
-    <div data-rpt="home"><div class="rpCols" id="rpHome"></div><div id="rpFind" hidden></div></div>
+    <div data-rpt="home"><div id="rpDay" hidden></div><div class="rpCols" id="rpHome"></div><div id="rpFind" hidden></div></div>
 
     <div data-rpt="cs">
       <div class="toolbar arBar oneLine">
@@ -4039,6 +4045,7 @@ const HELP_Q = [
   ['How do I add a mode with its own rate, and see the profit or loss?', ['In <a href="#testing">Daily Entry</a>, under <b>Mode</b>, click <b>+ New mode</b> and type its name. Its rate goes beside the amount and the client’s rate. The rate is remembered for next time. All modes are in <a href="#settings/currencies">Settings → Currencies &amp; modes</a>.', 'On <b>Receive</b>, a mode rate above the client’s rate is a profit. On <b>Pay</b>, a mode rate below the client’s rate is a profit.', 'It counts once the receipt is verified or the payment is Done, and shows in the Profit &amp; Loss, the summaries, the ledger and every Margin column. Balances do not change, and client and vendor files never show it.', 'To correct it on a saved entry, click the mode’s name on the entry.']],
   ['My vendor pays out from my account (e.g. Star Enterprise). How do I add money and see it day by day?', ['In <a href="#bankbook">Bank accounts</a>, click <b>+ Bank account</b> and type its name. Under <b>Vendor who pays out from this account</b>, choose the vendor and the first day.', 'Open the account and click <b>+ Add money</b> each time you put money in, and <b>+ Expense</b> for charges and other costs.', 'Give the vendor work as usual. When you mark a payout Done, the amount and their commission come off the account.', 'The daily report is in <a href="#reports">Reports</a> → <b>Bank report</b> → <b>Daily</b>. Choose the account and <b>Today</b>, or a whole month.']],
   ['How do I put money in the bank for a vendor to use, and where is their commission?', ['In <a href="#bankbook">Bank accounts</a>, click your bank, then <b>+ Payment to vendor</b>. Choose the vendor and <b>Money for payouts</b>, type the amount and save. It goes out of your bank and is held in the vendor’s account.', 'When you mark their payouts Done, the amount and their commission are taken off by themselves. The commission rate is in <a href="#settings/vendors">Settings → Vendors</a>.', 'If you pay the commission separately, enter it the same way and choose <b>Commission paid to the vendor</b>.', 'To see it all, open <a href="#reports">Reports</a> → <b>Bank report</b>: <b>By bank</b>, <b>By vendor</b> (what is left with each vendor) and <b>Payments to vendors</b>.']],
+  ['How do I see which clients and vendors had work on a date?', ['In <a href="#reports">Reports</a>, choose only the dates at the top. For one day, choose <b>Choose dates…</b> and pick the day under From.', 'A card appears for each client and vendor with work, payments or receipts on those dates, with the number of entries and the amounts.', 'Click a card to open their statement for the same dates. <b>‹ All reports</b> brings the cards back.']],
   ['How do I see the entries no vendor has yet?', ['In <a href="#reports">Reports</a>, open <b>Entries not assigned</b> under Checks and files. It lists all work still to be paid that has no vendor, with the days waiting.', 'Tick the entries, choose the vendor and click <b>Assign</b>. The vendor’s name is shown with their work file, ready to download. In the Day Book the vendor’s name is under the name of each entry.', 'The work file’s name has the client, the vendor and the date.']],
   ['How do I find entries without an account number and fill them in?', ['In <a href="#reports">Reports</a>, open <b>Account no. missing</b>. Type the number (and IFSC) beside each entry; Enter goes to the next one. Then click <b>Save</b> or press <b>Alt+S</b>.', 'Many at once: click <b>Paste many…</b> and paste the cells from Excel. If the lines have the order number or name, each number goes to that entry. To put one number on several entries, tick them.', 'To ask the client for the numbers, choose the client and send the <b>Excel</b> file from <b>Files</b>. When it comes back filled in, copy its rows and paste them in <b>Paste many…</b>.']],
   ['How do I make a detailed pending report of one client?', ['In <a href="#reports">Reports</a>, open <b>Pending</b> under Clients and choose the client. Click <b>Still to be paid</b> for the entries not transferred yet, or <b>Paid out, payment due from client</b> for the payments the client still has to pay you for. Each shows the days pending and the total.', 'Choose <b>Client copy</b> to send it to the client (no vendor names), or <b>My copy</b> to see the vendor too. Then click <b>PDF</b>, or <b>Files</b> for Excel and CSV.']],
@@ -6678,20 +6685,80 @@ addEventListener('popstate', () => { if (location.hash === '#reports' && !rpGo &
 addEventListener('hashchange', () => { if (location.hash === '#reports') { if (rpGo) rpShow(rpGo); else rpBackTo(); rpGo = ''; } });
 // ----- Reports → home page -----
 function renderRpHome() {
+  // back from a report opened by a card: all the cards again, unless another client or vendor was chosen there
+  if (rpTab === 'home' && rdFrom) { const [k, w] = rdFrom; if (rpCar.last === k && rpCar[k] === w) { rpCar[k] = ''; rpCar.last = ''; } rdFrom = null; }
   const cs = csClients(), vs = csVendors(), W = rpCar.last === 'v' ? rpCar.v && 'v:' + rpCar.v : rpCar.c && 'c:' + rpCar.c, opt = (k, L, f) => L.map(x => `<option value="${esc(k + ':' + x)}">${esc(f(x))}</option>`).join('');
   $('#rpWho').innerHTML = `<option value="">All clients and vendors</option><optgroup label="Clients">${opt('c', cs, x => x)}</optgroup><optgroup label="Vendors">${opt('v', vs, vendorLabel)}</optgroup>`;
   $('#rpWho').value = W || ''; if ($('#rpWho').selectedIndex < 0) $('#rpWho').value = '';
-  { const o = $('#rpPer option[value="custom"]'), p = [...$('#rpPer').options].some(x => x.value === rpCar.per && x !== o) ? rpCar.per : 'custom', [f, t] = rpDates(); o.textContent = `${f ? ymdToDmy(f) : 'Start'} – ${t ? ymdToDmy(t) : 'today'}`; o.hidden = p !== 'custom'; $('#rpPer').value = p; }
+  { const q = rpCar.per, own = q && ![...$('#rpPer').options].some(x => x.value === q) || q === 'custom', [f, t] = rpDates(); $('#rpPer').value = own ? 'custom' : q; $('#rpDFrom').value = f; $('#rpDTo').value = t; document.querySelectorAll('.rpDate').forEach(l => { l.style.display = own ? '' : 'none'; }); }
   const w = $('#rpWho').value, c = w.startsWith('c:') ? w.slice(2) : '', v = w.startsWith('v:') ? w.slice(2) : '', n = (L, f) => L.reduce((s, x) => s + f(x), 0), kept = L => L.filter(x => !groupHit(x));
   const N = { cp: v ? 0 : data.filter(r => isOpen(r) && (!c || r.client === c)).length, vn: c ? 0 : data.filter(r => isOpen(r) && r.vendor && (!v || r.vendor === v)).length, am: v ? 0 : data.filter(r => amMiss(r) && (!c || r.client === c)).length, na: v ? 0 : data.filter(r => naMiss(r) && (!c || r.client === c)).length,
     si: v ? siList(v, true).length : c ? siList(c, false).length : n(kept(Object.keys(settings.stmts || {})), x => siList(x, false).length) + n(Object.keys(settings.vStmts || {}), x => siList(x, true).length) };
   const T = { cp: x => cpN(x), vn: x => cpN(x), am: x => `${x} to fill`, na: x => `${x} to assign`, si: x => String(x) };
   $('#rpHome').innerHTML = RP_LIST.map(([g, L]) => `<div><h3>${esc(g)}</h3>${L.map(([k, t, d]) => `<button type="button" class="rpLn" data-k="${k}"><b>${esc(t)}</b>${N[k] ? `<i${k === 'am' || k === 'na' ? ' class="todo"' : ''}>${T[k](N[k])}</i>` : ''}<span>${esc(d)}</span></button>`).join('')}</div>`).join('');
+  $('#rpDay').innerHTML = rpCar.per && !w ? rdHtml(...rpDates()) : ''; $('#rpDay').hidden = !$('#rpDay').innerHTML;
   rpFindDraw(cs, vs);
 }
+// ----- the cards for the dates chosen: each client and vendor with work, payments or receipts on those dates. Paid out goes by the day it was paid, as in Day-wise -----
+let rdFrom = null; // the client or vendor whose card was opened
+function rdData(from, to) {
+  const inP = d => !!d && (!from || d >= from) && (!to || d <= to), C = {}, V = {};
+  const add = (S, who, k, n, v, cur = 'INR') => { if (!who) return; const o = (S[who] ||= {})[k] ||= { n: 0, a: {} }; o.n += n; o.a[cur] = (o.a[cur] || 0) + (v || 0); };
+  // a client who deals in one currency only: in that currency, never in ₹
+  const cl = (c, k, n, v, q) => q == null ? add(C, c, k, n, v) : add(C, c, k, n, q, coOf(c));
+  data.forEach(r => {
+    if (statusOf(r) === 'cancelled') return;
+    if (statusOf(r) === 'xfer') { // given to another vendor: the new entry holds the rest, so only the part already paid is work here
+      const v = paidSoFar(r); if (!v) return;
+      if (inP(receivedDay(r))) cl(r.client, 'work', 0, v, coEnQ(r, v)); if (r.vendor && inP(dayKey(r.assignedOn || r.sentOn) || receivedDay(r))) add(V, r.vendor, 'work', 1, toVendor(r, v)); return;
+    }
+    if (inP(receivedDay(r))) cl(r.client, 'work', 1, r.amount, coEnQ(r));
+    if (r.vendor && inP(dayKey(r.assignedOn || r.sentOn) || receivedDay(r))) add(V, r.vendor, 'work', 1, toVendor(r, r.amount));
+  });
+  acctEntries().forEach(e => {
+    if (!inP(e.day)) return; const n = e.rev ? -1 : 1, K = coOf(e.client);
+    cl(e.client, 'pay', n, e.amount, K && e.cur === K && e.rate ? e.cad : null);
+    if (e.vendor) { add(V, e.vendor, 'pay', n, e.vAmount); if (e.vComm) add(V, e.vendor, 'comm', 0, e.vComm); }
+  });
+  money.forEach(m => {
+    if (!inP(m.on)) return;
+    if (m.kind === 'out') return add(V, m.party, m.dir === 'from' ? 'from' : 'paid', 1, m.amount);
+    if (m.kind === 'ret') return cl(m.party, 'back', 1, m.amount, coRcQ(m));
+    if (m.kind !== 'in') return;
+    cl(m.party, verified(m) ? 'recd' : 'wait', 1, m.amount, coRcQ(m));
+    if (verified(m) && m.collector) { add(V, m.collector, 'coll', 1, m.amount); if (m.vComm) add(V, m.collector, 'comm', 0, m.vComm); }
+  });
+  return { C, V };
+}
+const RD_L = { c: [['work', 'Work received'], ['pay', 'Paid out'], ['recd', 'Payment received'], ['wait', 'Receipts to verify'], ['back', 'Paid back to client']],
+  v: [['work', 'Work given'], ['pay', 'Paid out by vendor'], ['comm', 'Commission earned'], ['coll', 'Collected from clients'], ['paid', 'You paid the vendor'], ['from', 'Money from vendor']] };
+const rdAmt = a => { const s = Object.entries(a).filter(([, v]) => Math.abs(v) > 0.005).sort(([x], [y]) => (x !== 'INR') - (y !== 'INR') || x.localeCompare(y)).map(([k, v]) => (v < 0 ? '−' : '') + (k === 'INR' ? fmtINR(Math.abs(v)) : fmtQ(k, r2(v)))); return s.join(' + ') || fmtINR(0); };
+function rdHtml(from, to) {
+  const { C, V } = withAcMemo(() => rdData(from, to)), when = !from && !to ? 'all dates' : from === to ? ymdToDmy(from) : `${from ? ymdToDmy(from) : 'Start'} – ${to ? ymdToDmy(to) : 'today'}`;
+  const part = (k, S, title, nm, btns) => {
+    const L = Object.keys(S).map(x => [x, nm(x)]).sort((a, b) => a[1].localeCompare(b[1])); if (!L.length) return '';
+    const T = {}; L.forEach(([x]) => Object.entries(S[x]).forEach(([f, o]) => { const t = T[f] ||= { n: 0, a: {} }; t.n += o.n; Object.entries(o.a).forEach(([cur, v]) => { t.a[cur] = (t.a[cur] || 0) + v; }); }));
+    const cnt = (f, o) => f === 'comm' ? '' : ` (${o.n})`;
+    return `<h3>${title} (${L.length}) · ${when}</h3><div class="note rdTot">${RD_L[k].filter(([f]) => T[f]).map(([f, t]) => `${t}${cnt(f, T[f])}: <b>${esc(rdAmt(T[f].a))}</b>`).join(' · ')}</div>
+      <div class="rdCols">${L.map(([x, l]) => `<div class="rdCard ${k}" data-s="${k}" data-w="${esc(x)}"><button type="button" class="rdName" data-k="cs:${k}" title="Open the statement for these dates">${esc(l)}</button><dl>${RD_L[k].filter(([f]) => S[x][f]).map(([f, t]) => `<dt${f === 'wait' ? ' class="todo"' : ''}>${t}${cnt(f, S[x][f])}</dt><dd${f === 'wait' ? ' class="todo"' : ''}>${esc(rdAmt(S[x][f].a))}</dd>`).join('')}</dl><div class="rdBtns">${btns.map(([b, t]) => `<button type="button" data-k="${b}">${t}</button>`).join('')}</div></div>`).join('')}</div>`;
+  };
+  return part('c', C, 'Clients', x => x, [['cs:c', 'Statement'], ['dw', 'Day-wise']]) + part('v', V, 'Vendors', vendorLabel, [['cs:v', 'Statement']])
+    || `<div class="tablewrap"><div class="empty" style="display:block">No work, payments or receipts of any client or vendor – ${when}.</div></div>`;
+}
+$('#rpDay').addEventListener('click', e => {
+  const d = e.target.closest('.rdCard')?.dataset; if (!d) return; const k = e.target.closest('button')?.dataset.k || 'cs:' + d.s;
+  rpCar[d.s] = d.w; rpCar.last = d.s; rdFrom = [d.s, d.w]; rpOpen(k);
+});
+['#rpDFrom', '#rpDTo'].forEach((s, i) => $(s).addEventListener('change', e => {
+  const x = e.target.value, was = rpCar.from; if (x && x < '2000') return; // the year is still being typed
+  rpCar.per = 'custom';
+  if (i) { rpCar.to = x; if (x && rpCar.from > x) rpCar.from = x; }
+  else { rpCar.from = x; if (x && rpCar.to && (rpCar.to === was || rpCar.to < x)) rpCar.to = x; } // one day chosen: To goes with it
+  renderRpHome();
+}));
 // the search on the home page: clients and vendors by name, then entries and receipts of any date
 function rpFindDraw(cs, vs) {
-  const q = $('#rptSearch').value, S = srch(q), box = $('#rpFind'); $('#rptSrch .srchX').hidden = !q; $('#rptNote').hidden = true; $('#rpHome').hidden = !!S; $('#rpHome').style.display = S ? 'none' : ''; box.hidden = !S; if (!S) { box.innerHTML = ''; return; }
+  const q = $('#rptSearch').value, S = srch(q), box = $('#rpFind'); $('#rptSrch .srchX').hidden = !q; $('#rptNote').hidden = true; if (S) $('#rpDay').hidden = true; $('#rpHome').hidden = !!S; $('#rpHome').style.display = S ? 'none' : ''; box.hidden = !S; if (!S) { box.innerHTML = ''; return; }
   const who = [...cs.map(x => ['c', x, x]), ...vs.map(x => ['v', x, vendorLabel(x)])].filter(x => S.hit({ t: [x[2]], a: [], d: [] })), MAX = 50;
   const E = data.filter(r => S.hit({ t: [...srText(r), r.utr, ...payEvents(r).map(ev => ev.utr), r.vendor && vendorLabel(r.vendor)], a: [r.amount], d: [receivedDay(r), dayKey(r.doneOn)].filter(Boolean) })).sort((a, b) => String(receivedDay(b)).localeCompare(String(receivedDay(a))));
   const M = money.filter(m => m.kind === 'in' && S.hit({ t: [m.party, m.subParty, m.payer, m.ref, m.note, colWho(m)], a: [m.amount, fxOf(m) ? +fxOf(m).qty : ''], d: [m.on].filter(Boolean) })).sort((a, b) => String(b.on).localeCompare(String(a.on)));
@@ -6711,7 +6778,7 @@ $('#rpFind').addEventListener('click', e => {
   rpCar.c = r ? r.client : m.party; rpCar.last = 'c'; rcTab = 'all'; settings.rcMonth = String(day).slice(0, 7); const per = rpCar.per; rpCar.per = ''; rpOpen('rc'); rpCar.per = per; $('#rcMonth').value = settings.rcMonth; renderRecon();
 });
 $('#rpWho').addEventListener('change', e => { const [, s, x] = e.target.value.match(/^([cv]):(.*)$/s) || []; Object.assign(rpCar, s ? { c: '', v: '', [s]: x, last: s } : { c: '', v: '', last: '' }); renderRpHome(); });
-$('#rpPer').addEventListener('change', e => { rpCar.per = e.target.value; [rpCar.from, rpCar.to] = rpDates(); renderRpHome(); });
+$('#rpPer').addEventListener('change', e => { const q = e.target.value; if (q === 'custom') { if (rpCar.per !== 'custom') [rpCar.from, rpCar.to] = rpDates(); if (!rpCar.from) rpCar.from = rpCar.to = todayISO(); } rpCar.per = q; [rpCar.from, rpCar.to] = rpDates(); renderRpHome(); if (q === 'custom') $('#rpDFrom').focus(); });
 ['#rpMake', '#rpMake2'].forEach(s => $(s).addEventListener('click', () => $('#rpMakeDlg').showModal()));
 $('#rpMakeClose').addEventListener('click', () => $('#rpMakeDlg').close());
 // everything still open in the Day Book, as one pending report (status, vendor and age as the reason)

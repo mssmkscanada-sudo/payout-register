@@ -220,6 +220,7 @@
   .neGrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0 12px; margin-top: 4px; }
   .cs .pay { color: #1e8e3e; } .cs .cr { color: #e4572e; }
   .cs td .sub { color: #777; font-size: 12px; }
+  .dwX { border: 0; background: none; padding: 0 4px; color: inherit; } .dwIn td { background: #f7f9fb; }
   .cs tr.bd td { background: #f3f6fb; font-weight: 700; }
   .cs td.bal { white-space: nowrap; }
   #peWarn { background: var(--warnbg); color: var(--warn); border-radius: 8px; padding: 8px 14px; margin-bottom: 10px; font-size: 13.5px; } #peWarn button { color: var(--warn); font-weight: 600; font-size: 13.5px; text-decoration: underline; }
@@ -230,6 +231,8 @@
   #rcTick:not([hidden]) { display: flex; align-items: center; gap: 8px; margin-top: 6px; } @media (min-width: 861px) { #rcBar { position: sticky; top: var(--hdH, 54px); z-index: 4; } } @media (max-width: 860px) { #rcTabs { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; } #rcTick:not([hidden]) { position: fixed; left: 0; right: 0; bottom: 0; z-index: 4; margin: 0; padding: 10px 16px; background: #fff; border-top: 1px solid var(--line); } }
   .cpOut { max-width: 1400px; } .cpOut .cpD { text-align: center; } .cpOut .tablewrap { margin-bottom: 8px; } .cpOut .cpBal { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px; margin: 4px 0 10px; } .cpOut .cpBal > div { border: 1px solid #dde1e5; border-radius: 8px; padding: 8px 12px; background: #fff; } .cpOut .cpBal i { display: block; font-style: normal; font-size: 12px; color: var(--muted); } .cpOut .cpBal b { font-size: 16px; } .cpOut .cpBal > .k { background: #f5f9ff; border-color: #cfe2ff; }
   #amOut { max-width: 1400px; } #amOut input.mono { width: 100%; min-width: 175px; } #amOut input.amI { min-width: 125px; } #amOut input.bad { border-color: var(--bad); } #amOut tr.typed td { background: #f1f9f1; } #amOut input[type="checkbox"] { width: 16px; height: 16px; } #amOut td .link { font-size: 12px; display: block; margin-top: 3px; text-align: left; } #amOut .flag { font-size: 12px; margin: 3px 0 0; }
+  #naOut { max-width: 1400px; } #naOut input[type="checkbox"] { width: 16px; height: 16px; } #naBar { background: var(--bg); padding: 6px 0; margin-bottom: 4px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; } #naMade { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; background: #f1f9f1; border: 1px solid #bfe0c4; border-radius: 8px; padding: 8px 12px; margin-bottom: 8px; } #naMade[hidden] { display: none; } @media (min-width: 861px) { #naBar { position: sticky; top: var(--hdH, 54px); z-index: 4; } }
+  .venTag { display: inline-block; margin-top: 2px; padding: 0 7px; border-radius: 4px; font-size: 12px; font-weight: 600; background: #ffe2c2; color: #7a4100; }
   #amBar { background: var(--bg); padding: 6px 0; margin-bottom: 4px; } #amBar > div:not([hidden]) { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; } #amTick { margin-top: 6px; } #amTick input { width: 190px; } @media (min-width: 861px) { #amBar { position: sticky; top: var(--hdH, 54px); z-index: 4; } }
   #csPend { max-width: 1180px; } #csPend .tablewrap { margin-bottom: 12px; } #csPend h3 { margin: 12px 0 6px; font-size: 14px; } #csPend h3 button { margin-left: 8px; } #csPend :is(td, h3) button { padding: 3px 10px; font-size: 12px; white-space: nowrap; } #csPend .peBal { border: 1px solid #cfe2ff; background: #f5f9ff; border-radius: 8px; padding: 10px 14px; margin-bottom: 10px; font-size: 14px; } #csPend .peOut { margin-bottom: 10px; } #csPend input[type="checkbox"] { width: 16px; height: 16px; }
   #csLog .box { border: 1px solid #cfe2ff; background: #f5f9ff; border-radius: 8px; padding: 10px 14px; margin-bottom: 12px; font-size: 14px; }
@@ -369,12 +372,12 @@
     .fMenu > div { position: fixed; left: 16px; right: 16px; top: auto; bottom: 84px; width: auto; max-width: none; z-index: 1400; }
   }
   /* client lists light blue, vendor lists light orange; a little stronger once one is chosen. vTint: a list that is showing vendors just now */
-  :is(#fClient, #assignClient, #arClient, #csClient, #plParty, #clClient, #dbClient, #nxClient, #rpClientF, #rpClNowC, #bdClient, #upClient, #neClient, #mnParty, #mnBy) { background-color: #edf4ff; border-color: #c3d6f8; }
-  :is(#fClient, #assignClient, #arClient, #csClient, #plParty, #clClient, #dbClient, #nxClient, #rpClientF, #rpClNowC, #bdClient, #upClient, #neClient, #mnParty, #mnBy):has(option:checked:not([value=""])) { background-color: #d5e4ff; border-color: #9dbcf2; }
+  :is(#fClient, #assignClient, #naWho, #arClient, #csClient, #plParty, #clClient, #dbClient, #nxClient, #rpClientF, #rpClNowC, #bdClient, #upClient, #neClient, #mnParty, #mnBy) { background-color: #edf4ff; border-color: #c3d6f8; }
+  :is(#fClient, #assignClient, #naWho, #arClient, #csClient, #plParty, #clClient, #dbClient, #nxClient, #rpClientF, #rpClNowC, #bdClient, #upClient, #neClient, #mnParty, #mnBy):has(option:checked:not([value=""])) { background-color: #d5e4ff; border-color: #9dbcf2; }
   .hk { text-decoration: underline; text-underline-offset: 2px; pointer-events: none; } /* the letter of its shortcut: Alt+O, Alt+R, Alt+S */
   select.subHi { background-color: #fff1b8; border-color: #e0a800; box-shadow: 0 0 0 3px #ffe08a; font-weight: 600; } /* opened from a statement: the sub-client to check */
-  :is(#fVendor, #assignVendor, #rpVendor, #bdVendor, #neVendor, #arBy, #dTo, #doneDlg .pVen, select.vTint:is(#csClient, #plParty, #mnParty, #mnBy)) { background-color: #fff4e8; border-color: #f3d2ab; }
-  :is(#fVendor, #assignVendor, #rpVendor, #bdVendor, #neVendor, #arBy, #dTo, #doneDlg .pVen, select.vTint:is(#csClient, #plParty, #mnParty, #mnBy)):has(option:checked:not([value=""])) { background-color: #ffe2c2; border-color: #ecb477; }
+  :is(#fVendor, #assignVendor, #naVendor, #rpVendor, #bdVendor, #neVendor, #arBy, #dTo, #doneDlg .pVen, select.vTint:is(#csClient, #plParty, #mnParty, #mnBy)) { background-color: #fff4e8; border-color: #f3d2ab; }
+  :is(#fVendor, #assignVendor, #naVendor, #rpVendor, #bdVendor, #neVendor, #arBy, #dTo, #doneDlg .pVen, select.vTint:is(#csClient, #plParty, #mnParty, #mnBy)):has(option:checked:not([value=""])) { background-color: #ffe2c2; border-color: #ecb477; }
   .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
   .note { font-size: 12px; color: var(--muted); }
   .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: #1d2433; color: #fff; padding: 10px 18px; border-radius: 8px; opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 2000; }
@@ -953,8 +956,10 @@
       <div data-h="rc">Choose a client and a month to reconcile their account: the balance at the start and end of the month, and every entry of that month in one place – work still to be paid, payments without a UTR, paid entries (Accounts Payable), receipts to verify and verified (Accounts Receivable), and money paid back. The buttons above the list show one part on its own; yellow ones still need work. PDF, Excel and CSV always hold the whole month. Click <b>Open</b> on a line to finish it, <b>Edit</b> to change it, or tick several lines and click <b>Edit ticked…</b>. INTERNAL – shows vendors and commission.</div>
       <div data-h="cp">One client, of any date, in two lists. <b>Still to be paid</b>: entries not transferred yet (Pending, Part paid, Returned). <b>Paid out, payment due from client</b>: payments already made that the client’s verified receipts do not cover yet, oldest settled first. PDF, Excel and CSV hold the list that is open. <b>Client copy</b> can be sent to the client – no vendor names. <b>My copy</b> also shows the vendor and is marked INTERNAL.</div>
       <div data-h="am">Every bank transfer entry saved without an account number. Type the numbers in the list, or <b>Paste many…</b> from Excel, then click <b>Save</b>: the Cash Book password is asked once for all of them. Tick several lines to put one number on all of them. Cancelled and reassigned entries, UPI and cash are not listed. The files have no vendor names, so a client can fill in the numbers and send them back.</div>
+      <div data-h="na">Every entry still to be paid that no vendor has yet, oldest first. Tick the entries, choose the vendor and click <b>Assign</b>: they leave this list, and the vendor’s work file is made. Entries you pay yourself, and entries already paid or cancelled, are not listed. The files are INTERNAL.</div>
       <div data-h="vn">One vendor, of any date, in two lists. <b>Still to be paid</b>: entries given to the vendor and not transferred yet (Pending, Part paid, Returned). <b>Paid out, payment due to vendor</b>: payments the vendor already made that your payments to them, and the money they collected for you, do not cover yet, oldest settled first. PDF, Excel and CSV hold the list that is open. <b>Vendor copy</b> can be sent to the vendor – no client names, amounts at the vendor’s rate. <b>My copy</b> also shows the client and is marked INTERNAL.</div>
       <div data-h="cr">Every client in ₹ and in each currency they deal in, for the dates chosen here. Each payment is at its own rate. INTERNAL – not for clients or vendors.</div>
+      <div data-h="dw">One client, one line for each day that has entries: the balance at the start of the day, what was paid out, commission, what was received (verified) and the balance at the end. A main client is shown with all its sub-clients together; choose one beside the name to see it on its own. Work counts on the day it was paid. Click a day to see its entries. The files have one line for each day and no vendor names, so they can be sent to the client.</div>
       <div data-h="bk"><b>By bank</b>: what came into and went out of each of your bank accounts. Click a bank for its full statement. <b>Daily</b>: one account day by day, with the opening balance, money added, payouts, commission, expenses and closing balance; click a day to see its entries. <b>By vendor</b>: money you gave each vendor for payouts, what they paid out, the commission they earned, the commission you paid them, and what is left. <b>Payments to vendors</b>: every payment, bank by bank. To enter one, click <b>+ Payment to vendor</b> and choose <b>Money for payouts</b> or <b>Commission paid</b>. INTERNAL – not for clients or vendors.</div>
       <div data-h="pl">You act as an agent: money paid out for clients is not income. Income is the commission earned (on payouts and collections) and the rate difference; the cost is the commission to vendors. Click a client or vendor in the summary to see them on their own. INTERNAL.</div>
     </div>
@@ -1057,6 +1062,18 @@
       <div id="amOut"></div>
     </div>
 
+    <div data-rpt="na">
+      <div class="toolbar arBar oneLine">
+        <select id="naWho" title="Client" aria-label="Client" autocomplete="off"></select>
+        <span class="grow"></span>
+        <button id="naPdf">PDF</button>
+        <details class="fMenu"><summary>Files <span aria-hidden="true">▾</span></summary><div><div class="arDl"><button id="naXlsx">Excel</button><button id="naCsv">CSV</button></div></div></details>
+      </div>
+      <div id="naMade" role="status" hidden></div>
+      <div id="naBar"><select id="naVendor" aria-label="Vendor to give the ticked entries to" autocomplete="off"></select><input type="date" max="2099-12-31" id="naDate" title="Assign date" aria-label="Assign date"><button type="button" id="naGo" class="primary" disabled>Assign</button><span class="note" id="naNote"></span></div>
+      <div id="naOut"></div>
+    </div>
+
     <div data-rpt="cr">
       <div class="toolbar arBar oneLine">
         <select id="crCur" title="Currency"></select>
@@ -1077,6 +1094,23 @@
         </table>
         <div class="empty" id="crEmpty">No client has payouts, receipts or a balance in this period.</div>
       </div>
+    </div>
+
+    <div data-rpt="dw">
+      <div class="toolbar arBar oneLine">
+        <select id="dwClient" title="Client" aria-label="Client" autocomplete="off"></select>
+        <select id="dwSub" title="All clients of the group together, or one on its own" aria-label="Sub-client" autocomplete="off" style="display:none"></select>
+        <select id="dwCur" title="Currency" aria-label="Currency" autocomplete="off"></select>
+        <select id="dwPer" title="Period" aria-label="Period" autocomplete="off"><option value="today">Today</option><option value="yesterday">Yesterday</option><option value="month">This month</option><option value="lastmonth">Last month</option><option value="fy">This year (Apr–Mar)</option><option value="all">All dates</option><option value="custom">Choose dates…</option></select>
+        <label class="note dwDate">From <input type="date" max="2099-12-31" id="dwFrom"></label>
+        <label class="note dwDate">To <input type="date" max="2099-12-31" id="dwTo"></label>
+        <span class="note" id="dwPerTxt"></span>
+        <span class="grow"></span>
+        <button id="dwPdf" class="primary">PDF</button>
+        <details class="fMenu"><summary>Files <span aria-hidden="true">▾</span></summary><div><div class="arDl"><button id="dwXlsx">Excel</button><button id="dwCsv">CSV</button></div></div></details>
+      </div>
+      <div style="margin:0 0 8px"><b id="dwCount"></b></div>
+      <div class="tablewrap" id="dwOut"></div>
     </div>
 
     <div data-rpt="bk">
@@ -2274,7 +2308,7 @@ function save() {
 const $ = s => document.querySelector(s);
 // ---------- Date boxes: nothing reacts until the date is complete ----------
 // (max="2099-12-31" on every box keeps the year to 4 digits, so the cursor moves on by itself)
-const DT_LIST = /^(?:(nx|iv|db|ap|lg|cs|cr|pl|ar|ac|bp|el)(From|To)|cbDate|rpDate)$/; // boxes that redraw a page: they also wait for a pause while typing
+const DT_LIST = /^(?:(nx|iv|db|ap|lg|cs|cr|dw|pl|ar|ac|bp|el)(From|To)|cbDate|rpDate)$/; // boxes that redraw a page: they also wait for a pause while typing
 const isDt = el => el instanceof HTMLInputElement && el.type === 'date', dtHalf = el => !!el.value && +el.value.split('-')[0] < 1900; // half typed: year 0002, 0020, 0202
 let dtWas = '', dtKeys = false, dtT = 0, dtWait = null;
 function dtFlush(el) {
@@ -4006,6 +4040,7 @@ const HELP_Q = [
   ['How do I add a mode with its own rate, and see the profit or loss?', ['In <a href="#testing">Daily Entry</a>, under <b>Mode</b>, click <b>+ New mode</b>, type its name and then its rate. The rate is remembered for next time. All modes are in <a href="#settings/currencies">Settings → Currencies &amp; modes</a>.', 'On <b>Receive</b>, a mode rate above the client’s rate is a profit. On <b>Pay</b>, a mode rate below the client’s rate is a profit.', 'It counts once the receipt is verified or the payment is Done, and shows in the Profit &amp; Loss, the summaries, the ledger and every Margin column. Balances do not change, and client and vendor files never show it.', 'To correct it on a saved entry, click the mode’s name on the entry.']],
   ['My vendor pays out from my account (e.g. Star Enterprise). How do I add money and see it day by day?', ['In <a href="#bankbook">Bank accounts</a>, click <b>+ Bank account</b> and type its name. Under <b>Vendor who pays out from this account</b>, choose the vendor and the first day.', 'Open the account and click <b>+ Add money</b> each time you put money in, and <b>+ Expense</b> for charges and other costs.', 'Give the vendor work as usual. When you mark a payout Done, the amount and their commission come off the account.', 'The daily report is in <a href="#reports">Reports</a> → <b>Bank report</b> → <b>Daily</b>. Choose the account and <b>Today</b>, or a whole month.']],
   ['How do I put money in the bank for a vendor to use, and where is their commission?', ['In <a href="#bankbook">Bank accounts</a>, click your bank, then <b>+ Payment to vendor</b>. Choose the vendor and <b>Money for payouts</b>, type the amount and save. It goes out of your bank and is held in the vendor’s account.', 'When you mark their payouts Done, the amount and their commission are taken off by themselves. The commission rate is in <a href="#settings/vendors">Settings → Vendors</a>.', 'If you pay the commission separately, enter it the same way and choose <b>Commission paid to the vendor</b>.', 'To see it all, open <a href="#reports">Reports</a> → <b>Bank report</b>: <b>By bank</b>, <b>By vendor</b> (what is left with each vendor) and <b>Payments to vendors</b>.']],
+  ['How do I see the entries no vendor has yet?', ['In <a href="#reports">Reports</a>, open <b>Entries not assigned</b> under Checks and files. It lists all work still to be paid that has no vendor, with the days waiting.', 'Tick the entries, choose the vendor and click <b>Assign</b>. The vendor’s name is shown with their work file, ready to download. In the Day Book the vendor’s name is under the name of each entry.', 'The work file’s name has the client, the vendor and the date.']],
   ['How do I find entries without an account number and fill them in?', ['In <a href="#reports">Reports</a>, open <b>Account no. missing</b>. Type the number (and IFSC) beside each entry; Enter goes to the next one. Then click <b>Save</b> or press <b>Alt+S</b>.', 'Many at once: click <b>Paste many…</b> and paste the cells from Excel. If the lines have the order number or name, each number goes to that entry. To put one number on several entries, tick them.', 'To ask the client for the numbers, choose the client and send the <b>Excel</b> file from <b>Files</b>. When it comes back filled in, copy its rows and paste them in <b>Paste many…</b>.']],
   ['How do I make a detailed pending report of one client?', ['In <a href="#reports">Reports</a>, open <b>Pending</b> under Clients and choose the client. Click <b>Still to be paid</b> for the entries not transferred yet, or <b>Paid out, payment due from client</b> for the payments the client still has to pay you for. Each shows the days pending and the total.', 'Choose <b>Client copy</b> to send it to the client (no vendor names), or <b>My copy</b> to see the vendor too. Then click <b>PDF</b>, or <b>Files</b> for Excel and CSV.']],
   ['How do I make a detailed pending report of one vendor?', ['In <a href="#reports">Reports</a>, open <b>Pending</b> under Vendors and choose the vendor. Click <b>Still to be paid</b> for the entries the vendor has not transferred yet, or <b>Paid out, payment due to vendor</b> for the payments you still have to pay the vendor for. Each shows the days pending and the total.', 'Choose <b>Vendor copy</b> to send it to the vendor (no client names), or <b>My copy</b> to see the client too. Then click <b>PDF</b>, or <b>Files</b> for Excel and CSV.']],
@@ -4207,7 +4242,7 @@ function renderRegister() {
       <td>${esc(r.client)}${subTag(r.subClient)}</td><td class="ordCell${dupOrd.has(r.id) ? ' ordDup' : ''}" title="${dupOrd.has(r.id) ? ordDupTip(dupOrd.get(r.id)) + '. ' : ''}Click to change the order number" style="cursor:text">${esc(r.orderNumber) || '<span class="note">+ order no.</span>'}</td><td>${esc(r.sno)}</td>
       <td>${dowTag(r.workReceivedOn)}${esc(r.workReceivedOn)}${isOpen(r) ? `<div class="note"${ageDays(r) > 7 ? ' style="color:var(--bad)"' : ''}>${ageDays(r) ? ageDays(r) + ' day' + (ageDays(r) > 1 ? 's' : '') + ' old' : 'today'}</div>` : ''}</td>
       <td>${r.doneOn ? dowTag(r.doneOn) + esc(fmtDate(new Date(r.doneOn))) : isOpen(r) && paidSoFar(r) ? `<span class="note">part paid ${esc(fmtDate(new Date(payEvents(r).pop().on)))}</span>` : '<span class="note">—</span>'}</td>
-      <td>${esc(r.name)}${prioPill(r)}${convNote(r)}</td>
+      <td>${esc(r.name)}${r.vendor && isOpen(r) ? `<div><span class="venTag" title="Vendor who has this work">${esc(vendorLabel(r.vendor))}</span></div>` : ''}${prioPill(r)}${convNote(r)}</td>
       ${payModeOf(r) === 'bank' ? `<td class="mono"><span class="copy" data-copy="${esc(r.accountNumber)}">${esc(r.accountNumber)}</span></td>
       <td class="mono"><span class="copy" data-copy="${esc(r.ifsc)}">${esc(r.ifsc)}</span></td>
       <td>${esc(rowBank(r))}${branchOf(r.ifsc) ? `<div class="note">${esc(branchOf(r.ifsc))}</div>` : ''}</td>`
@@ -5704,8 +5739,8 @@ function rpBase(p) {
   // e.g. "18 NOV RAM WORK", "18 NOV RAM PENDING WORK", "18 NOV PENDING WORK" (all pending)
   return `${d} ${MONTHS[+m - 1].toUpperCase()}${p.vendor ? ' ' + p.vendor.toUpperCase() : ''}${kind === 'pending' ? ' PENDING' : ''} WORK${n > 1 ? ` (${n})` : ''}`;
 }
-// the name it is saved with: "Work - RAM - 18-11-2026", the 2nd one that day "(2)"
-const rpFile = p => `${p.kind === 'pending' ? 'Pending Work' : 'Work'} - ${p.vendor ? exClean(vendorLabel(p.vendor)) : 'No vendor'} - ${ymdToDmy(p.assignDate)}${(rpBase(p).match(/ \(\d+\)$/) || [''])[0]}`;
+// the name it is saved with: "Work - HMM - RAM - 18-11-2026" (client, vendor, date), the 2nd one that day "(2)"
+const rpFile = p => `${p.kind === 'pending' ? 'Pending Work' : 'Work'} - ${exNames(p.rows.map(x => x.client), 'clients') || 'No client'} - ${p.vendor ? exClean(vendorLabel(p.vendor)) : exNames(p.rows.map(x => vendorLabel(x.vendor)), 'vendors') || 'No vendor'} - ${ymdToDmy(p.assignDate)}${(rpBase(p).match(/ \(\d+\)$/) || [''])[0]}`;
 const clRpFile = p => exportName(p.client, p.made ? clRpF(p) : p.assignDate, p.made ? clRpT(p) : p.assignDate, p.made && p.dt === 'done' ? 'Client Report completed' : 'Client Report');
 
 // the vendor's sheet: title, then ORD | ORD. DATE | NAME | ACCOUNT | IFSC | AMOUNT, and a summary at the end (no S.NO)
@@ -5721,7 +5756,7 @@ function exportReport(p, kind) {
   const body = [...p.rows].sort(rpCmp).map(x => { const l = rpLine(x); if (pend) l[6] = x.reason || ''; if (withFx) l.push(x.fx || ''); return l; });
   const AMT = 5, ACC = 3; // column positions of AMOUNT and ACCOUNT
   const rsS = n => 'Rs. ' + Number(n || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  const sumRows = [['Total entries', p.rows.length], ['Total amount', rsS(total)], ['Date', ymdToDmy(p.assignDate)]]; // summary at the end of every format
+  const sumRows = [['Client', [...new Set(p.rows.map(x => x.client).filter(Boolean))].join(', ')], ['Vendor', [...new Set(p.rows.map(x => vendorLabel(p.vendor || x.vendor)).filter(Boolean))].join(', ')], ['Total entries', p.rows.length], ['Total amount', rsS(total)], ['Date', ymdToDmy(p.assignDate)]]; // summary at the end of every format
   if (kind === 'xlsx') {
     if (typeof XLSX === 'undefined') return toast('The Excel tool could not load – check the internet connection and reload');
     const ws = XLSX.utils.aoa_to_sheet([[title], RP_HEAD, ...body, [], ['SUMMARY'], ...sumRows]);
@@ -5756,7 +5791,7 @@ function exportReport(p, kind) {
   }
   p.downloadedAt = new Date().toISOString(); save(); renderFiles();
 }
-function renderReports() { renderStatement(); renderSiList(); renderCliPend(); renderVenPend(); renderAcMiss(); renderRecon(); renderPL(); renderFiles(); rpShow(); } // the files too: their list of clients is also used by + Make report…
+function renderReports() { renderStatement(); renderSiList(); renderCliPend(); renderVenPend(); renderAcMiss(); renderNotAsg(); renderRecon(); renderDayWise(); renderPL(); renderFiles(); rpShow(); } // the files too: their list of clients is also used by + Make report…
 // Settings → Report files
 function renderFiles() {
   const fv = $('#rpVendor').value, fd = $('#rpDate').value;
@@ -6142,7 +6177,7 @@ function cpList(side) {
   const num = a => Math.abs(a[0]) < 0.005 ? '' : a[1] === base ? pdfNum(a[0]) : rs(cpAmt(a)), tot = f => { const X = cpTot(L, f); return X.length === 1 ? num(X[0]) : rs(X.map(cpAmt).join(' + ')); };
   const row = (a, f, st, v) => [...a, ...(fx ? [f] : []), st, ...(own ? [v] : [])], days = L.map(x => x.day).filter(Boolean).sort();
   return { title: T.title + (own ? ' - INTERNAL (not for clients or vendors)' : ''), client: who, whoLbl: S.name, from: days[0] || '', to: todayISO(), right: [7, 8, 9, ...(fx ? [10] : [])], center: [2],
-    file: exportName(who, '', todayISO(), T.file) + (own ? ' (INTERNAL)' : ` (${S.tag})`),
+    file: exportName(own ? (side === 'v' ? [exNames(L.map(x => x.who), 'clients'), who] : [who, exNames(L.map(x => x.who), 'vendors') || 'Not assigned']).map(exClean).filter(Boolean).join(' - ') : who, '', todayISO(), T.file) + (own ? ' (INTERNAL)' : ` (${S.tag})`),
     notes: [`${T.t}: ${cpN(L.length)}, ${cpTotTxt(L, 'left')}`, `By days pending: ${ages.map(a => `${a.label}: ${a.L.length}, ${cpTotTxt(a.L, 'left')}`).join('  |  ')}`, k === 'due' && note].filter(Boolean).map(rs),
     head: row(['No.', T.day, 'Days', 'Order no.', 'Name', 'Account', 'IFSC', `Amount ${cur}`, `${T.got} ${cur}`, `Pending ${cur}`], 'In currency', 'Status', S.who),
     body: L.map((x, i) => row([i + 1, ymdToDmy(x.day), x.days, x.ord, x.name, x.account, x.ifsc, num(x.amt), num(x.got), num(x.left)], x.fx ? cpAmt(x.fx) : '', x.st, x.who)),
@@ -6467,9 +6502,59 @@ function amList() {
     foot: row(['', ''], '', ['', `Total - ${cpN(L.length)}`, one ? pdfNum(A.reduce((t, a) => t + a[0], 0)) : cpTotTxt(A.map(v => ({ v })), 'v').replace(/₹/g, 'Rs. '), '', '', '']) };
 }
 ['pdf', 'xlsx', 'csv'].forEach(k => $(`#am${k[0].toUpperCase()}${k.slice(1)}`).addEventListener('click', () => amShown.length ? exportAs(k, amList()) : toast('No account numbers missing here')));
+// ----- Reports → Entries not assigned: work still to be paid that no vendor has yet; tick, choose the vendor, Assign -----
+const naTicks = new Set(); let naShown = [], naMade = null; // naMade: what was assigned last, shown with the vendor's name and work file
+const naMiss = r => isOpen(r) && !r.vendor && !r.byMe;
+const naLeft = r => { const v = remaining(r), K = coOf(r.client), q = K ? coEnQ(r, v) : null; return q == null ? [r2(v), 'INR'] : [q, K]; };
+function renderNotAsg() {
+  const all = data.filter(naMiss), n = {}, want = $('#naWho').value, ids = new Set(all.map(r => r.id)); [...naTicks].forEach(id => ids.has(id) || naTicks.delete(id));
+  all.forEach(r => { n[r.client] = (n[r.client] || 0) + 1; }); const cs = Object.keys(n).sort(); if (want && !n[want]) cs.push(want);
+  $('#naWho').innerHTML = `<option value="">All clients (${all.length})</option>` + cs.map(c => `<option value="${esc(c)}">${esc(c || 'No client')} (${n[c] || 0})</option>`).join(''); $('#naWho').value = want;
+  const v = $('#naVendor').value; $('#naVendor').innerHTML = `<option value="">${settings.vendors.length ? 'Choose vendor…' : 'Add vendors in Settings first'}</option>` + settings.vendors.map(x => `<option value="${esc(x.code)}">${esc(vendorLabel(x.code))}</option>`).join(''); $('#naVendor').value = vendorBy(v) ? v : '';
+  if (!$('#naDate').value) $('#naDate').value = todayISO();
+  const L = naShown = all.filter(r => !want || r.client === want).sort((a, b) => prioRank(a) - prioRank(b) || String(receivedDay(a) || '').localeCompare(String(receivedDay(b) || '')) || ordCmp(a.orderNumber, b.orderNumber));
+  $('#naBar').style.display = L.length ? '' : 'none';
+  const p = naMade && reports.find(x => x.id === naMade.id); $('#naMade').hidden = !naMade;
+  $('#naMade').innerHTML = !naMade ? '' : `<span>${cpN(naMade.n)} given to <span class="venTag">${esc(vendorLabel(naMade.v))}</span></span>${p ? `<span class="note mono">${esc(rpFile(p))}</span><button type="button" data-k="xlsx" class="primary">Excel</button><button type="button" data-k="pdf">PDF</button>` : ''}`;
+  $('#naOut').innerHTML = !L.length ? '<div class="empty" style="display:block">Every entry still to be paid has a vendor.</div>' : `<div class="tablewrap"><table><thead><tr><th><input type="checkbox" id="naAll" aria-label="Tick all shown"></th><th>Received on</th><th class="cpD">Days</th>${want ? '' : '<th>Client</th>'}<th>Order no.</th><th>Name</th><th>Account</th><th class="num">Still to pay</th><th>Status</th></tr></thead>
+    <tbody>${L.map(r => { const S = STATUS[statusOf(r)], d = receivedDay(r), bank = payModeOf(r) === 'bank'; return `<tr data-id="${esc(r.id)}"><td><input type="checkbox" class="naT" aria-label="Tick ${esc(r.name)}"${naTicks.has(r.id) ? ' checked' : ''}></td><td style="white-space:nowrap">${d ? dowTag(d) + esc(ymdToDmy(d)) : ''}</td><td class="cpD">${ageDays(r)}</td>${want ? '' : `<td>${esc(r.client)}${r.subClient ? `<div class="note">${esc(r.subClient)}</div>` : ''}</td>`}<td>${esc(r.orderNumber || '')}</td><td>${esc(r.name || '')}${want && r.subClient ? `<div class="note">${esc(r.subClient)}</div>` : ''}${prioPill(r)}</td>
+      <td class="mono">${esc(bank ? r.accountNumber || '' : payText(r))}${bank && r.ifsc ? `<div class="note mono">${esc(r.ifsc)}</div>` : ''}</td><td class="num">${esc(cpAmt(naLeft(r)))}</td><td><span class="pill ${S.cls}">${S.label}</span>${r.backFrom ? `<div class="note" style="color:var(--bad)">Not completed by ${esc(vendorLabel(r.backFrom))}</div>` : ''}</td></tr>`; }).join('')}</tbody>
+    <tfoot><tr class="total"><td colspan="${want ? 6 : 7}">Total – ${cpN(L.length)}</td><td class="num">${esc(cpTotTxt(L.map(r => ({ v: naLeft(r) })), 'v'))}</td><td></td></tr></tfoot></table></div>`;
+  naSync();
+}
+const naTrs = () => [...$('#naOut').querySelectorAll('tbody tr')].filter(tr => tr.style.display !== 'none'); // the search hides lines
+function naSync() {
+  const T = naShown.filter(r => naTicks.has(r.id)), v = naTrs(), a = $('#naAll'); if (a) a.checked = !!v.length && v.every(tr => naTicks.has(tr.dataset.id));
+  $('#naGo').disabled = !T.length || !$('#naVendor').value; $('#naGo').textContent = T.length ? `Assign ${cpN(T.length)}` : 'Assign';
+  $('#naNote').textContent = !T.length ? 'Tick the entries to give to a vendor.' : cpTotTxt(T.map(r => ({ v: naLeft(r) })), 'v') + ' ticked';
+}
+$('#naOut').addEventListener('change', e => {
+  if (e.target.id === 'naAll') naTrs().forEach(tr => { naTicks[e.target.checked ? 'add' : 'delete'](tr.dataset.id); tr.querySelector('.naT').checked = e.target.checked; });
+  else if (e.target.classList.contains('naT')) naTicks[e.target.checked ? 'add' : 'delete'](e.target.closest('tr').dataset.id);
+  naSync();
+});
+$('#naVendor').addEventListener('change', naSync);
+$('#naWho').addEventListener('change', () => { naTicks.clear(); renderNotAsg(); });
+$('#naGo').addEventListener('click', () => {
+  const v = $('#naVendor').value, L = naShown.filter(r => naTicks.has(r.id)), day = $('#naDate').value || todayISO(); if (!v || !L.length) return;
+  if (day > todayISO()) return toast('The assign date is in the future');
+  assignVendor(L, v, day); naTicks.clear();
+  naMade = { v, n: L.length, id: reports.find(p => (p.kind || 'work') === 'work' && p.vendor === v && p.rows.some(x => x.id === L[0].id))?.id };
+  save(); renderAll(); toast(`${cpN(L.length)} assigned to ${vendorLabel(v)}`);
+});
+$('#naMade').addEventListener('click', e => { const k = e.target.dataset.k, p = k && reports.find(x => x.id === naMade?.id); if (p) { exportReport(p, k); renderNotAsg(); } });
+function naList() {
+  const L = naShown, c = $('#naWho').value, A = L.map(naLeft), one = new Set(A.map(a => a[1])).size === 1 ? A[0][1] : '', num = a => one ? pdfNum(a[0]) : cpAmt(a).replace(/₹/g, 'Rs. '), days = L.map(receivedDay).filter(Boolean).sort();
+  return { title: 'Entries not assigned to a vendor - INTERNAL (not for clients or vendors)', client: c, from: days[0] || '', to: todayISO(), right: [8], center: [2],
+    file: exportName(c, '', todayISO(), 'Entries Not Assigned') + ' (INTERNAL)', notes: [`Total entries: ${L.length}`],
+    head: ['No.', 'Received on', 'Days', 'Client', 'Order no.', 'Name', 'Account', 'IFSC', `Still to pay${one ? ' ' + (one === 'INR' ? 'Rs.' : one) : ''}`, 'Status', 'Not completed by'],
+    body: L.map((r, i) => [i + 1, receivedDay(r) ? ymdToDmy(receivedDay(r)) : '', ageDays(r), r.client || '', r.orderNumber || '', r.name || '', payModeOf(r) === 'bank' ? r.accountNumber || '' : payText(r), payModeOf(r) === 'bank' ? r.ifsc || '' : '', num(A[i]), STATUS[statusOf(r)].label, r.backFrom ? vendorLabel(r.backFrom) : '']),
+    foot: ['', '', '', '', '', `Total - ${cpN(L.length)}`, '', '', one ? pdfNum(A.reduce((t, a) => t + a[0], 0)) : cpTotTxt(A.map(v => ({ v })), 'v').replace(/₹/g, 'Rs. '), '', ''] };
+}
+['pdf', 'xlsx', 'csv'].forEach(k => $(`#na${k[0].toUpperCase()}${k.slice(1)}`).addEventListener('click', () => naShown.length ? exportAs(k, naList()) : toast('Every entry still to be paid has a vendor')));
 // ----- Reports: one search box for every tab. Lines that do not match are hidden on the screen only; PDF, Excel, CSV and messages keep everything -----
-const RP_BOX = { home: [], cs: ['#csView', '#csPend'], si: ['#siOut'], cp: ['#cpOut'], vn: ['#vnOut'], am: ['#amOut'], rc: ['#rcOut'], cr: ['#crWrap'], bk: ['#bkrOut'], pl: ['#plOut'] }, RP_DRAW = { cs: 'renderStatement', si: 'renderSiList', cp: 'renderCliPend', vn: 'renderVenPend', am: 'renderAcMiss', rc: 'renderRecon', cr: 'renderCurReport', bk: 'renderBankRep', pl: 'renderPL' };
-function rpRender() { ({ home: renderRpHome, cs: renderStatement, si: renderSiList, cp: renderCliPend, vn: renderVenPend, am: renderAcMiss, rc: renderRecon, cr: renderCurReport, bk: renderBankRep, pl: renderPL })[rpTab](); }
+const RP_BOX = { home: [], cs: ['#csView', '#csPend'], si: ['#siOut'], cp: ['#cpOut'], vn: ['#vnOut'], am: ['#amOut'], na: ['#naOut'], rc: ['#rcOut'], cr: ['#crWrap'], dw: ['#dwOut'], bk: ['#bkrOut'], pl: ['#plOut'] }, RP_DRAW = { cs: 'renderStatement', si: 'renderSiList', cp: 'renderCliPend', vn: 'renderVenPend', am: 'renderAcMiss', na: 'renderNotAsg', rc: 'renderRecon', cr: 'renderCurReport', dw: 'renderDayWise', bk: 'renderBankRep', pl: 'renderPL' };
+function rpRender() { ({ home: renderRpHome, cs: renderStatement, si: renderSiList, cp: renderCliPend, vn: renderVenPend, am: renderAcMiss, na: renderNotAsg, rc: renderRecon, cr: renderCurReport, dw: renderDayWise, bk: renderBankRep, pl: renderPL })[rpTab](); }
 function rpFilter() {
   const q = $('#rptSearch').value, S = srch(q); $('#rptSrch .srchX').hidden = !q;
   let n = 0, all = 0;
@@ -6508,10 +6593,10 @@ $('#siRows').addEventListener('click', e => {
   rpShow('cs');
 });
 // Reports: the page opens on its home page, the list of all reports in groups
-const RP_LIST = [['Clients', [['cs:c', 'Statement', 'Work, payments and balance', 'Client statement'], ['cp', 'Pending', 'Still to be paid, and payment due', 'Client pending'], ['rc', 'Reconcile', 'One client, one month, every entry'], ['cr', 'Currency report', 'Every client in ₹ and each currency']]],
+const RP_LIST = [['Clients', [['cs:c', 'Statement', 'Work, payments and balance', 'Client statement'], ['cp', 'Pending', 'Still to be paid, and payment due', 'Client pending'], ['dw', 'Day-wise', 'One client, one line for each day', 'Client day-wise'], ['rc', 'Reconcile', 'One client, one month, every entry'], ['cr', 'Currency report', 'Every client in ₹ and each currency']]],
   ['Vendors', [['cs:v', 'Statement', 'Work done, paid and balance', 'Vendor statement'], ['vn', 'Pending', 'Work not paid yet, and payment due', 'Vendor pending'], ['bk:v', 'Payments and commission', 'Money given, commission paid, what is left']]],
   ['Bank and business', [['bk:b', 'Bank report', 'Opening, in, out and closing of each bank'], ['bk:d', 'Daily report', 'One account, day by day'], ['pl', 'Profit & Loss', 'Commission earned less vendor cost']]],
-  ['Checks and files', [['am', 'Account no. missing', 'Fill in one by one or paste many'], ['si', 'Recorded statements', 'Statements already sent, open again'], ['files', 'Report files', 'Work files, pending and client reports']]]];
+  ['Checks and files', [['na', 'Entries not assigned', 'No vendor yet: tick and assign'], ['am', 'Account no. missing', 'Fill in one by one or paste many'], ['si', 'Recorded statements', 'Statements already sent, open again'], ['files', 'Report files', 'Work files, pending and client reports']]]];
 let rpTab = 'home', rpGo = '';
 const rpCar = { c: '', v: '', last: '', per: '', from: '', to: '' }; // what was chosen by hand on this visit: it goes along to the next report
 const rpSeen = { c: '', v: '' }; // the client and vendor last shown: reports of one client or vendor open with them; lists of all stay on all
@@ -6536,7 +6621,7 @@ function rpShow(t) {
 function rpMark() { const k = rpTab === 'home' ? '' : rpKey(); if (location.hash === '#reports' && (history.state?.rp || '') !== k) history.replaceState({ rp: k }, ''); }
 // the client or vendor on the screen of the report that is open
 function rpTake() {
-  const c = { cs: csSideNow() === 'c' && '#csClient', cp: '#cpWho', am: '#amWho', rc: '#rcClient', pl: settings.plView === 'c' && '#plParty', si: settings.siSide !== 'v' && '#siWho' }[rpTab];
+  const c = { cs: csSideNow() === 'c' && '#csClient', cp: '#cpWho', am: '#amWho', na: '#naWho', rc: '#rcClient', dw: '#dwClient', pl: settings.plView === 'c' && '#plParty', si: settings.siSide !== 'v' && '#siWho' }[rpTab];
   const v = { cs: csSideNow() === 'v' && '#csClient', vn: '#vnWho', pl: settings.plView === 'v' && '#plParty', si: settings.siSide === 'v' && '#siWho' }[rpTab];
   [['c', c], ['v', v]].forEach(([k, q]) => { const x = q && $(q).value; if (x) { rpSeen[k] = x; if (rpCar[k] !== x) { rpCar[k] = ''; if (rpCar.last === k) rpCar.last = ''; } } });
 }
@@ -6547,12 +6632,14 @@ function rpPut(t) {
   else if (t === 'cp' && c1) { settings.cpWho = c1; $('#cpWho').value = ''; }
   else if (t === 'vn' && v1) { settings.vnWho = v1; $('#vnWho').value = ''; }
   else if (t === 'rc' && c1) { settings.rcClient = c1; $('#rcClient').value = ''; }
+  else if (t === 'dw' && c1) { settings.dwClient = c1; $('#dwClient').value = ''; }
   else if (t === 'am') { renderAcMiss(); if ($('#amWho').value !== c) { amTicks.clear(); $('#amWho').value = c; if ($('#amWho').value !== c) $('#amWho').value = ''; } }
+  else if (t === 'na') { renderNotAsg(); if ($('#naWho').value !== c) { naTicks.clear(); $('#naWho').value = c; if ($('#naWho').value !== c) $('#naWho').value = ''; } }
   else if (t === 'si') { if (rpCar.last) settings.siSide = rpCar.last; renderSiList(); const x = settings.siSide === 'v' ? v : c; $('#siWho').value = x; if ($('#siWho').value !== x) $('#siWho').value = ''; }
   else if (t === 'pl') { const w = rpCar.last; if (w && settings.plView !== 'all') { settings.plView = w; (settings.plParty ||= {})[w] = rpCar[w]; } }
   if (!per) return;
   if (t === 'rc') { const d = per === 'custom' || per === 'all' ? rpCar.to : rpDates()[1]; if (d) { settings.rcMonth = d.slice(0, 7); $('#rcMonth').value = ''; } return; }
-  const p = { cs: 'cs', cr: 'cr', bk: 'bkr', pl: 'pl' }[t]; if (!p) return;
+  const p = { cs: 'cs', cr: 'cr', dw: 'dw', bk: 'bkr', pl: 'pl' }[t]; if (!p) return;
   const [from, to] = rpDates(), has = [...$(`#${p}Per`).options].some(o => o.value === per);
   settings[p + 'Period'] = has ? per : 'custom'; if (t === 'cs') siOpen = null;
   if (settings[p + 'Period'] === 'custom') { $(`#${p}From`).value = from; $(`#${p}To`).value = to; }
@@ -6563,10 +6650,10 @@ function rpDates() {
 }
 // dates count as chosen only when they were changed by hand; "Since last statement" belongs to the statement alone
 $('section[data-page="reports"]').addEventListener('change', e => {
-  const id = e.target.id, p = (id.match(/^(cs|cr|bkr|pl)(Per|From|To)$/) || [])[1];
+  const id = e.target.id, p = (id.match(/^(cs|cr|dw|bkr|pl)(Per|From|To)$/) || [])[1];
   if (p) { const q = $(`#${p}Per`).value; if (q === 'since') rpCar.per = ''; else Object.assign(rpCar, { per: q, from: $(`#${p}From`).value, to: $(`#${p}To`).value }); }
   else if (id === 'rcMonth') rpCarMonth();
-  const k = { csClient: csSideNow(), cpWho: 'c', vnWho: 'v', rcClient: 'c', amWho: 'c', siWho: settings.siSide === 'v' ? 'v' : 'c', plParty: settings.plView }[id];
+  const k = { csClient: csSideNow(), cpWho: 'c', vnWho: 'v', rcClient: 'c', dwClient: 'c', amWho: 'c', naWho: 'c', siWho: settings.siSide === 'v' ? 'v' : 'c', plParty: settings.plView }[id];
   if (k) { const x = e.target.value; rpCar[k] = x; rpCar.last = x ? k : ''; if (x) rpSeen[k] = x; }
 });
 function rpCarMonth() { const k = $('#rcMonth').value; if (k) Object.assign(rpCar, { per: k === todayISO().slice(0, 7) ? 'month' : k === periodDates('lastmonth')[0].slice(0, 7) ? 'lastmonth' : 'custom', from: k + '-01', to: mbEnd(k) }); }
@@ -6597,10 +6684,10 @@ function renderRpHome() {
   $('#rpWho').value = W || ''; if ($('#rpWho').selectedIndex < 0) $('#rpWho').value = '';
   { const o = $('#rpPer option[value="custom"]'), p = [...$('#rpPer').options].some(x => x.value === rpCar.per && x !== o) ? rpCar.per : 'custom', [f, t] = rpDates(); o.textContent = `${f ? ymdToDmy(f) : 'Start'} – ${t ? ymdToDmy(t) : 'today'}`; o.hidden = p !== 'custom'; $('#rpPer').value = p; }
   const w = $('#rpWho').value, c = w.startsWith('c:') ? w.slice(2) : '', v = w.startsWith('v:') ? w.slice(2) : '', n = (L, f) => L.reduce((s, x) => s + f(x), 0), kept = L => L.filter(x => !groupHit(x));
-  const N = { cp: v ? 0 : data.filter(r => isOpen(r) && (!c || r.client === c)).length, vn: c ? 0 : data.filter(r => isOpen(r) && r.vendor && (!v || r.vendor === v)).length, am: v ? 0 : data.filter(r => amMiss(r) && (!c || r.client === c)).length,
+  const N = { cp: v ? 0 : data.filter(r => isOpen(r) && (!c || r.client === c)).length, vn: c ? 0 : data.filter(r => isOpen(r) && r.vendor && (!v || r.vendor === v)).length, am: v ? 0 : data.filter(r => amMiss(r) && (!c || r.client === c)).length, na: v ? 0 : data.filter(r => naMiss(r) && (!c || r.client === c)).length,
     si: v ? siList(v, true).length : c ? siList(c, false).length : n(kept(Object.keys(settings.stmts || {})), x => siList(x, false).length) + n(Object.keys(settings.vStmts || {}), x => siList(x, true).length) };
-  const T = { cp: x => cpN(x), vn: x => cpN(x), am: x => `${x} to fill`, si: x => String(x) };
-  $('#rpHome').innerHTML = RP_LIST.map(([g, L]) => `<div><h3>${esc(g)}</h3>${L.map(([k, t, d]) => `<button type="button" class="rpLn" data-k="${k}"><b>${esc(t)}</b>${N[k] ? `<i${k === 'am' ? ' class="todo"' : ''}>${T[k](N[k])}</i>` : ''}<span>${esc(d)}</span></button>`).join('')}</div>`).join('');
+  const T = { cp: x => cpN(x), vn: x => cpN(x), am: x => `${x} to fill`, na: x => `${x} to assign`, si: x => String(x) };
+  $('#rpHome').innerHTML = RP_LIST.map(([g, L]) => `<div><h3>${esc(g)}</h3>${L.map(([k, t, d]) => `<button type="button" class="rpLn" data-k="${k}"><b>${esc(t)}</b>${N[k] ? `<i${k === 'am' || k === 'na' ? ' class="todo"' : ''}>${T[k](N[k])}</i>` : ''}<span>${esc(d)}</span></button>`).join('')}</div>`).join('');
   rpFindDraw(cs, vs);
 }
 // the search on the home page: clients and vendors by name, then entries and receipts of any date
@@ -6795,10 +6882,10 @@ $('#waExcel').addEventListener('click', () => {
     saveXlsx(wb, exportName(waCode, eFrom, eTo, 'Payouts') + '.xlsx');
     return;
   }
-  const v = vendorBy(waCode);
+  const L = data.filter(r => r.vendor === waCode && isOpen(r)).sort(rpCmp);
   const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, sheetFor(data.filter(r => r.vendor === waCode && isOpen(r)).sort(rpCmp), true), 'Pending');
-  saveXlsx(wb, `Pending Work - ${exClean(vendorLabel(waCode))} - ${ymdToDmy(todayISO())}.xlsx`);
+  XLSX.utils.book_append_sheet(wb, sheetFor(L, true), 'Pending');
+  saveXlsx(wb, `Pending Work - ${exNames(L.map(r => r.client), 'clients') || 'No client'} - ${exClean(vendorLabel(waCode))} - ${ymdToDmy(todayISO())}.xlsx`);
 });
 
 // ---------- Client statement (simple, customer-statement style) ----------
@@ -7478,6 +7565,63 @@ $('#crPdf').addEventListener('click', () => {
     head: ['Client', 'Currency', 'Opening', '+ Paid out', '+ Commission', '- Received', 'Closing', 'Paid out Rs.', 'Avg rate', 'Payments', 'Receipts'],
     body: [...crLast.map((x, i) => arr(x, i && crLast[i - 1].c === x.c ? '' : x.c)), ...T.map((t, i) => arr(t, i ? '' : 'TOTAL'))] });
 });
+// ---------- Reports → Day-wise: one client (a main client with all its sub-clients), one line for each day with entries. The figures are those of the client ledger ----------
+let dwLast = null; const dwOpen = new Set(); // the days whose entries are shown
+function dwDates() {
+  settings.dwPeriod ||= 'month'; const q = settings.dwPeriod;
+  if (q === 'fy') [$('#dwFrom').value, $('#dwTo').value] = [ymdOf(fyStart(new Date())), todayISO()];
+  else if (q !== 'custom') [$('#dwFrom').value, $('#dwTo').value] = periodDates(q);
+  $('#dwPer').value = q; document.querySelectorAll('.dwDate').forEach(l => { l.style.display = q === 'custom' ? '' : 'none'; });
+  const f = $('#dwFrom').value, t = $('#dwTo').value; $('#dwPerTxt').textContent = q === 'custom' ? '' : !f && !t ? 'all dates' : f === t ? ymdToDmy(f) : `${ymdToDmy(f)} – ${ymdToDmy(t)}`;
+  return [f, t];
+}
+const DW_ADD = ['np', 'nr', 'nb', 'ng', 'pay', 'comm', 'recd'];
+// K = '' for ₹ (everything), else one currency: only what was paid or received in it, each at its own rate
+function dwData(c, from, to, K) {
+  const G = clientLedger(c, from, to, K), D = new Map(), z = (day, open) => ({ day, open, close: open, np: 0, nr: 0, nb: 0, ng: 0, pay: 0, comm: 0, recd: 0, L: [] });
+  const T = z('', K ? G.openQ : G.open); let bal = T.open, other = 0;
+  G.lines.forEach(l => {
+    const dr = K ? l.dq : l.dr, cr = K ? l.cq : l.cr; if (!dr && !cr) { if (K && !l.sub && (l.dr || l.cr)) other++; return; }
+    if (!D.has(l.day)) D.set(l.day, z(l.day, r2(bal))); const o = D.get(l.day), v = dr - cr, k = l.sub ? 'comm' : l.rev || (dr && !l.back) ? 'pay' : 'recd'; // a return is taken off what was paid out, money paid back off what was received
+    o[k] += k === 'recd' ? -v : v; if (!l.sub) o[l.rev ? 'nb' : l.back ? 'ng' : k === 'pay' ? 'np' : 'nr']++;
+    bal += v; o.close = r2(bal); o.L.push({ part: l.part, ref: l.ref, sub: l.sub, chq: l.chq, k, v: k === 'recd' ? -v : v });
+  });
+  const L = [...D.values()]; L.forEach(o => ['pay', 'comm', 'recd'].forEach(k => { o[k] = r2(o[k]); })); DW_ADD.forEach(k => { T[k] = r2(L.reduce((s, o) => s + o[k], 0)); }); T.close = r2(bal);
+  return { L, T, other, wait: money.filter(m => m.kind === 'in' && !verified(m) && m.party === c && (!from || m.on >= from) && (!to || m.on <= to)).length };
+}
+const dwNote = o => [o.np && `${o.np} payment${o.np === 1 ? '' : 's'}`, o.nb && `${o.nb} returned`, o.nr && `${o.nr} receipt${o.nr === 1 ? '' : 's'}`, o.ng && `${o.ng} paid back`].filter(Boolean).join(', ');
+const dwN = o => o.np + o.nb + o.nr + o.ng, dwCnt = T => `Total entries: ${dwN(T)}${dwN(T) ? ` (${dwNote(T)})` : ''}`;
+function renderDayWise() {
+  const cs = csClients(), want = $('#dwClient').value || settings.dwClient || settings.csLast || cs[0] || '', [from, to] = dwDates();
+  $('#dwClient').innerHTML = cs.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('') || '<option value="">Add clients in Settings first</option>';
+  const c = $('#dwClient').value = cs.includes(want) ? want : (cs[0] || ''), sub = subFill('#dwSub', c, true, settings.dwSub?.[c] || '');
+  if (!c) { dwLast = null; $('#dwCur').style.display = 'none'; $('#dwCount').textContent = ''; $('#dwOut').innerHTML = '<div class="empty" style="display:block">Choose a client.</div>'; return; }
+  // the currency: a "Deals only in CAD" client never in ₹; else as chosen here, at first as in the client's statement
+  const only = coOf(c), curs = only ? [] : clientCurList(c), pick = settings.dwCur?.[c] ?? stCoK(c), K = only || (curs.includes(pick) ? pick : ''), C = K || '₹';
+  $('#dwCur').innerHTML = `<option value="">₹ (all)</option>${curs.map(k => `<option value="${esc(k)}">${esc(k)}</option>`).join('')}`; $('#dwCur').value = K; $('#dwCur').style.display = curs.length ? '' : 'none';
+  const D = dwLast = { ...subScope(c, sub, () => dwData(c, from, to, K)), c, sub, from, to, K }, T = D.T;
+  const n = v => v ? (v < 0 ? `<span class="ivNeg">−${ivMoney(-v)}</span>` : ivMoney(v)) : '', b = v => Math.abs(v) < 0.005 ? 'Settled' : `${ivMoney(Math.abs(v))} <span class="note">${v > 0 ? 'Due' : 'Advance'}</span>`;
+  const cells = o => `<td class="num">${b(o.open)}</td><td>${dwNote(o)}</td><td class="num">${n(o.pay)}</td><td class="num">${n(o.comm)}</td><td class="num">${n(o.recd)}</td><td class="num"><b>${b(o.close)}</b></td>`;
+  const wait = [D.wait && `${D.wait} receipt${D.wait === 1 ? '' : 's'} to verify, not counted yet.`, D.other && `${cpN(D.other)} in another currency, not in this ${K} list.`].filter(Boolean).join(' ');
+  $('#dwCount').textContent = D.L.length ? `${dwCnt(T)} · ${D.L.length} day${D.L.length === 1 ? '' : 's'}` : '';
+  $('#dwOut').innerHTML = (D.L.length ? `<table><thead><tr><th>Date</th><th class="num">Opening ${esc(C)}</th><th>Entries</th><th class="num">+ Paid out ${esc(C)}</th><th class="num">+ Commission ${esc(C)}</th><th class="num">− Received ${esc(C)}</th><th class="num">Closing ${esc(C)}</th></tr></thead>
+    <tbody>${D.L.map(o => { const on = dwOpen.has(o.day); return `<tr class="dwDay" data-day="${o.day}" style="cursor:pointer" title="Click to ${on ? 'hide' : 'see'} the entries of this day"><td style="white-space:nowrap"><button type="button" class="dwX" aria-expanded="${on}" aria-label="Entries of ${ymdToDmy(o.day)}">${on ? '▾' : '▸'}</button> ${dowTag(o.day)}${ymdToDmy(o.day)}</td>${cells(o)}</tr>${!on ? '' : o.L.map(l => `<tr class="${l.chq ? 'chq' : 'dwIn'}"><td></td><td colspan="2"${l.sub ? ' style="padding-left:22px"' : ''}>${esc(l.part)}${l.ref && !l.part.includes(l.ref) ? ` <span class="note mono">${esc(l.ref)}</span>` : ''}</td>${['pay', 'comm', 'recd'].map(k => `<td class="num">${l.k === k ? n(r2(l.v)) : ''}</td>`).join('')}<td></td></tr>`).join('')}`; }).join('')}</tbody>
+    <tfoot><tr class="total"><td>Total</td>${cells(T)}</tr></tfoot></table>` : `<div class="empty" style="display:block">No entries of ${esc(subName(c, sub))} in this period. Balance: ${b(T.close).replace(/<[^>]+>/g, '')}${Math.abs(T.close) < 0.005 ? '' : ' (' + esc(C) + ')'}.</div>`) + (wait ? `<div class="note" style="padding:8px">${esc(wait)}</div>` : '');
+  pageFit();
+}
+function dwSpec() {
+  const D = dwLast, who = subName(D.c, D.sub), C = D.K || 'Rs.', n = v => v ? pdfNum(v) : '', w = v => Math.abs(v) < 0.005 ? 'Settled' : v > 0 ? 'Due' : 'Advance', days = D.L.map(o => o.day), from = D.from || days[0], to = D.to || todayISO();
+  const row = (o, name) => [name, pdfNum(Math.abs(o.open)), w(o.open), dwNote(o), n(o.pay), n(o.comm), n(o.recd), pdfNum(Math.abs(o.close)), w(o.close)];
+  return { title: 'Day-wise report', client: who, from, to, sub: `${dwCnt(D.T)} · Amounts in ${C}`, file: exportName(who, from, to, `Day-wise Report${D.K ? ' ' + D.K : ''}`), right: [1, 4, 5, 6, 7],
+    head: ['Date', `Opening ${C}`, '', 'Entries', `+ Paid out ${C}`, `+ Commission ${C}`, `- Received ${C}`, `Closing ${C}`, ''], body: D.L.map(o => row(o, ymdToDmy(o.day))), foot: row(D.T, 'Total') };
+}
+['pdf', 'xlsx', 'csv'].forEach(k => $(`#dw${k[0].toUpperCase()}${k.slice(1)}`).addEventListener('click', () => dwLast?.L.length ? exportAs(k, dwSpec()) : toast('Nothing to export')));
+$('#dwClient').addEventListener('change', e => { settings.dwClient = e.target.value; dwOpen.clear(); save(); renderDayWise(); });
+$('#dwSub').addEventListener('change', e => { (settings.dwSub ||= {})[$('#dwClient').value] = e.target.value; save(); renderDayWise(); });
+$('#dwCur').addEventListener('change', e => { (settings.dwCur ||= {})[$('#dwClient').value] = e.target.value; save(); renderDayWise(); });
+$('#dwPer').addEventListener('change', e => { settings.dwPeriod = e.target.value; save(); renderDayWise(); });
+['#dwFrom', '#dwTo'].forEach(s => $(s).addEventListener('change', () => { settings.dwPeriod = 'custom'; save(); renderDayWise(); }));
+$('#dwOut').addEventListener('click', e => { const d = e.target.closest('.dwDay')?.dataset.day; if (!d) return; if (!dwOpen.delete(d)) dwOpen.add(d); renderDayWise(); $(`#dwOut [data-day="${d}"] .dwX`)?.focus({ preventScroll: true }); });
 // ---------- Reports → Bank report: your banks, the money given to vendors and their commission, for one period ----------
 let bkrLast = null;
 function bkrDates() {
@@ -8230,6 +8374,10 @@ function clientOf(list, picked) { if (picked) return picked; const u = [...new S
 const periodTxt = (from, to) => `${from ? ymdToDmy(from) : 'start'} to ${ymdToDmy(to || todayISO())}`;
 // every exported file: "Report name - Client or vendor - Start date to End date" (one day = one date)
 function exClean(s) { return String(s || '').replace(/^(.+?)\s+[–—]\s+\1$/i, '$1').replace(/\s+[–—]\s+/g, ' ').replace(/•/g, '').replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '-').replace(/\s+/g, ' ').trim().replace(/[. ]+$/, ''); }
+// names for a file name: up to 3 are written out, more are counted ("5 clients")
+function exNames(L, many) { const u = [...new Set(L.filter(Boolean).map(exClean))].sort(); return u.length > 3 ? `${u.length} ${many}` : u.join(' + '); }
+// your own copy: client and vendor; a client copy never names the vendor, a vendor copy never names the client
+const exBoth = (copy, client, vend, vendors) => copy === 'vendor' ? vendorLabel(vend) : copy === 'client' ? client : [client, vend ? vendorLabel(vend) : exNames(vendors, 'vendors') || 'Not assigned'].map(exClean).join(' - ');
 function exportName(client, from, to, what) { const t = to || todayISO(), d = !from ? `up to ${ymdToDmy(t)}` : from === t ? ymdToDmy(t) : `${ymdToDmy(from)} to ${ymdToDmy(t)}`; return [exClean(what), exClean(client) || 'All clients', d].filter(Boolean).join(' - '); }
 // ---------- the folder for exported files: sorted into Clients / Vendors / Internal (Chrome and Edge on a computer) ----------
 const EX_INT = 'Internal (do not send)', xlBlob = b => new Blob([b], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
@@ -8413,7 +8561,7 @@ function registerSpec(copy = copyOf('#copyFor')) {
     const S = k => L.reduce((s, e) => s + (e[k] || 0), 0);
     const amt = copy === 'vendor' ? 'vAmount' : 'amount'; // a vendor sees the rupees at their own rate, never the client's
     const client = clientOf(L.map(e => e.r.client), $('#fClient').value), per = apDates(), rc = byRecv() && per.some(Boolean), [from, to] = spanOf(L.map(e => rc ? receivedDay(e.r) : e.day));
-    return applyCopy({ title: 'Accounts Payable', client, from, to, sub: [regFilterText(copy) || 'All', `${eCount(L)} payments`].join(' · '), file: exportName(copy === 'vendor' ? vendorLabel(vend) : client, from, to, 'Accounts Payable'), right: [7, 8, 9, 10, 11, 12],
+    return applyCopy({ title: 'Accounts Payable', client, from, to, sub: [regFilterText(copy) || 'All', `${eCount(L)} payments`].join(' · '), file: exportName(exBoth(copy, client, vend, L.map(payerTxt)), from, to, 'Accounts Payable'), right: [7, 8, 9, 10, 11, 12],
       head: ['Work completed on', 'Client', 'Order', 'Name', 'Account / UPI', 'Vendor', 'Type', 'Amount Rs.', 'Rate', 'In currency', 'Comm earned', 'Comm payable', 'Margin', 'Company', 'UTR'],
       body: L.map(e => { const r = e.r; return [fmtDate(new Date(e.ev.on)), r.client, r.orderNumber || '', r.name, payModeOf(r) === 'bank' ? r.accountNumber : payText(r), payerTxt(e),
         (e.rev ? 'Returned (-)' : e.part ? 'Part' : 'Full'), pdfNum(e[amt]), e.rate ? fmtNum(e.rate) : '', e.cur && e.rate ? `${e.cur} ${pdfNum(e.cad)}` : '',
@@ -8426,7 +8574,7 @@ function registerSpec(copy = copyOf('#copyFor')) {
   const amtOf = r => copy === 'vendor' ? toVendor(r, left(r)) : left(r), fullOf = r => copy === 'vendor' ? toVendor(r, r.amount) : r.amount;
   const cur = {}; rows.forEach(r => { if (isFxEntry(r)) cur[r.cur] = (cur[r.cur] || 0) + toCur(left(r), +r.fxRate); });
   const client = clientOf(rows.map(r => r.client), $('#fClient').value), [from, to] = spanOf(rows.map(r => r.workReceivedOn));
-  return applyCopy({ title: 'Day Book', client, from, to, sub: [regFilterText(copy) || 'All open work', `${rows.length} entr${rows.length === 1 ? 'y' : 'ies'}`].join(' · '), file: exportName(copy === 'vendor' ? vendorLabel(vend) : client, from, to, 'Day Book'), right: [7, 8, 9],
+  return applyCopy({ title: 'Day Book', client, from, to, sub: [regFilterText(copy) || 'All open work', `${rows.length} entr${rows.length === 1 ? 'y' : 'ies'}`].join(' · '), file: exportName(exBoth(copy, client, vend, rows.map(r => vendorLabel(r.vendor))), from, to, 'Day Book'), right: [7, 8, 9],
     head: ['Client', 'Order', 'S.No', 'Received', 'Name', 'Account / UPI', 'IFSC', 'Amount Rs.', 'Rate', 'In currency', 'Vendor', 'Status', 'Priority'],
     body: rows.map(r => [r.client, r.orderNumber || '', r.sno || '', r.workReceivedOn, r.name, payModeOf(r) === 'bank' ? r.accountNumber : payText(r), r.ifsc || '',
       pdfNum(amtOf(r)) + (left(r) !== r.amount ? ` (of ${pdfNum(fullOf(r))})` : ''), isFxEntry(r) ? fmtNum(+r.fxRate) : '', isFxEntry(r) ? `${r.cur} ${pdfNum(toCur(left(r), +r.fxRate))}` : '',
@@ -8765,7 +8913,7 @@ function clientLedger(c, from, to, want) {
       lines.push({ on: e.ev.on, day: e.day, part: `Payout${e.part ? ' (part)' : ''} – ${r.name}${ord} ${who}${rt}`, ref: e.ev.ref || (e.noUtr ? 'No UTR' : ''), dr: e.amount, cr: 0, dq: q(e, e.cad), cq: 0, ce: e.cComm, cp: e.vComm, fx: e.fx, ord: r.orderNumber || '' });
       if (e.cComm) lines.push({ ord: r.orderNumber || '', on: e.ev.on, day: e.day, part: `Commission on above`, ref: '', dr: e.cComm, cr: 0, dq: q(e, e.cadComm), cq: 0, sub: true });
     } else {
-      lines.push({ on: e.ev.on, day: e.day, part: `Returned from bank – reversal of ${r.name}${ord}${e.ev.note ? ' (' + e.ev.note + ')' : ''}`, ref: '', dr: 0, cr: -e.amount, dq: 0, cq: q(e, -e.cad), ce: e.cComm, cp: e.vComm, fx: e.fx, ord: r.orderNumber || '' });
+      lines.push({ rev: true, on: e.ev.on, day: e.day, part: `Returned from bank – reversal of ${r.name}${ord}${e.ev.note ? ' (' + e.ev.note + ')' : ''}`, ref: '', dr: 0, cr: -e.amount, dq: 0, cq: q(e, -e.cad), ce: e.cComm, cp: e.vComm, fx: e.fx, ord: r.orderNumber || '' });
       if (e.cComm) lines.push({ ord: r.orderNumber || '', on: e.ev.on, day: e.day, part: `Commission reversed`, ref: '', dr: 0, cr: -e.cComm, dq: 0, cq: q(e, -e.cadComm), sub: true });
     }
   });

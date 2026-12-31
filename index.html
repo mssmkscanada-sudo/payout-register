@@ -6750,10 +6750,10 @@ function rdHtml(from, to) {
   return part('c', C, 'Clients', x => x, [['cs:c', 'Statement'], ['dw', 'Day-wise']]) + part('v', V, 'Vendors', vendorLabel, [['cs:v', 'Statement']], rdNoVen(from, to))
     || `<div class="tablewrap"><div class="empty" style="display:block">No work, payments or receipts of any client or vendor – ${when}.</div></div>`;
 }
-// entries of those dates where the vendor was missed, beside the vendors: not the ones you pay yourself, nor paid ones that say who paid (your bank or company, another client)
+// entries of those dates where the vendor was missed, beside the vendors: not the ones you pay yourself, nor paid ones that say who paid (your bank account, another client). The company alone does not say it: that box is filled in by itself
 function rdNoVen(from, to) {
   const inP = d => !!d && (!from || d >= from) && (!to || d <= to);
-  return data.filter(r => !r.vendor && !r.byMe && !['cancelled', 'xfer'].includes(statusOf(r)) && (inP(receivedDay(r)) || payEvents(r).some(ev => inP(dayKey(ev.on)))) && !payEvents(r).some(ev => ev.vendor || ev.bank || ev.company || ev.byClient))
+  return data.filter(r => !r.vendor && !r.byMe && !['cancelled', 'xfer'].includes(statusOf(r)) && (inP(receivedDay(r)) || payEvents(r).some(ev => inP(dayKey(ev.on)))) && (isOpen(r) || !payEvents(r).some(ev => ev.vendor || ev.bank || ev.byClient)))
     .sort((a, b) => String(a.client || '').localeCompare(String(b.client || '')) || ordCmp(a.orderNumber, b.orderNumber));
 }
 function rdNoCard(r) {

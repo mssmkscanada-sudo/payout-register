@@ -6741,24 +6741,26 @@ const rdAmt = a => { const s = Object.entries(a).filter(([, v]) => Math.abs(v) >
 function rdHtml(from, to) {
   const { C, V } = withAcMemo(() => rdData(from, to)), when = !from && !to ? 'all dates' : from === to ? ymdToDmy(from) : `${from ? ymdToDmy(from) : 'Start'} – ${to ? ymdToDmy(to) : 'today'}`;
   const part = (k, S, title, nm, btns, X = []) => { // X: entries with no vendor, before the vendors
-    const L = Object.keys(S).map(x => [x, nm(x)]).sort((a, b) => a[1].localeCompare(b[1])); if (!L.length && !X.length) return '';
+    const L = Object.keys(S).map(x => [x, nm(x)]).sort((a, b) => a[1].localeCompare(b[1])); if (!L.length && !X.length && !X.me) return '';
     const T = {}; L.forEach(([x]) => Object.entries(S[x]).forEach(([f, o]) => { const t = T[f] ||= { n: 0, a: {} }; t.n += o.n; Object.entries(o.a).forEach(([cur, v]) => { t.a[cur] = (t.a[cur] || 0) + v; }); }));
     const cnt = (f, o) => f === 'comm' ? '' : ` (${o.n})`;
-    return `<h3>${title} (${L.length})${X.length ? ` + <span class="rdNo">${cpN(X.length)} with no vendor</span>` : ''} · ${when}</h3><div class="note rdTot">${RD_L[k].filter(([f]) => T[f]).map(([f, t]) => `${t}${cnt(f, T[f])}: <b>${esc(rdAmt(T[f].a))}</b>`).join(' · ')}</div>
+    return `<h3>${title} (${L.length})${X.length ? ` + <span class="rdNo">${cpN(X.length)} with no vendor</span>` : ''}${X.me ? ` + ${cpN(X.me)} paid by Me or another client` : ''} · ${when}</h3><div class="note rdTot">${RD_L[k].filter(([f]) => T[f]).map(([f, t]) => `${t}${cnt(f, T[f])}: <b>${esc(rdAmt(T[f].a))}</b>`).join(' · ')}</div>
       <div class="rdCols">${X.map(rdNoCard).join('')}${L.map(([x, l]) => `<div class="rdCard ${k}" data-s="${k}" data-w="${esc(x)}"><button type="button" class="rdName" data-k="cs:${k}" title="Open the statement for these dates">${esc(l)}</button><dl>${RD_L[k].filter(([f]) => S[x][f]).map(([f, t]) => `<dt${f === 'wait' ? ' class="todo"' : ''}>${t}${cnt(f, S[x][f])}</dt><dd${f === 'wait' ? ' class="todo"' : ''}>${esc(rdAmt(S[x][f].a))}</dd>`).join('')}</dl><div class="rdBtns">${btns.map(([b, t]) => `<button type="button" data-k="${b}">${t}</button>`).join('')}</div></div>`).join('')}</div>`;
   };
   return part('c', C, 'Clients', x => x, [['cs:c', 'Statement'], ['dw', 'Day-wise']]) + part('v', V, 'Vendors', vendorLabel, [['cs:v', 'Statement']], rdNoVen(from, to))
     || `<div class="tablewrap"><div class="empty" style="display:block">No work, payments or receipts of any client or vendor – ${when}.</div></div>`;
 }
-// entries of those dates where the vendor was missed, beside the vendors: not the ones you pay yourself, nor paid ones that say who paid (your bank account, another client). The company alone does not say it: that box is filled in by itself
+// entries of those dates with no vendor, beside the vendors. The company and your bank account do not say that you meant to pay it yourself: both boxes are filled in by themselves.
+// Only "Me" in Daily Entry, or another client as the payer, is always chosen by hand: those are counted in one line (me), not shown as missed
 function rdNoVen(from, to) {
-  const inP = d => !!d && (!from || d >= from) && (!to || d <= to);
-  return data.filter(r => !r.vendor && !r.byMe && !['cancelled', 'xfer'].includes(statusOf(r)) && (inP(receivedDay(r)) || payEvents(r).some(ev => inP(dayKey(ev.on)))) && (isOpen(r) || !payEvents(r).some(ev => ev.vendor || ev.bank || ev.byClient)))
+  const inP = d => !!d && (!from || d >= from) && (!to || d <= to), evs = r => payEvents(r);
+  const L = data.filter(r => !r.vendor && !['cancelled', 'xfer'].includes(statusOf(r)) && (inP(receivedDay(r)) || evs(r).some(ev => inP(dayKey(ev.on)))) && (isOpen(r) || !evs(r).some(ev => ev.vendor)))
     .sort((a, b) => String(a.client || '').localeCompare(String(b.client || '')) || ordCmp(a.orderNumber, b.orderNumber));
+  const mine = r => r.byMe || (!isOpen(r) && evs(r).some(ev => ev.byClient)), X = L.filter(r => !mine(r)); X.me = L.length - X.length; return X;
 }
 function rdNoCard(r) {
   const line = (t, v) => v ? `<dt>${t}</dt><dd>${v}</dd>` : '', q = coEnQ(r), S = STATUS[statusOf(r)];
-  return `<div class="rdCard no" data-e="${esc(r.id)}"><button type="button" class="rdName" title="Choose the vendor of this entry">${r.orderNumber ? esc(r.orderNumber) + ' · ' : ''}${esc(r.name || 'Entry')}</button><dl><dt>Vendor</dt><dd class="todo">No vendor</dd>${line('No. in the file', r.fileOrder && r.fileOrder !== r.orderNumber ? esc(r.fileOrder) : '')}${line('Client', esc(r.client || 'No client'))}${line('Amount', esc(q == null ? fmtINR(r.amount) : fmtQ(coOf(r.client), q)))}${line('Status', `<span class="pill ${S.cls}">${S.label}</span>`)}</dl><div class="rdBtns"><button type="button">${isOpen(r) ? 'Choose vendor' : 'Open entry'}</button></div></div>`;
+  return `<div class="rdCard no" data-e="${esc(r.id)}"><button type="button" class="rdName" title="Choose the vendor of this entry">${r.orderNumber ? esc(r.orderNumber) + ' · ' : ''}${esc(r.name || 'Entry')}</button><dl><dt>Vendor</dt><dd class="todo">No vendor</dd>${line('No. in the file', r.fileOrder && r.fileOrder !== r.orderNumber ? esc(r.fileOrder) : '')}${line('Client', esc(r.client || 'No client'))}${line('Amount', esc(q == null ? fmtINR(r.amount) : fmtQ(coOf(r.client), q)))}${line('Paid from', esc([...new Set(payEvents(r).map(ev => bkName(ev.bank)).filter(Boolean))].join(', ')))}${line('Status', `<span class="pill ${S.cls}">${S.label}</span>`)}</dl><div class="rdBtns"><button type="button">${isOpen(r) ? 'Choose vendor' : 'Open entry'}</button></div></div>`;
 }
 $('#rpDay').addEventListener('click', e => {
   const id = e.target.closest('.rdCard.no')?.dataset.e, r = id && data.find(x => x.id === id);

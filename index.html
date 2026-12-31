@@ -353,7 +353,7 @@
   .rpLn { display: grid; grid-template-columns: 1fr auto; gap: 1px 10px; width: 100%; padding: 12px 16px; text-align: left; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: none; } .rpLn:hover { background: #f4f7fd; } .rpLn:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; } .rpLn b { color: var(--accent); font-size: 15px; } .rpLn i { font-style: normal; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; } .rpLn i.todo { color: var(--warn); } .rpLn span { grid-column: 1 / 3; color: var(--muted); font-size: 13px; }
   /* the cards of the clients and vendors with work, payments or receipts on the dates chosen */
   #rpDay h3 { margin: 4px 0 2px; font-size: 15px; } #rpDay h3 ~ h3 { margin-top: 16px; } #rpDay .rdTot { margin: 0 0 8px; } #rpDay { margin-bottom: 18px; } .rdCols { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(270px, 100%), 1fr)); gap: 12px; }
-  .rdCard { background: var(--card); border: 1px solid var(--line); border-top: 3px solid var(--accent); border-radius: 8px; padding: 10px 14px 12px; cursor: pointer; display: flex; flex-direction: column; } .rdCard.v { border-top-color: var(--ok); } .rdCard.e { border-top-color: var(--line); } .rdCard:hover { background: #f4f7fd; } .rdCard:focus-within { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .rdCard { background: var(--card); border: 1px solid var(--line); border-top: 3px solid var(--accent); border-radius: 8px; padding: 10px 14px 12px; cursor: pointer; display: flex; flex-direction: column; } .rdCard.v { border-top-color: var(--ok); } .rdCard.no { border-top-color: var(--warn); } .rdNo { color: var(--warn); } .rdCard:hover { background: #f4f7fd; } .rdCard:focus-within { outline: 2px solid var(--accent); outline-offset: 1px; }
   .rdCard .rdName { border: 0; background: none; padding: 0 0 6px; text-align: left; font-size: 15px; font-weight: 700; color: var(--accent); overflow-wrap: anywhere; } .rdCard .rdName:focus-visible { outline: none; }
   .rdCard dl { margin: 0 0 10px; display: grid; grid-template-columns: auto 1fr; gap: 3px 10px; font-size: 13.5px; } .rdCard dt { color: var(--muted); } .rdCard dd { margin: 0; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; } .rdCard .todo { color: var(--warn); } .rdCard .rdBtns { margin-top: auto; display: flex; gap: 6px; } .rdCard .rdBtns button { padding: 3px 10px; font-size: 12px; }
   #rpFind h3 { margin: 16px 0 6px; font-size: 15px; } #rpFind td button { padding: 3px 10px; font-size: 12px; }
@@ -961,7 +961,7 @@
     </div>
     <div hidden><button type="button" id="rpBack" title="Back to the list of all reports">‹ All reports</button><select id="rpSw" title="Go to another report" aria-label="Report" autocomplete="off"></select></div>
     <div class="note helpBox" id="rpHelp" hidden>
-      <div data-h="home">Choose only the dates, with no client or vendor, and a card appears for each client and vendor with work, payments or receipts on those dates; click a card to open their statement for the same dates. Below them, each entry and receipt of those dates has its own card. For one day, click <b>Choose dates…</b> and pick it under From. Click a report to open it. The client, vendor or dates you choose here, or in any report, stay when you go to another report. The number beside a report is what is in it now. Search finds clients, vendors, entries and receipts of any date.</div>
+      <div data-h="home">Choose only the dates, with no client or vendor, and a card appears for each client and vendor with work, payments or receipts on those dates; click a card to open their statement for the same dates. An entry with no vendor has its own card beside the vendors; click it to choose the vendor. For one day, click <b>Choose dates…</b> and pick it under From. Click a report to open it. The client, vendor or dates you choose here, or in any report, stay when you go to another report. The number beside a report is what is in it now. Search finds clients, vendors, entries and receipts of any date.</div>
       <div data-h="cs" id="csHint"></div>
       <div data-h="si">Every statement recorded as sent, newest first. <b>Open</b> shows it again exactly as issued; <b>PDF</b> downloads it again.</div>
       <div data-h="rc">Choose a client and a month to reconcile their account: the balance at the start and end of the month, and every entry of that month in one place – work still to be paid, payments without a UTR, paid entries (Accounts Payable), receipts to verify and verified (Accounts Receivable), and money paid back. The buttons above the list show one part on its own; yellow ones still need work. PDF, Excel and CSV always hold the whole month. Click <b>Open</b> on a line to finish it, <b>Edit</b> to change it, or tick several lines and click <b>Edit ticked…</b>. INTERNAL – shows vendors and commission.</div>
@@ -6740,32 +6740,29 @@ const RD_L = { c: [['work', 'Work received'], ['pay', 'Paid out'], ['recd', 'Pay
 const rdAmt = a => { const s = Object.entries(a).filter(([, v]) => Math.abs(v) > 0.005).sort(([x], [y]) => (x !== 'INR') - (y !== 'INR') || x.localeCompare(y)).map(([k, v]) => (v < 0 ? '−' : '') + (k === 'INR' ? fmtINR(Math.abs(v)) : fmtQ(k, r2(v)))); return s.join(' + ') || fmtINR(0); };
 function rdHtml(from, to) {
   const { C, V } = withAcMemo(() => rdData(from, to)), when = !from && !to ? 'all dates' : from === to ? ymdToDmy(from) : `${from ? ymdToDmy(from) : 'Start'} – ${to ? ymdToDmy(to) : 'today'}`;
-  const part = (k, S, title, nm, btns) => {
-    const L = Object.keys(S).map(x => [x, nm(x)]).sort((a, b) => a[1].localeCompare(b[1])); if (!L.length) return '';
+  const part = (k, S, title, nm, btns, X = []) => { // X: entries with no vendor, before the vendors
+    const L = Object.keys(S).map(x => [x, nm(x)]).sort((a, b) => a[1].localeCompare(b[1])); if (!L.length && !X.length) return '';
     const T = {}; L.forEach(([x]) => Object.entries(S[x]).forEach(([f, o]) => { const t = T[f] ||= { n: 0, a: {} }; t.n += o.n; Object.entries(o.a).forEach(([cur, v]) => { t.a[cur] = (t.a[cur] || 0) + v; }); }));
     const cnt = (f, o) => f === 'comm' ? '' : ` (${o.n})`;
-    return `<h3>${title} (${L.length}) · ${when}</h3><div class="note rdTot">${RD_L[k].filter(([f]) => T[f]).map(([f, t]) => `${t}${cnt(f, T[f])}: <b>${esc(rdAmt(T[f].a))}</b>`).join(' · ')}</div>
-      <div class="rdCols">${L.map(([x, l]) => `<div class="rdCard ${k}" data-s="${k}" data-w="${esc(x)}"><button type="button" class="rdName" data-k="cs:${k}" title="Open the statement for these dates">${esc(l)}</button><dl>${RD_L[k].filter(([f]) => S[x][f]).map(([f, t]) => `<dt${f === 'wait' ? ' class="todo"' : ''}>${t}${cnt(f, S[x][f])}</dt><dd${f === 'wait' ? ' class="todo"' : ''}>${esc(rdAmt(S[x][f].a))}</dd>`).join('')}</dl><div class="rdBtns">${btns.map(([b, t]) => `<button type="button" data-k="${b}">${t}</button>`).join('')}</div></div>`).join('')}</div>`;
+    return `<h3>${title} (${L.length})${X.length ? ` + <span class="rdNo">${cpN(X.length)} with no vendor</span>` : ''} · ${when}</h3><div class="note rdTot">${RD_L[k].filter(([f]) => T[f]).map(([f, t]) => `${t}${cnt(f, T[f])}: <b>${esc(rdAmt(T[f].a))}</b>`).join(' · ')}</div>
+      <div class="rdCols">${X.map(rdNoCard).join('')}${L.map(([x, l]) => `<div class="rdCard ${k}" data-s="${k}" data-w="${esc(x)}"><button type="button" class="rdName" data-k="cs:${k}" title="Open the statement for these dates">${esc(l)}</button><dl>${RD_L[k].filter(([f]) => S[x][f]).map(([f, t]) => `<dt${f === 'wait' ? ' class="todo"' : ''}>${t}${cnt(f, S[x][f])}</dt><dd${f === 'wait' ? ' class="todo"' : ''}>${esc(rdAmt(S[x][f].a))}</dd>`).join('')}</dl><div class="rdBtns">${btns.map(([b, t]) => `<button type="button" data-k="${b}">${t}</button>`).join('')}</div></div>`).join('')}</div>`;
   };
-  return part('c', C, 'Clients', x => x, [['cs:c', 'Statement'], ['dw', 'Day-wise']]) + part('v', V, 'Vendors', vendorLabel, [['cs:v', 'Statement']]) + rdEntries(from, to, when)
+  return part('c', C, 'Clients', x => x, [['cs:c', 'Statement'], ['dw', 'Day-wise']]) + part('v', V, 'Vendors', vendorLabel, [['cs:v', 'Statement']], rdNoVen(from, to))
     || `<div class="tablewrap"><div class="empty" style="display:block">No work, payments or receipts of any client or vendor – ${when}.</div></div>`;
 }
-// each entry and receipt of those dates as its own card, of any status, also with no client or vendor yet
-let rdAll = '';
-function rdEntries(from, to, when) {
-  const inP = d => !!d && (!from || d >= from) && (!to || d <= to), MAX = 60, byNo = (a, b) => String(a).localeCompare(String(b), undefined, { numeric: true });
-  const E = data.filter(r => inP(receivedDay(r)) || (r.vendor && inP(dayKey(r.assignedOn || r.sentOn))) || (r.history || []).some(h => inP(dayKey(h.on)))).sort((a, b) => byNo(a.client || '', b.client || '') || byNo(a.orderNumber || '', b.orderNumber || ''));
-  const M = money.filter(m => m.kind === 'in' && inP(m.on)).sort((a, b) => byNo(a.party || '', b.party || '') || String(a.on).localeCompare(String(b.on)));
-  const line = (t, v) => v ? `<dt>${t}</dt><dd>${v}</dd>` : '', all = rdAll === from + '|' + to, amt = (v, q, c) => q == null ? fmtINR(v) : fmtQ(coOf(c), q);
-  const eCard = r => `<div class="rdCard e" data-e="${esc(r.id)}"><button type="button" class="rdName" title="Open this entry">${r.orderNumber ? esc(r.orderNumber) + ' · ' : ''}${esc(r.name || 'Entry')}</button><dl>${line('No. in the file', r.fileOrder && r.fileOrder !== r.orderNumber ? esc(r.fileOrder) : '')}${line('Amount', esc(amt(r.amount, coEnQ(r), r.client)))}${line('Client', r.client ? esc(r.client) : '<span class="todo">No client</span>')}${line('Vendor', r.vendor ? esc(vendorLabel(r.vendor)) : '–')}${line('Received on', ymdToDmy(receivedDay(r)))}${line('Status', `<span class="pill ${STATUS[statusOf(r)].cls}">${STATUS[statusOf(r)].label}</span>`)}</dl></div>`;
-  const mCard = m => `<div class="rdCard e" data-m="${esc(m.id)}"><button type="button" class="rdName" title="Open this receipt">${m.ref ? esc(m.ref) + ' · ' : ''}Receipt</button><dl>${line('Amount', esc(amt(m.amount, coRcQ(m), m.party)))}${line('Client', esc(m.party || ''))}${line('Received from', esc(m.payer || ''))}${line('Date', ymdToDmy(m.on))}${line('Status', verified(m) ? 'Verified' : '<span class="todo">To verify</span>')}</dl></div>`;
-  const sec = (L, t, f) => !L.length ? '' : `<h3>${t} (${L.length}) · ${when}</h3><div class="rdCols">${(all ? L : L.slice(0, MAX)).map(f).join('')}</div>${all || L.length <= MAX ? '' : `<button type="button" class="rdMore" style="margin-top:8px">Show all ${L.length}</button>`}`;
-  return sec(E, 'Entries', eCard) + sec(M, 'Receipts', mCard);
+// entries of those dates where the vendor was missed, beside the vendors: not the ones you pay yourself, nor paid ones that say who paid (your bank or company, another client)
+function rdNoVen(from, to) {
+  const inP = d => !!d && (!from || d >= from) && (!to || d <= to);
+  return data.filter(r => !r.vendor && !r.byMe && !['cancelled', 'xfer'].includes(statusOf(r)) && (inP(receivedDay(r)) || payEvents(r).some(ev => inP(dayKey(ev.on)))) && !payEvents(r).some(ev => ev.vendor || ev.bank || ev.company || ev.byClient))
+    .sort((a, b) => String(a.client || '').localeCompare(String(b.client || '')) || ordCmp(a.orderNumber, b.orderNumber));
+}
+function rdNoCard(r) {
+  const line = (t, v) => v ? `<dt>${t}</dt><dd>${v}</dd>` : '', q = coEnQ(r), S = STATUS[statusOf(r)];
+  return `<div class="rdCard no" data-e="${esc(r.id)}"><button type="button" class="rdName" title="Choose the vendor of this entry">${r.orderNumber ? esc(r.orderNumber) + ' · ' : ''}${esc(r.name || 'Entry')}</button><dl><dt>Vendor</dt><dd class="todo">No vendor</dd>${line('No. in the file', r.fileOrder && r.fileOrder !== r.orderNumber ? esc(r.fileOrder) : '')}${line('Client', esc(r.client || 'No client'))}${line('Amount', esc(q == null ? fmtINR(r.amount) : fmtQ(coOf(r.client), q)))}${line('Status', `<span class="pill ${S.cls}">${S.label}</span>`)}</dl><div class="rdBtns"><button type="button">${isOpen(r) ? 'Choose vendor' : 'Open entry'}</button></div></div>`;
 }
 $('#rpDay').addEventListener('click', e => {
-  if (e.target.closest('.rdMore')) { rdAll = rpDates().join('|'); return renderRpHome(); }
-  const x = e.target.closest('.rdCard.e')?.dataset;
-  if (x) { const r = x.e && data.find(y => y.id === x.e); if (r && !r.client) return openEditEntry(r); return rpToRec(r, x.m && money.find(y => y.id === x.m), true); }
+  const id = e.target.closest('.rdCard.no')?.dataset.e, r = id && data.find(x => x.id === id);
+  if (r) { if (!isOpen(r)) return openEditEntry(r); rpOpen('na'); naTicks.clear(); naTicks.add(r.id); renderNotAsg(); $('#naVendor').focus(); return; } // ticked, ready for the vendor
   const d = e.target.closest('.rdCard')?.dataset; if (!d) return; const k = e.target.closest('button')?.dataset.k || 'cs:' + d.s;
   rpCar[d.s] = d.w; rpCar.last = d.s; rdFrom = [d.s, d.w]; rpOpen(k);
 });
@@ -6797,9 +6794,9 @@ $('#rpFind').addEventListener('click', e => {
   rpToRec(d.e && data.find(x => x.id === d.e), d.m && money.find(x => x.id === d.m));
 });
 // an entry or a receipt, in the Reconcile month that holds it
-function rpToRec(r, m, card) {
+function rpToRec(r, m) {
   const day = r ? (isOpen(r) ? receivedDay(r) : dayKey(r.doneOn) || receivedDay(r)) : m?.on; if (!r && !m) return;
-  rpCar.c = r ? r.client : m.party; rpCar.last = 'c'; if (card) rdFrom = ['c', rpCar.c]; rcTab = 'all'; settings.rcMonth = String(day).slice(0, 7); const per = rpCar.per; rpCar.per = ''; rpOpen('rc'); rpCar.per = per; $('#rcMonth').value = settings.rcMonth; renderRecon();
+  rpCar.c = r ? r.client : m.party; rpCar.last = 'c'; rcTab = 'all'; settings.rcMonth = String(day).slice(0, 7); const per = rpCar.per; rpCar.per = ''; rpOpen('rc'); rpCar.per = per; $('#rcMonth').value = settings.rcMonth; renderRecon();
 }
 $('#rpWho').addEventListener('change', e => { const [, s, x] = e.target.value.match(/^([cv]):(.*)$/s) || []; Object.assign(rpCar, s ? { c: '', v: '', [s]: x, last: s } : { c: '', v: '', last: '' }); renderRpHome(); });
 $('#rpPer').addEventListener('change', e => { const q = e.target.value; if (q === 'custom') { if (rpCar.per !== 'custom') [rpCar.from, rpCar.to] = rpDates(); if (!rpCar.from) rpCar.from = rpCar.to = todayISO(); } rpCar.per = q; [rpCar.from, rpCar.to] = rpDates(); renderRpHome(); if (q === 'custom') $('#rpDFrom').focus(); });

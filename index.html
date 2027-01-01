@@ -1797,7 +1797,7 @@
     <div id="mnWho" role="group" aria-label="Received by" style="display:flex; gap:8px"><button type="button" data-w="bank" style="flex:1">Bank</button><button type="button" data-w="client" style="flex:1">Client</button><button type="button" data-w="vendor" style="flex:1">Vendor</button></div>
     <div id="mnByWrap" style="display:none"><label class="f" id="mnByLbl" for="mnBy"></label><select id="mnBy" style="width:100%"></select></div>
     <div id="mnToWrap" style="display:none"><label class="f" id="mnToLbl"></label><input id="mnToRate" type="number" step="0.0001" min="0" style="width:100%"></div>
-    <div id="mnVWrap" style="display:none"><label class="f">Commission to vendor for collecting</label><div class="cm" id="mnVcm"></div></div>
+    <div id="mnVWrap" style="display:none"><label class="f">Vendor commission % on this money</label><div class="cm" id="mnVcm"></div><div class="note" id="mnVown" style="margin-top:4px"></div></div>
   </div>
   <!-- foreign currency from a client: convert at a ₹ rate, or keep the currency and cut a commission in it -->
   <div id="mnHowWrap" style="display:none"><label class="f">How is it charged?</label>
@@ -1990,6 +1990,7 @@
       <div style="grid-column:1 / -1"><label class="f">Received by</label>
         <div id="neRcWho" role="group" aria-label="Received by" style="display:flex; gap:8px"><button type="button" data-w="bank" style="flex:1">Bank</button><button type="button" data-w="client" style="flex:1">Client</button><button type="button" data-w="vendor" style="flex:1">Vendor</button></div></div>
       <div id="neRcByWrap" style="grid-column:1 / -1; display:none"><label class="f" id="neRcByLbl" for="neRcBy"></label><select id="neRcBy" style="width:100%"></select></div>
+      <div id="neRcVWrap" style="grid-column:1 / -1; display:none"><label class="f">Vendor commission % on this money</label><div class="cm" id="neRcVcm"></div><div class="note" id="neRcVown" style="margin-top:4px"></div></div>
       <div id="neRcToWrap" style="grid-column:1 / -1; display:none"><label class="f" id="neRcToLbl" for="neRcToRate"></label><input id="neRcToRate" type="number" step="0.0001" min="0"></div>
       <div id="neRcBankWrap" style="grid-column:1 / -1"><label class="f">Received in bank</label><select id="neRcBank" class="bkSel" style="width:100%"></select><div class="bkInfo" id="neRcBankInfo"></div></div>
       <div class="note" id="neRcSum" style="grid-column:1 / -1"></div>
@@ -2037,6 +2038,7 @@
     <div style="grid-column:1 / -1"><label class="f">Received by</label>
       <div id="reWho" role="group" aria-label="Received by" style="display:flex; gap:8px"><button type="button" data-w="" style="flex:1">Keep</button><button type="button" data-w="bank" style="flex:1">Bank</button><button type="button" data-w="client" style="flex:1">Client</button><button type="button" data-w="vendor" style="flex:1">Vendor</button></div></div>
     <div id="reByWrap" style="grid-column:1 / -1; display:none"><label class="f" id="reByLbl" for="reBy"></label><select id="reBy" style="width:100%"></select></div>
+    <div id="reVWrap" style="grid-column:1 / -1; display:none"><label class="f">Vendor commission % on this money <span class="note">(blank = the last one used for this vendor; 0 = none)</span></label><div class="cm" id="reVcm"></div></div>
     <div id="reToWrap" style="grid-column:1 / -1; display:none"><label class="f" id="reToLbl" for="reToRate"></label><input id="reToRate" type="number" step="0.0001" min="0"></div>
     <div id="reBankWrap" style="grid-column:1 / -1; display:none"><label class="f">Received in bank <span class="note">(optional)</span></label><select id="reBank" class="bkSel" style="width:100%"></select><div class="bkInfo" id="reBankInfo"></div></div>
     <div><label class="f">Mode</label><select id="reMode"><option value="">Keep</option><option>E-Transfer</option><option>Wire</option><option>Cash</option><option>Cheque</option></select></div>
@@ -3805,7 +3807,7 @@ emBox.addEventListener('click', e => { const d = e.target.closest('[data-i]'); i
 
 // ---------- Daily Entry page (was Testing): one form, every part stays on the screen ----------
 // Pay = a pending Day Book entry (the note is its name); Receive = a receipt to verify. Practice: nothing is saved (settings.tsReal turns it off)
-const tsNew = () => ({ kind: '', c: '', isNew: false, on: todayISO(), md: '', mr: '', mAdd: false, cur: '', inInr: false, amt: '', rate: '', got: '', cc: '', cr: '', cInv: false, cv: null, cMore: false, v: null, note: '', more: false, add: false, find: '', miss: [] });
+const tsNew = () => ({ kind: '', c: '', isNew: false, on: todayISO(), md: '', mr: '', mAdd: false, cur: '', inInr: false, amt: '', rate: '', got: '', vc: null, cc: '', cr: '', cInv: false, cv: null, cMore: false, v: null, note: '', more: false, add: false, find: '', miss: [] });
 let ts = tsNew(), tsLast = null, tsKeepC = false; // tsLast: the last thing saved, for Undo; tsKeepC: keep the client for the next entry
 const TS_STEPS = ['kind', 'c', 'amt', 'mr', 'on', 'got', 'conv', 'v', 'note']; // who collected the converted amount is no longer asked (you)
 const tsRate = cur => +(cur === 'USDT' ? settings.lastUsdtRate : settings.fxRates?.[cur]) || '';
@@ -3880,7 +3882,7 @@ const TS_ME = '\u0001me'; // Which vendor will pay? → Me: you pay it yourself 
 const tsWho = v => v && v !== TS_ME ? vendorLabel(v) : 'Me';
 const tsVTxt = () => ts.v === TS_ME ? 'Paid by me' : ts.v ? vendorLabel(ts.v) : 'No vendor yet';
 const tsConvTxt = () => { const v = tsConv(); return v ? `${v.cur} ${fmtNum(v.amt)} (${convRate(v)})` : ''; };
-const tsSumTxt = () => [ts.kind === 'pay' ? 'Pay' : 'Receive', ts.c, ts.md && `Mode ${ts.md}${parseFloat(ts.mr) > 0 && ts.cur !== 'INR' ? ` @ ₹${cRateFmt(+ts.mr)}` : ''}`, ymdToDmy(ts.on), tsAmtTxt(), tsModePL() && plWord(tsModePL()), ts.got !== null && `Collected by ${tsWho(ts.got)}`, tsConv() && `Converted to ${tsConvTxt()}`, ts.kind === 'pay' && tsVTxt(), ts.note.trim()].filter(Boolean).join(' · ');
+const tsSumTxt = () => [ts.kind === 'pay' ? 'Pay' : 'Receive', ts.c, ts.md && `Mode ${ts.md}${parseFloat(ts.mr) > 0 && ts.cur !== 'INR' ? ` @ ₹${cRateFmt(+ts.mr)}` : ''}`, ymdToDmy(ts.on), tsAmtTxt(), tsModePL() && plWord(tsModePL()), ts.got !== null && `Collected by ${tsWho(ts.got)}${+tsVc()?.rate ? `, commission ${commText(tsVc())}` : ''}`, tsConv() && `Converted to ${tsConvTxt()}`, ts.kind === 'pay' && tsVTxt(), ts.note.trim()].filter(Boolean).join(' · ');
 function renderTs(force, next) {
   const pr = !settings.tsReal; $('#tsPr').checked = pr; $('#tsPrWrap').classList.toggle('on', pr); $('#tsPrTxt').textContent = pr ? 'on – nothing is saved' : 'off – entries are saved';
   if (!force && $('#tsBox').contains(document.activeElement) && document.activeElement.matches('input')) return; // typing: leave the box alone
@@ -3910,7 +3912,7 @@ function renderTs(force, next) {
   // 6 · who collected it, 7 · conversion currency and rate, 8 · vendor (Pay only)
   const addV = (k, what) => `${ts.addV === k ? `<div class="tsRow" style="margin-top:10px"><div style="max-width:130px"><label class="f" for="tsNewVc" style="margin-top:0">Code</label><input id="tsNewVc" autocomplete="off" placeholder="e.g. V12"></div><div><label class="f" for="tsNewVn" style="margin-top:0">${what} name</label><input id="tsNewVn" autocomplete="off"></div><button type="button" class="primary" data-a="addVOk" data-s="${k}" style="min-height:40px; align-self:end">Add</button></div>` : ''}`;
   const who = (k, on) => `<div class="tsBtns v">${B(k, '', 'Me', on === '' ? 'on' : 'new')}${settings.vendors.map(v => B(k, v.code, vendorLabel(v.code), v.code === on ? 'on' : '')).join('')}${B(k, '', '+ New collector', 'new', 'addV')}</div>${addV(k, 'Collector')}`;
-  const s5 = who('got', ts.got);
+  const s5 = who('got', ts.got) + (rec && ts.got ? `<label class="f" style="margin-top:12px">Commission % to ${esc(vendorLabel(ts.got))} on this money</label><div class="cm" id="tsVcm">${commInputs(tsVc())}</div><div class="note" id="tsVeq" aria-live="polite" style="margin-top:6px"></div>` : '');
   const all = [...new Set(['USDT', 'CAD', 'INR', ...curs().map(x => x.c)])].filter(c => c !== ts.cur), few = all.slice(0, 5), cs = ts.cMore ? all : ts.cc && !few.includes(ts.cc) ? [...few, ts.cc] : few, [cA, cB] = tsConvPair(), cHint = calcRateFor(cA, cB);
   const s6 = `<div class="tsBtns">${B('conv', '', 'No conversion', ts.cc ? 'new' : 'on')}${cs.map(c => B('conv', c, c, c === ts.cc ? 'on' : '')).join('')}${all.length > cs.length ? B('conv', '', 'Other…', 'new', 'cMore') : ''}</div>
     ${ts.cc ? `<div class="tsRow" style="margin-top:14px"><div><label class="f" for="tsCr" style="margin-top:0">Rate: 1 ${esc(cA)} = how many ${esc(cB)}? <button type="button" class="link" data-a="cFlip">type 1 ${esc(cB)} = ? ${esc(cA)} instead</button></label><input id="tsCr" class="big" type="number" inputmode="decimal" step="any" min="0" value="${esc(ts.cr)}" placeholder="${cHint ? 'about ' + esc(+cHint.toPrecision(5)) : 'rate'}"></div></div>
@@ -3932,6 +3934,8 @@ function tsSync() {
   const rows = [['Type', ts.kind && (pay ? 'Pay' : 'Receive')], ['Client', ts.c && ts.c + (ts.isNew ? ' (new)' : '')], ['Mode', ts.md && ts.md + (parseFloat(ts.mr) > 0 && ts.cur !== 'INR' ? ` @ ${cRateFmt(+ts.mr)}` : '')], ['Date', tsHas('on') && ymdToDmy(ts.on)], ['Amount', tsHas('amt') && (ts.cur === 'INR' ? tsAmtTxt() : `${ts.cur} ${fmtNum(x.q)}${x.none ? '' : ` × ${fmtNum(x.rt)}`}`)], [pay ? 'Total' : 'Total received', tsHas('amt') && tsTotal()], [mv < 0 ? 'Loss' : 'Profit', mv ? fmtINR(Math.abs(mv)) : ''],
     ['Collected by', ts.got !== null && tsWho(ts.got)], ['Total converted', tsConvTxt() || ts.cc],
     ['Vendor', pay && ts.v !== null && tsVTxt()], ['Note', ts.note.trim()]].filter(r => r[1]);
+  const vc = tsVc(), vAmt = vc && x ? commCalc(vc, x.inr) : 0, ve = $('#tsVeq'); if (vAmt) rows.splice(rows.findIndex(r => r[0] === 'Collected by') + 1, 0, ['Vendor commission', `${fmtINR(vAmt)}${vc.type === 'pct' ? ` (${+vc.rate}%)` : ''}`]);
+  if (ve) ve.textContent = [vAmt ? `${vendorLabel(ts.got)} earns ${fmtINR(vAmt)}.` : '', vOwnTxt(ts.got, ts.on)].filter(Boolean).join(' ');
   const open = tsOpen();
   let where = '';
   if (pay) where = 'Goes to the Day Book as pending. Add the bank details there later; when its status is Done it goes to Accounts Payable, the ledgers and reports.';
@@ -3951,20 +3955,24 @@ function tsFocusNext() {
   const f = !s ? $('#tsBox [data-a="save"]') : k === 'amt' ? (ts.cur !== 'INR' && parseFloat(ts.amt) > 0 ? $('#tsRt') : $('#tsAmt')) : k === 'conv' ? $('#tsCr') : k === 'mr' ? $('#tsMr') : s.querySelector('#tsNewC, #tsFind, #tsNote') || s.querySelector('button.on, button');
   (s || f)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); f?.focus({ preventScroll: true });
 }
+const tsVcGo = () => { const i = $('#tsVcm .cmRate'); if (i) { i.scrollIntoView({ block: 'center' }); i.focus({ preventScroll: true }); i.select(); } }; // a vendor received it: type their commission next
 // a new value was chosen: on to the first part still open
 function tsGo() { ts.more = ts.add = ts.mAdd = false; ts.addV = ''; ts.find = ''; renderTs(true, true); }
 function tsClient(c, isNew) { if (c !== ts.c) { ts.c = c; ts.cur = ''; tsSetCur(tsCurs()[0]); } ts.isNew = isNew; if (!ts.cur) tsSetCur(tsCurs()[0]); tsGo(); }
 // after saving: Pay / Receive and the date stay, the client too if asked
 function tsAfter() { const o = ts; ts = tsNew(); ts.kind = o.kind; ts.on = o.on; if (tsKeepC) Object.assign(ts, { c: o.c, isNew: o.isNew && !settings.clients.includes(o.c), cur: o.cur, rate: o.rate, inInr: o.inInr, md: o.md, mr: o.mr }); }
+const tsRcMode = () => { const L = t => t.toLowerCase().replace(/[^a-z]/g, ''); return ts.cur === 'USDT' ? 'USDT' : ['Wire', 'Cash', 'Cheque'].find(k => L(k) === L(ts.md)) || 'E-Transfer'; }; // a mode of the same name is the receipt's mode too
+// the commission of the vendor who received it: as typed (ts.vc), else the last one used for them
+const tsVc = () => ts.kind === 'in' && ts.got ? ts.vc || collRate('vendorCollRates', ts.got, tsRcMode()) || null : null;
 function tsReceipt() { // as the receipt window would save it: the client's and vendor's last commission, the bank of that currency
-  const x = tsAmt(), cur = ts.cur, L = t => t.toLowerCase().replace(/[^a-z]/g, ''), mode = cur === 'USDT' ? 'USDT' : ['Wire', 'Cash', 'Cheque'].find(k => L(k) === L(ts.md)) || 'E-Transfer', c = ts.c, // a mode of the same name is the receipt's mode too
+  const x = tsAmt(), cur = ts.cur, mode = tsRcMode(), c = ts.c,
     K = settings.rcHow?.[c]?.[cur], zero = { rate: 0, type: 'pct' };
   const m = { id: 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), kind: 'in', party: c, on: ts.on, amount: x.inr, mode, ref: '', note: ts.note.trim(), by: settings.me || '', at: new Date().toISOString(), unverified: true, source: 'Daily Entry' };
   if (cur === 'USDT') { m.usdt = x.q; m.usdtRate = x.rt; } else if (cur !== 'INR') { m.cur = cur; m.fxQty = x.q; m.fxRate = x.rt; }
   if (x.none && !x.co) m.noRate = x.rt; // the rate only values it in ₹; the note goes once another rate is entered
   const inCur = cur !== 'INR' && K && K.how !== 'rate' && +K.rate, cc = inCur ? zero : collRate('collRates', c, mode) || zero;
   m.collector = ts.got || ''; m.cRate = cc; m.cComm = commCalc(cc, m.amount); if (inCur) { m.cc = { rate: +K.rate, type: K.type || 'pct' }; ccApply(m); }
-  if (m.collector) { const vc = collRate('vendorCollRates', m.collector, mode) || zero; m.vRate = vc; m.vComm = commCalc(vc, m.amount); }
+  if (m.collector) vcPut(m, m.collector, tsVc());
   else if (mode !== 'Cash') { const bk = bkDefault(cur); if (bk) m.bank = bk; }
   cmPut(m, ts.md, cur, cur === 'INR' ? 0 : parseFloat(ts.mr));
   const v = tsConv(); if (v) m.conv = v; // written down only: balances and stock of currency do not use it
@@ -3985,7 +3993,7 @@ function tsSave() {
     if (ts.v === TS_ME) o.byMe = true; derive(o); if (ts.v && ts.v !== TS_ME) assignVendor([o], ts.v, todayISO());
     o.addedAt = new Date().toISOString(); o.addedBy = settings.me || ''; data.push(o); settings.lastSno = parseInt(o.sno);
     more = [o.orderNumber && `Order ${o.orderNumber}`, 'in the Day Book, pending – add the bank details there'].filter(Boolean).join(' · ');
-  } else { o = tsReceipt(); money.push(o); more = 'in the Day Book under Receipts to verify – Verify it there and it goes to Accounts Receivable'; }
+  } else { o = tsReceipt(); if (o.collector && ts.vc) vcKeep(o.collector, o.mode, ts.vc); money.push(o); more = 'in the Day Book under Receipts to verify – Verify it there and it goes to Accounts Receivable'; }
   acMemo = null; save();
   // only the settings this entry changed (order numbers, rates, a new client) go back with Undo
   // (one by one inside a group: this client's order number goes back even when another client's changed since)
@@ -4013,7 +4021,7 @@ $('#tsBox').addEventListener('click', e => {
     const have = settings.vendors.find(x => x.code.toLowerCase() === code.toLowerCase() || (name && x.name.toLowerCase() === name.toLowerCase()));
     if (!have) { settings.vendors.push({ code, name: name || code, phone: '' }); settings.vendors.sort((a, b) => a.code.localeCompare(b.code, undefined, { numeric: true })); save(); }
     toast(have ? `${vendorLabel(have.code)} is already there – chosen` : `${vendorLabel(code)} added – set their commission in Settings → Vendors`);
-    ts[s] = have ? have.code : code; ts.addV = ''; tsGo(); }
+    ts[s] = have ? have.code : code; ts.addV = ''; if (s === 'got') ts.vc = null; tsGo(); if (s === 'got') tsVcGo(); }
   else if (a === 'addOk') {
     const n = $('#tsNewC').value.trim(); if (!n) { $('#tsNewC').focus(); return toast('Type the client name'); }
     const have = settings.clients.find(c => c.toLowerCase() === mainOf(n).toLowerCase()); if (have) toast(`${have} is already a client – chosen`); tsClient(have || n, !have); }
@@ -4031,10 +4039,10 @@ $('#tsBox').addEventListener('click', e => {
   else if (s === 'md') { if (v !== ts.md) { ts.md = v; ts.mr = cmLast(v, ts.cur); } tsGo(); }
   else if (s === 'on') { ts.on = v; tsGo(); }
   else if (s === 'conv') { if (v !== ts.cc) tsSetConv(v); renderTs(true); (v ? $('#tsCr') : $('#tsBox [data-s="conv"].on'))?.focus({ preventScroll: true }); if (v) $('#tsCr').scrollIntoView({ block: 'center' }); }
-  else if (s === 'got' || s === 'cv' || s === 'v') { ts[s] = v; tsGo(); }
+  else if (s === 'got' || s === 'cv' || s === 'v') { if (s === 'got' && v !== ts.got) ts.vc = null; ts[s] = v; tsGo(); if (s === 'got') tsVcGo(); }
 });
 $('#tsBox').addEventListener('input', e => { const t = e.target;
-  if (t.id === 'tsAmt') ts.amt = t.value; else if (t.id === 'tsRt') ts.rate = t.value; else if (t.id === 'tsCr') ts.cr = t.value; else if (t.id === 'tsMr') ts.mr = t.value; else if (t.id === 'tsNote') ts.note = t.value;
+  if (t.closest('#tsVcm')) ts.vc = readComm($('#tsVcm')); else if (t.id === 'tsAmt') ts.amt = t.value; else if (t.id === 'tsRt') ts.rate = t.value; else if (t.id === 'tsCr') ts.cr = t.value; else if (t.id === 'tsMr') ts.mr = t.value; else if (t.id === 'tsNote') ts.note = t.value;
   else if (t.id === 'tsFind') { ts.find = t.value; const q = ts.find.toLowerCase(); $('#tsBox').querySelectorAll('.tsBtns.c button[data-a="pick"]').forEach(b => { b.style.display = b.dataset.v.toLowerCase().includes(q) ? '' : 'none'; }); return; }
   else return;
   tsSync(); });
@@ -4043,7 +4051,8 @@ $('#tsBox').addEventListener('change', e => { const t = e.target;
   else if (t.id === 'tsOn') { const d = t.value; if (!d || dtHalf(t)) return; if (d > todayISO()) return toast('The date is in the future – please check'); ts.on = d; tsGo(); } });
 $('#tsBox').addEventListener('keydown', e => { // Enter = on to the next part
   if (e.key !== 'Enter' || !e.target.matches('input') || e.target.type === 'checkbox') return; e.preventDefault(); const id = e.target.id;
-  if (id === 'tsNewC') $('#tsBox [data-a="addOk"]')?.click();
+  if (e.target.closest('#tsVcm')) tsFocusNext();
+  else if (id === 'tsNewC') $('#tsBox [data-a="addOk"]')?.click();
   else if (id === 'tsNewM') $('#tsBox [data-a="mAddOk"]')?.click();
   else if (id === 'tsMr') { if (!tsModeOk()) return toast(`Enter the mode rate for ${ts.md}`); tsFocusNext(); }
   else if (id === 'tsNewVc') $('#tsNewVn')?.focus();
@@ -4101,7 +4110,7 @@ const HELP = [
   ['assign', 'Give the work to a vendor', '#daybook', ['Tick the entries. The tools appear in place of the filters.', 'Choose the vendor and click <b>Assign</b>. Each entry gets a vendor order number.', 'Send the list to the vendor on WhatsApp.']],
   ['done', 'Mark the work Done', '#daybook', ['When the vendor confirms, click <b>Status…</b> in the row, or tick several and click <b>Update status</b>.', 'Choose <b>Done</b>, check the date and type the <b>UTR</b>, or leave it empty and add it later.', 'If only a part was paid, choose <b>Part paid</b> and type that amount. The rest stays in the Day Book.']],
   ['payable', 'See it in Accounts Payable and the Ledger', '#payable', ['Paid work is now in <b>Accounts Payable</b>, with your commission, the vendor’s commission and your margin.', 'A payment without a UTR or remarks is counted too. It shows <b>No UTR</b> until you add one.', 'The <b>Ledger</b> holds every closed entry.']],
-  ['receipt', 'Enter the money received from the client', '#receivable', ['Click <b>+ Receipt from client</b>. Under <b>Received by</b>, choose <b>Bank</b>, <b>Client</b> or <b>Vendor</b>, fill in the amount and save. In <b>Received from</b> you can type the name of the person who paid; it shows in the reports.', 'Check it in your bank, then click <b>Verify</b>. It counts only after that.', 'It then settles the client’s oldest payments first.']],
+  ['receipt', 'Enter the money received from the client', '#receivable', ['Click <b>+ Receipt from client</b>. Under <b>Received by</b>, choose <b>Bank</b>, <b>Client</b> or <b>Vendor</b>, fill in the amount and save. In <b>Received from</b> you can type the name of the person who paid; it shows in the reports.', 'If a vendor received the money, type their commission in <b>Vendor commission % on this money</b>. It is added to their account and remembered for next time. The same box is in <b>Daily Entry</b> → Receive, once you choose the vendor who collected the money.', 'Check it in your bank, then click <b>Verify</b>. It counts only after that.', 'It then settles the client’s oldest payments first.']],
   ['vpay', 'Enter the payment to the vendor', '#accounts', ['In Accounts, click <b>+ Payment to / from vendor</b> and choose the vendor.', 'Fill in the amount, the date and the reference, then save.', 'What you owe the vendor goes down at once.']],
   ['statement', 'Make the client or vendor statement', '#reports', ['In Reports, click <b>Statement</b> under Clients or Vendors, then choose the name.', 'Choose the dates. <b>Since last statement</b> starts where the last one ended and brings its balance down.', 'Click <b>Full screen</b> to check it on the whole screen. Something missing? <b>Alt+R</b> opens a receipt and <b>Alt+O</b> an order, for the client or vendor shown. These keys work on every page, and <b>Alt+S</b> saves.', 'If all is okay, click <b>PDF</b> or <b>WhatsApp</b>. The app then asks whether to record it as sent.']],
   ['report', 'Make a report and find it again', '#settings/files', ['Click <b>+ Make report…</b> and choose a pending report or a client report.', 'It is saved in <b>Settings → Report files</b>, where you can download it, open it or send it.', 'Client reports never show vendors, commission or margin.']],
@@ -6509,25 +6518,28 @@ function reByFill(who, val = '') {
   const L = who === 'client' ? csClients().map(c => [COL + c, c]) : who === 'vendor' ? settings.vendors.map(v => [v.code, vendorLabel(v.code)]) : [];
   el.innerHTML = '<option value="">Choose…</option>' + L.map(([v, t]) => `<option value="${esc(v)}">${esc(t)}</option>`).join('') + (who === 'client' || who === 'vendor' ? QA_NEW(who) : '');
   el.value = L.some(([v]) => v === val) ? val : ''; qaPrev.reBy = el.value; el.classList.toggle('vTint', who === 'vendor');
-  $('#reByWrap').style.display = who === 'client' || who === 'vendor' ? '' : 'none'; $('#reByLbl').textContent = who === 'vendor' ? 'Vendor who received them' : 'Client who received them';
+  $('#reByWrap').style.display = who === 'client' || who === 'vendor' ? '' : 'none'; $('#reByLbl').textContent = who === 'vendor' ? 'Vendor who received them' : 'Client who received them'; $('#reVcm').innerHTML = commInputs(null); $('#reVcm .cmRate').placeholder = 'last';
   document.querySelectorAll('#reWho button').forEach(b => { const me = b.dataset.w === who; b.classList.toggle('primary', me); b.setAttribute('aria-pressed', me); });
   reSync();
 }
+const reVc = (v, mode) => $('#reVcm .cmRate').value.trim() === '' ? collRate('vendorCollRates', v, mode) : readComm($('#reVcm')); // left blank: the last one used
 function reSync() {
   const ms = reRows().filter(m => !m.payFor), v = $('#reBy').value, c = reWhoV === 'client' && v.startsWith(COL) ? v.slice(COL.length) : '';
   const Ks = [...new Set(ms.map(m => fxOf(m)?.cur || 'INR'))], K = c && Ks.length === 1 && Ks[0] !== 'INR' && !coOf(c) ? Ks[0] : '', tr = $('#reToRate');
+  $('#reVWrap').style.display = reWhoV === 'vendor' && v ? '' : 'none'; const vt = reWhoV === 'vendor' && v && !$('#reRate').value ? r2(ms.reduce((s, m) => s + commCalc(reVc(v, $('#reMode').value && !isFx(m.mode) ? $('#reMode').value : m.mode), m.amount), 0)) : 0;
   $('#reToWrap').style.display = K ? '' : 'none'; $('#reToLbl').textContent = `${c}'s rate: ₹ per ${K} (their own, for their account)`;
   if (K && tr.dataset.k !== c + '|' + K) tr.value = colRate(c, K) || ''; tr.dataset.k = K ? c + '|' + K : '';
   const cs = [...new Set(ms.map(m => fxOf(m)?.cur).filter(Boolean))];
   $('#reRateLbl').innerHTML = `Rate ₹${cs.length === 1 ? ' per ' + esc(cs[0]) : ''} <span class="note">(currency receipts; blank = keep)</span>`;
   bkSync('#reBank', { show: reWhoV === 'bank', cur: Ks.length === 1 ? (Ks[0] === 'USDT' ? 'USDT' : Ks[0]) : 'INR', qty: 0, inr: 0, sign: 1 });
-  $('#reSum').innerHTML = [c && Ks.length > 1 ? `<span class="flag" style="margin:0">The ticked receipts are in ${esc(Ks.join(' and '))} – tick one currency at a time</span>` : '',
+  $('#reSum').innerHTML = [vt ? `${esc(vendorLabel(v))} earns <b>${fmtINR(vt)}</b> commission on the ticked receipts.` : '', c && Ks.length > 1 ? `<span class="flag" style="margin:0">The ticked receipts are in ${esc(Ks.join(' and '))} – tick one currency at a time</span>` : '',
     $('#reRate').value && cs.length > 1 ? `<span class="flag" style="margin:0">The ticked receipts are in ${esc(cs.join(' and '))} – tick one currency at a time for a rate</span>` : '',
     $('#reMode').value ? 'Mode changes only on rupee receipts (currency and USDT receipts keep theirs).' : '',
     ms.some(m => m.si) ? `${ms.filter(m => m.si).length} of them are in a client statement already issued.` : ''].filter(Boolean).join('<br>');
 }
 $('#reWho').addEventListener('click', e => { const w = e.target.dataset.w; if (w === undefined || w === reWhoV) return; reByFill(w); if (w === 'client' || w === 'vendor') $('#reBy').focus(); });
 ['#reBy', '#reMode', '#reRate', '#reOn', '#reRef', '#reNote', '#reToRate'].forEach(x => { $(x).addEventListener('input', reSync); $(x).addEventListener('change', reSync); });
+$('#reVcm').addEventListener('input', reSync);
 $('#reCancel').addEventListener('click', () => $('#reDlg').close());
 $('#reSave').addEventListener('click', async () => {
   const all = reRows(); if (!all.length) return $('#reDlg').close();
@@ -6544,7 +6556,7 @@ $('#reSave').addEventListener('click', async () => {
   if (rate && cs.length > 1) return toast('The ticked receipts are in more than one currency – tick one currency at a time for a rate');
   if (on && on > todayISO()) { $('#reOn').focus(); return toast('Received on is in the future – please check'); }
   const bank = who === 'bank' ? bkVal('#reBank') : '';
-  const what = [who && `Received by → ${who === 'vendor' ? vendorLabel(by) : toC ? 'client ' + toC : bank ? bkName(bank) : 'you'}`, mode && `Mode → ${mode}`, rate && `Rate → ${rate}`, on && `Received on → ${ymdToDmy(on)}`, ref && `Reference → ${ref}`, note && `Note → ${note}`].filter(Boolean);
+  const what = [who && `Received by → ${who === 'vendor' ? vendorLabel(by) + ($('#reVcm .cmRate').value.trim() ? `, commission ${commText(readComm($('#reVcm')))}` : '') : toC ? 'client ' + toC : bank ? bkName(bank) : 'you'}`, mode && `Mode → ${mode}`, rate && `Rate → ${rate}`, on && `Received on → ${ymdToDmy(on)}`, ref && `Reference → ${ref}`, note && `Note → ${note}`].filter(Boolean);
   if (!what.length) return toast('Nothing to change – fill in what should change');
   const si = all.filter(m => m.si).length;
   if (!confirm(`Change ${all.length} receipt${all.length === 1 ? '' : 's'}?\n\n${what.join('\n')}` + (si ? `\n\n${si} of them are in a client statement already issued – that statement and the client's copy will no longer match.` : '') + '\n\nThe books, statements and balances follow.')) return;
@@ -6554,7 +6566,7 @@ $('#reSave').addEventListener('click', async () => {
     if (on) m.on = on; if (ref) m.ref = ref; if (note) m.note = note; m.editedAt = at; m.editedBy = settings.me || '';
     if (m.payFor) return; // made from a payout another client paid: its money follows that payment
     if (who) { delete m.collector; delete m.toClient; delete m.toRate; delete m.vRate; delete m.vComm; delete m.bank;
-      if (who === 'vendor') { m.collector = by; const vc = collRate('vendorCollRates', by, m.mode); m.vRate = vc || { rate: 0, type: 'pct' }; m.vComm = commCalc(vc, m.amount); }
+      if (who === 'vendor') vcPut(m, by, reVc(by, mode && !isFx(m.mode) ? mode : m.mode));
       else if (toC) { m.toClient = toC; const f = fxOf(m); if (f) { m.toRate = coOf(toC) ? ccSaved(f.cur) || +f.rate : toRate; if (!coOf(toC)) ((settings.toRates ||= {})[toC] ||= {})[f.cur] = toRate; } }
       else if (bank) m.bank = bank; }
     if (mode && !isFx(m.mode)) m.mode = mode;
@@ -9561,6 +9573,10 @@ $('#mnHow').addEventListener('click', e => { const h = e.target.dataset.h; if (!
 $('#mnCcRate').addEventListener('input', () => mnSync(false)); $('#mnCcType').addEventListener('change', () => mnSync(false));
 // last commission rate used per client / vendor and mode (pre-filled next time)
 const collRate = (store, p, mode) => settings[store]?.[p]?.[mode];
+// a vendor who received money from a client: their commission typed on the receipt (remembered per vendor and mode), on top of what they earn on payouts
+const vcPut = (m, v, vc) => { m.collector = v; m.vRate = vc || { rate: 0, type: 'pct' }; m.vComm = commCalc(m.vRate, m.amount); };
+const vcKeep = (v, mode, vc) => { ((settings.vendorCollRates ||= {})[v] ||= {})[mode] = vc; };
+const vOwnTxt = (v, day) => { const c = v && vendorCommOn(v, day || todayISO()); return c && +c.rate ? `${vendorLabel(v)} also earns ${commText(c)} on payouts. The commission here is added to that.` : ''; };
 const soldTo = p => money.some(m => m.sale && m.kind === 'ret' && m.party === p); // bought currency from you in Inventory, on account
 const holdsForMe = p => money.some(m => m.col && !m.sale && m.party === p); // received money for you from another client
 // both accounts before and after, shown before saving (one-currency clients in their currency, others in ₹)
@@ -9625,7 +9641,7 @@ function mnSync(prefill) { // prefill: true = the last commissions used, 'v' = t
   { const d = $('#mnBank').dataset, out = !inK && $('#mnDir').value !== 'from', amt = parseFloat($('#mnAmt').value) || 0; $('#mnBankLbl').textContent = out ? 'Paid from bank' : inK && mode === 'USDT' ? 'Received in wallet' : 'Received in bank';
     bkSync('#mnBank', { show: !(inK && mnWho !== 'bank') && (mode !== 'Cash' || (!d.auto && !!d.val)), cur, qty: fx ? parseFloat($('#mnQty').value) || 0 : amt, inr: amt, sign: out ? -1 : 1, skip: mnEdit?.id, later: inK && !(mnEdit && verified(mnEdit)) ? 'once verified' : '' }); }
   if (!inK) return;
-  $('#mnVWrap').style.display = by ? '' : 'none';
+  $('#mnVWrap').style.display = by ? '' : 'none'; $('#mnVown').textContent = vOwnTxt(by, $('#mnOn').value);
   if (prefill) {
     if (prefill !== 'v') $('#mnCcm').innerHTML = commInputs(collRate('collRates', party, mode));
     $('#mnVcm').innerHTML = commInputs(by ? collRate('vendorCollRates', by, mode) : null);
@@ -9810,8 +9826,7 @@ $('#mnSave').addEventListener('click', async () => {
     if (fxCur && !(inCur && !m.cc.rate) && !(coOf(party) === cur && settings.rcHow?.[party]?.[cur])) ((settings.rcHow ||= {})[party] ||= {})[cur] = inCur ? { how: 'comm', rate: m.cc.rate, type: m.cc.type } : { how: 'rate' };
     if (by) {
       const vc = readComm($('#mnVcm'));
-      m.vComm = commCalc(vc, amount); m.vRate = vc;
-      ((settings.vendorCollRates ||= {})[by] ||= {})[mode] = vc;
+      vcPut(m, by, vc); vcKeep(by, mode, vc);
     }
   }
   { const bk = bkVal('#mnBank'), ce = cash.find(e => e.moneyId === m.id); if (bk) m.bank = bk; if (ce?.acct === 'bank') { if (bk) ce.bankId = bk; else delete ce.bankId; } } // a linked Cash Book entry follows
@@ -10079,7 +10094,7 @@ function neSectInit(r) {
   $('#nePdComp').innerHTML = '<option value="">Choose company…</option>' + settings.companies.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
   $('#nePdComp').value = settings.companies.includes(settings.lastCompany) ? settings.lastCompany : '';
   ['#nePdRef', '#nePdNote', '#nePdRate', '#neRcRef', '#neRcQty', '#neRcAmt', '#neRcCur', '#neRcRate'].forEach(s => $(s).value = '');
-  $('#nePdNoUtr').checked = $('#neRcOn').checked = false; $('#neRcDate').value = todayISO(); neRcFollow = true; bkSet('#neRcBank', '', true); neRcByFill('bank', '');
+  $('#nePdNoUtr').checked = $('#neRcOn').checked = false; $('#neRcDate').value = todayISO(); neRcFollow = true; $('#neRcVcm').dataset.k = ''; bkSet('#neRcBank', '', true); neRcByFill('bank', '');
   { const v = $('#neVendor').value; nePdByFill('vendor', v); bkSet('#nePdBank', '', true); $('#nePdToRate').value = ''; $('#nePdToRate').dataset.k = ''; }
   const got = r && money.filter(m => m.kind === 'in' && m.entryId === r.id);
   $('#neRcDone').style.display = got?.length ? '' : 'none';
@@ -10153,9 +10168,11 @@ function neRcBySync(rcur, fx) {
   const v = $('#neRcBy').value, toC = neRcWhoV === 'client' && v.startsWith(COL) ? v.slice(COL.length) : '', on = !!toC && fx && !coOf(toC), d = $('#neRcToRate').dataset, k = toC + '|' + rcur;
   $('#neRcToWrap').style.display = on ? '' : 'none'; $('#neRcToLbl').textContent = `${toC}'s rate: ₹ per ${rcur} (their own, for their account)`;
   if (on && d.k !== k) $('#neRcToRate').value = colRate(toC, rcur) || ''; d.k = on ? k : '';
+  const vn = neRcWhoV === 'vendor' ? v : '', vb = $('#neRcVcm'), vk = vn ? vn + '|' + mode : ''; $('#neRcVWrap').style.display = vn ? '' : 'none'; $('#neRcVown').textContent = vOwnTxt(vn, $('#neRcDate').value);
+  if (vk && vb.dataset.k !== vk) vb.innerHTML = commInputs(collRate('vendorCollRates', vn, mode)); vb.dataset.k = vk;
 }
 $('#neRcWho').addEventListener('click', e => { const w = e.target.dataset.w; if (!w || w === neRcWhoV) return; neRcByFill(w, ''); neRcSync(false); if (w !== 'bank') $('#neRcBy').focus(); });
-['#neRcBy', '#neRcToRate'].forEach(s => $(s).addEventListener('change', () => neRcSync(false)));
+['#neRcBy', '#neRcToRate'].forEach(s => $(s).addEventListener('change', () => neRcSync(false))); $('#neRcVcm').addEventListener('input', () => neRcSync(false));
 function neRcSync(prefill) {
   const on = $('#neRcOn').checked;
   $('#neRcBox').style.display = on ? '' : 'none';
@@ -10189,7 +10206,7 @@ function neRcSync(prefill) {
   if (!on) return;
   { const amt = parseFloat($('#neRcAmt').value) || 0; neRcBySync(rcur, fx); bkSync('#neRcBank', { show: neRcWhoV === 'bank' && mode !== 'Cash', cur: fx ? rcur : 'INR', qty: fx ? parseFloat($('#neRcQty').value) || 0 : amt, inr: amt, sign: 1, later: 'once verified' }); }
   const c = $('#neClient').value, amt = parseFloat($('#neRcAmt').value) || 0, cAmt = commCalc(collRate('collRates', c, mode), amt);
-  const byT = neRcWhoV === 'bank' ? '' : (v => !v ? ` · choose the ${neRcWhoV} who received it` : neRcWhoV === 'vendor' ? ` · received by vendor ${vendorLabel(v)}, who now holds it for you` : ` · received by ${v.slice(COL.length)}, whose account is charged the same`)($('#neRcBy').value);
+  const byT = neRcWhoV === 'bank' ? '' : (v => !v ? ` · choose the ${neRcWhoV} who received it` : neRcWhoV === 'vendor' ? ` · received by vendor ${vendorLabel(v)}, who now holds it for you${(a => a ? ` and earns ${fmtINR(a)} commission` : '')(commCalc(readComm($('#neRcVcm')), amt))}` : ` · received by ${v.slice(COL.length)}, whose account is charged the same`)($('#neRcBy').value);
   $('#neRcSum').innerHTML = amt ? `<span style="color:var(--ok)">${esc(c || 'Client')} is credited <b>${fmtINR(amt)}</b> in Accounts Receivable</span>${cAmt ? ` and charged ${fmtINR(cAmt)} collection commission (your last rate for ${esc(mode)})` : ''}${esc(byT)}.` : 'Enter the amount received.';
 }
 ['#nePdVia', '#nePdComp'].forEach(s => $(s).addEventListener('change', nePdSync));
@@ -10239,7 +10256,7 @@ function neSectRead(client) {
         if (coOf(toC) && coOf(toC) !== (fxCur || 'INR')) { $('#neRcBy').focus(); toast(`${toC} deals only in ${coOf(toC)} (Settings → Clients) – this receipt is in ${fxCur || 'INR'}`); return false; }
         if (fxCur && !coOf(toC) && !(toRate > 0)) { $('#neRcToRate').focus(); toast(`Enter ${toC}'s own rate for ${fxCur}`); return false; }
         m.toClient = toC; if (fxCur) { m.toRate = coOf(toC) ? ccSaved(fxCur) || m.fxRate || m.usdtRate : toRate; if (!coOf(toC)) ((settings.toRates ||= {})[toC] ||= {})[fxCur] = toRate; }
-      } else { m.collector = byV; const vc = collRate('vendorCollRates', byV, mode); m.vRate = vc || { rate: 0, type: 'pct' }; m.vComm = commCalc(vc, amount); }
+      } else { const vc = readComm($('#neRcVcm')); vcPut(m, byV, vc); vcKeep(byV, mode, vc); }
     } else { const bk = bkVal('#neRcBank'); if (bk) m.bank = bk; }
     const cc = collRate('collRates', client, mode); m.cRate = cc || { rate: 0, type: 'pct' }; m.cComm = commCalc(cc, amount);
     out.rc = m;

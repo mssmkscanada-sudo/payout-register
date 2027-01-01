@@ -1459,6 +1459,7 @@
           <input id="vName" placeholder="Vendor name" style="width:220px">
           <input id="vPhone" placeholder="WhatsApp no., e.g. 9876543210" style="width:230px">
           <button id="vAdd" class="primary">Add vendor</button>
+          <button id="vmOpen" title="Put everything of one vendor on another vendor's account">Merge two vendors…</button>
         </div>
         <div class="toolbar" style="margin:6px 0">
           <label class="note"><input type="checkbox" id="setDailyRemV" style="width:auto"> Daily reminder to vendors for pending work</label>
@@ -2084,6 +2085,14 @@
   <div class="tablewrap" style="max-height:38vh; margin:6px 0"><table><thead><tr><th></th><th>Client</th><th>Commission</th><th class="num">Entries</th></tr></thead><tbody id="grpRows"></tbody></table></div>
   <div id="grpNote" class="note" role="status"></div>
   <div class="actions"><button type="button" id="grpClose">Cancel</button> <button type="button" id="grpSave" class="primary">Group</button></div>
+</dialog>
+<dialog id="vmDlg" style="max-width:720px">
+  <h3>Merge two vendors into one</h3>
+  <div class="note" style="margin-bottom:8px">Everything of the first vendor goes to the second one: entries, payments, receipts collected, Inventory sales and Cash Book entries. No entry is deleted and no amount changes.</div>
+  <div class="toolbar" style="margin:0 0 8px"><label>Merge <select id="vmOld" autocomplete="off"></select></label> <label>into <select id="vmKeep" autocomplete="off"></select></label></div>
+  <div class="toolbar" style="margin:0 0 8px"><label>Name after merging <input id="vmName" style="width:200px" autocomplete="off"></label> <label id="vmCommWrap">Commission from now on <select id="vmComm" autocomplete="off"></select></label></div>
+  <div id="vmOut" role="status"></div>
+  <div class="actions"><button type="button" id="vmClose">Cancel</button> <button type="button" id="vmSave" class="primary">Merge</button></div>
 </dialog>
 <dialog id="ncDlg" style="max-width:760px">
   <h3>Set the commission</h3>
@@ -4073,6 +4082,7 @@ const HELP = [
   ['report', 'Make a report and find it again', '#settings/files', ['Click <b>+ Make report…</b> and choose a pending report or a client report.', 'It is saved in <b>Settings → Report files</b>, where you can download it, open it or send it.', 'Client reports never show vendors, commission or margin.']],
 ];
 const HELP_Q = [
+  ['How do I merge two vendors into one?', ['In <a href="#settings/vendors">Settings → Vendors</a>, click <b>Merge two vendors…</b>. Choose the vendor to merge and the one that stays.', 'Check the name and the table: it shows both balances and the balance together. Click <b>Merge</b>.', 'Entries, payments, Inventory sales and Cash Book entries move. Amounts and the commission of payouts already done do not change. A full backup file is saved first.']],
   ['I sold USDT (or CAD) to someone. How is it settled in their name?', ['In <a href="#inventory">Inventory</a>, choose <b>Sell</b>, type the name under <b>Sold to</b>, the amount and your rate. Under <b>₹ value goes on</b>, choose their client or vendor account and save.', 'The stock goes down at once. What a client owes you goes up; what you owe a vendor goes down. It shows on their statement without your cost or profit.', 'Someone new? Click <b>+ New name</b> and choose client or vendor.', 'When they pay, click <b>+ Payment received</b> beside their name in the <b>Sold to</b> list. A client’s receipt counts after you verify it.']],
   ['How do I add a mode with its own rate, and see the profit or loss?', ['In <a href="#testing">Daily Entry</a>, under <b>Mode</b>, click <b>+ New mode</b> and type its name. Its rate goes beside the amount and the client’s rate. The rate is remembered for next time. All modes are in <a href="#settings/currencies">Settings → Currencies &amp; modes</a>.', 'On <b>Receive</b>, a mode rate above the client’s rate is a profit. On <b>Pay</b>, a mode rate below the client’s rate is a profit.', 'It counts once the receipt is verified or the payment is Done, and shows in the Profit &amp; Loss, the summaries, the ledger and every Margin column. Balances do not change, and client and vendor files never show it.', 'To correct it on a saved entry, click the mode’s name on the entry.']],
   ['My vendor pays out from my account (e.g. Star Enterprise). How do I add money and see it day by day?', ['In <a href="#bankbook">Bank accounts</a>, click <b>+ Bank account</b> and type its name. Under <b>Vendor who pays out from this account</b>, choose the vendor and the first day.', 'Open the account and click <b>+ Add money</b> each time you put money in, and <b>+ Expense</b> for charges and other costs.', 'Give the vendor work as usual. When you mark a payout Done, the amount and their commission come off the account.', 'The daily report is in <a href="#reports">Reports</a> → <b>Bank report</b> → <b>Daily</b>. Choose the account and <b>Today</b>, or a whole month.']],
@@ -5652,8 +5662,10 @@ $('#clientSetRows').addEventListener('change', e => {
 // ---------- Vendors ----------
 const vendorBy = code => settings.vendors.find(v => v.code === code);
 const vendorLabel = code => { if (!code) return ''; const v = vendorBy(code); return v ? `${v.code} – ${v.name}` : code; };
+// by code or name; also by the code or name a vendor had before it was merged into this one (v.aka)
+const vendorNamed = t => { const l = String(t).trim().toLowerCase(); return settings.vendors.find(v => v.code.toLowerCase() === l || v.name.toLowerCase() === l) || settings.vendors.find(v => v.aka?.some(x => x.toLowerCase() === l)); };
 function vendorFromText(t) { // match a code or a name from the file; create the vendor if new
-  const v = settings.vendors.find(v => v.code.toLowerCase() === t.toLowerCase() || v.name.toLowerCase() === t.toLowerCase());
+  const v = vendorNamed(t);
   if (v) return v.code;
   settings.vendors.push({ code: t, name: t, phone: '' });
   return t;
@@ -5715,6 +5727,95 @@ $('#vendorRows').addEventListener('click', e => {
   assignVendor(data.filter(r => r.vendor === v.code && isOpen(r)), '');
   settings.vendors = settings.vendors.filter(x => x !== v);
   save(); renderSettings();
+});
+
+// ---------- merge two vendors: everything of `old` is filed under `keep` ----------
+// Money already booked stays as it is: the commission of payments made is fixed first, and so is the account of yours they were paid from (ev.va).
+const vmName = v => v.name.trim().toLowerCase() === v.code.trim().toLowerCase() ? v.code : v.name;
+const vmAcct = v => JSON.stringify(vaList(v).map(a => [a.from, a.bank, !!a.comm]));
+const vmBal = n => Math.abs(n) < 0.005 ? '₹0' : `${n > 0 ? 'you owe' : 'owes you'} ${fmtINR(Math.abs(n))}`;
+function vmInfo(code) {
+  const mine = data.filter(r => r.vendor === code), open = mine.filter(isOpen), pays = acctEntries().filter(e => e.vendor === code), out = money.filter(m => m.kind === 'out' && m.party === code);
+  return { open: open.length, openAmt: vSum(open), paid: eCount(pays), paidAmt: pays.reduce((s, e) => s + e.vAmount, 0), pm: out.filter(m => !m.sale).length, sold: (settings.inv || []).filter(x => x.acct === 'v' && x.vcode === code).length,
+    coll: money.filter(m => m.kind === 'in' && m.collector === code).length, si: siList(code, true).length, cp: commPeriods('vendor', code).length, bank: bkName(vaNow(code)?.bank) || '', bal: balanceOf('out', code) };
+}
+// every balance in the books, the two vendors taken as one: the same before and after
+function vmBooks(a, b) {
+  const E = acctEntries(), V = acBook(E, 'v', () => false, () => true), two = V.filter(x => x.p === a || x.p === b), t = f => r2(two.reduce((s, x) => s + f(x), 0)) || 0;
+  const legs = bkLegs(), line = L => L.map(x => [x.p, r2(x.close) || 0]);
+  return JSON.stringify([t(x => x.close), t(x => x.pay), t(x => x.comm), t(x => x.paid), t(x => x.coll), two.reduce((s, x) => s + x.n, 0), line(V.filter(x => !two.includes(x))), line(acBook(E, 'c', () => false, () => true)), bkList().map(x => [x.id, bkCalc(x, '', '', legs).close]), r2(E.reduce((s, e) => s + e.fx + e.cComm - e.vComm, 0)), data.length, money.length, cash.length]);
+}
+function mergeVendors(old, keep, name, useOldComm) {
+  const O = vendorBy(old), K = vendorBy(keep), was = vendorLabel(old), label = `${keep} – ${name}`, now = new Date().toISOString();
+  const evs = f => data.forEach(r => (r.history || []).forEach(ev => { if (ev.status === 'part' || ev.status === 'done') { const v = ev.vendor ?? r.vendor ?? ''; if (v === old || v === keep) f(r, ev, v); } }));
+  const cashOf = cash.filter(e => { const p = cbPartyOf(e.party); return p.kind === 'vendor' && (p.key === old || p.key === keep); }); // kept as typed text: found by the names of before
+  const pin = vmAcct(old) !== vmAcct(keep);
+  evs((r, ev, v) => {
+    if (ev.vComm === undefined && (v === old || useOldComm)) ev.vComm = commCalc(vendorCommOn(v, dayKey(ev.on)), toVendor(r, ev.amount ?? r.amount));
+    if (ev.va?.v === v) ev.va.v = keep; else if (pin) { const a = vaOn(v, dayKey(ev.on)); ev.va = { v: keep, bank: a?.bank || '', comm: !!a?.comm }; }
+  });
+  // statements sent: the ones of the vendor that stays are kept; if it has none, the other's go along. Else the other's entries count as not sent and come in the next one
+  if (!siList(keep, true).length && siList(old, true).length) { settings.vStmts[keep] = settings.vStmts[old]; if (settings.vStBy?.[old]) settings.vStBy[keep] = settings.vStBy[old]; else delete settings.vStBy?.[keep]; }
+  else siClear(new Set(siList(old, true).map(x => x.id)), true);
+  data.forEach(r => {
+    let hit = false; const fix = (o, f) => { if (o[f] === old) { o[f] = keep; return true; } return false; };
+    if (fix(r, 'vendor')) hit = true; (r.history || []).forEach(ev => { if (fix(ev, 'vendor')) hit = true; });
+    fix(r, 'backFrom'); fix(r, 'xferFromVendor'); fix(r, 'gotBy'); (r.vendorBack || []).forEach(b => fix(b, 'vendor'));
+    if (hit) (r.edits ||= []).push({ on: now, by: settings.me || '', changes: [{ f: 'vendor', from: was, to: label }], from: 'Vendors merged' });
+  });
+  money.forEach(m => { if (m.kind === 'out' && m.party === old) m.party = keep; if (m.collector === old) m.collector = keep; if (m.gotBy === old) m.gotBy = keep; });
+  (settings.inv || []).forEach(x => { if (x.acct === 'v' && (x.vcode === old || x.vcode === keep)) { x.vcode = keep; x.party = name; } });
+  reports.forEach(p => { if (p.vendor === old) p.vendor = keep; (p.rows || []).forEach(x => { if (x.vendor === old) x.vendor = keep; }); });
+  cashOf.forEach(e => { e.party = label; });
+  const P = settings.commPeriods?.vendor;
+  if (useOldComm) { K.comm = O.comm; if (P?.[old]) P[keep] = P[old]; else if (P) delete P[keep]; }
+  if (!vaList(keep).length && vaList(old).length) settings.vendorAcct[keep] = settings.vendorAcct[old];
+  const cr = settings.vendorCollRates; if (cr?.[old]) cr[keep] = { ...cr[old], ...cr[keep] };
+  [P, settings.vendorAcct, cr, settings.vStmts, settings.vStBy, settings.vendorNoDaily].forEach(o => { if (o) delete o[old]; });
+  Object.keys(settings.vendorSeq || {}).forEach(k => { if (k.startsWith(old + '|')) delete settings.vendorSeq[k]; });
+  ['csLastV', 'vnWho'].forEach(k => { if (settings[k] === old) settings[k] = keep; }); if (settings.plParty?.v === old) settings.plParty.v = keep;
+  if (!K.phone) K.phone = O.phone || '';
+  K.aka = [...new Set([...(K.aka || []), ...(O.aka || []), old, O.name, K.name])].filter(x => x && ![keep, name].some(y => y.toLowerCase() === x.toLowerCase())); // a file with the old name still finds this vendor
+  K.name = name; settings.vendors = settings.vendors.filter(v => v !== O);
+  ivSync();
+}
+function vmDraw(e) {
+  const o = vendorBy($('#vmOld').value), k = vendorBy($('#vmKeep').value), ok = !!o && !!k && o !== k;
+  if (e !== 'name') $('#vmName').value = k ? vmName(k) : '';
+  const ct = v => commText(v.comm) + (commPeriods('vendor', v.code).length ? ' + by date' : ''), dif = ok && (ct(o) !== ct(k) || JSON.stringify(commPeriods('vendor', o.code)) !== JSON.stringify(commPeriods('vendor', k.code)));
+  $('#vmCommWrap').style.display = dif ? '' : 'none';
+  if (e !== 'name') { $('#vmComm').innerHTML = ok ? [k, o].map((v, i) => `<option value="${i ? 'old' : 'keep'}">${esc(`${ct(v)} (${v.code})`)}</option>`).join('') : ''; if (dif && !+k.comm?.rate && !commPeriods('vendor', k.code).length) $('#vmComm').value = 'old'; }
+  $('#vmSave').disabled = !ok || !$('#vmName').value.trim();
+  if (!ok) { $('#vmOut').innerHTML = `<p class="note">${o && o === k ? 'Choose two different vendors.' : 'Choose both vendors to see what will move.'}</p>`; return; }
+  const a = vmInfo(o.code), b = vmInfo(k.code), n = (x, y) => `${x}${x && y !== undefined ? ` · ${fmtINR(y)}` : ''}`, cashN = c => cash.filter(e => { const p = cbPartyOf(e.party); return p.kind === 'vendor' && p.key === c; }).length;
+  const row = (t, f) => { const [x, y, z] = [f(a), f(b), f(Object.fromEntries(Object.keys(a).map(q => [q, typeof a[q] === 'number' ? a[q] + b[q] : ''])))]; return `<tr><td>${t}</td><td class="num">${esc(x)}</td><td class="num">${esc(y)}</td><td class="num"><b>${esc(z)}</b></td></tr>`; };
+  const ca = cashN(o.code), cb = cashN(k.code), name = $('#vmName').value.trim();
+  $('#vmOut').innerHTML = `<div class="tablewrap"><table><thead><tr><th></th><th class="num">${esc(vendorLabel(o.code))}</th><th class="num">${esc(vendorLabel(k.code))}</th><th class="num">After: ${esc(`${k.code} – ${name}`)}</th></tr></thead><tbody>`
+    + row('Entries to pay', x => n(x.open, x.openAmt)) + row('Payouts done', x => n(x.paid, x.paidAmt)) + row('Payments to / from them', x => n(x.pm)) + row('Inventory sales', x => n(x.sold)) + row('Receipts they collected', x => n(x.coll))
+    + `<tr><td>Cash Book entries</td><td class="num">${ca}</td><td class="num">${cb}</td><td class="num"><b>${ca + cb}</b></td></tr>` + row('<b>Balance</b>', x => vmBal(x.bal)) + `</tbody></table></div>`
+    + [a.si && b.si && `<b>Statements:</b> the ${a.si} recorded for ${esc(vendorLabel(o.code))} ${a.si === 1 ? 'is' : 'are'} removed from the record. Its entries are listed again in the next statement of ${esc(k.code)}, so the balance is complete.`,
+      a.bank && b.bank && a.bank !== b.bank && `<b>Bank account:</b> from now on payouts come from ${esc(b.bank)}. What was paid from ${esc(a.bank)} stays there.`,
+      dif && '<b>Commission:</b> the rate chosen above is for work paid from now on. Payouts already done keep theirs.',
+      'A full backup file is saved to your computer first. To go back, use Settings → General → Restore full backup.'].filter(Boolean).map(t => `<div class="note" style="margin-top:6px">${t}</div>`).join('');
+}
+$('#vmOpen').addEventListener('click', () => {
+  if (settings.vendors.length < 2) return toast('Add at least two vendors first');
+  const o = '<option value="">Choose…</option>' + settings.vendors.map(v => `<option value="${esc(v.code)}">${esc(vendorLabel(v.code))}</option>`).join(''); $('#vmOld').innerHTML = $('#vmKeep').innerHTML = o;
+  const L = settings.vendors.flatMap(a => settings.vendors.filter(b => a.code.toLowerCase().startsWith(b.code.toLowerCase() + ' ')).map(b => [a.code, b.code])); // e.g. "V1 NEW" and "V1": chosen already when it is the only such pair
+  if (L.length === 1) { $('#vmOld').value = L[0][0]; $('#vmKeep').value = L[0][1]; }
+  vmDraw(); $('#vmDlg').showModal();
+});
+$('#vmOld').addEventListener('change', vmDraw); $('#vmKeep').addEventListener('change', vmDraw); $('#vmName').addEventListener('input', () => vmDraw('name'));
+$('#vmClose').addEventListener('click', () => $('#vmDlg').close());
+$('#vmSave').addEventListener('click', () => {
+  const old = $('#vmOld').value, keep = $('#vmKeep').value, name = $('#vmName').value.trim(); if (!vendorBy(old) || !vendorBy(keep) || old === keep || !name) return;
+  const was = vendorLabel(old);
+  save(); try { fullBackup('before merging vendors'); } catch (err) { return toast('Not merged – the backup could not be saved: ' + err.message); }
+  const snap = JSON.stringify({ data, money, reports, cash, settings }), before = vmBooks(old, keep); let ok = false;
+  try { mergeVendors(old, keep, name, $('#vmCommWrap').style.display !== 'none' && $('#vmComm').value === 'old'); ok = vmBooks(old, keep) === before; } catch (err) { console.error(err); }
+  if (!ok) { ({ data, money, reports, cash, settings } = JSON.parse(snap)); $('#vmDlg').close(); renderAll(); return alert('Not merged. A balance would have changed, so everything was left as it was. Please tell Claude.'); }
+  if (rpCar.v === old) rpCar.v = keep; siOpen = null;
+  save(); $('#vmDlg').close(); renderAll(); renderSettings(); toast(`${was} merged into ${vendorLabel(keep)}. Balance: ${vmBal(balanceOf('out', keep))}`);
 });
 
 // ---------- Vendor order numbers ----------
@@ -8781,7 +8882,7 @@ $('#arFile').addEventListener('change', async e => {
       if (on > todayISO()) { bad.push(`${line}: date in the future`); continue; }
       if (!(amount > 0)) { bad.push(`${line}: no amount`); continue; }
       if (fx && !(qty > 0 && rate > 0)) { bad.push(`${line}: ${cur} needs the foreign amount and the rate`); continue; }
-      const colTxt = String(get('collector')).trim(), v = colTxt && !/^(you|me|self|own)$/i.test(colTxt) ? settings.vendors.find(x => x.code.toLowerCase() === colTxt.toLowerCase() || x.name.toLowerCase() === colTxt.toLowerCase()) : null;
+      const colTxt = String(get('collector')).trim(), v = colTxt && !/^(you|me|self|own)$/i.test(colTxt) ? vendorNamed(colTxt) : null;
       const tc = !v && colTxt && !/^(you|me|self|own)$/i.test(colTxt) ? settings.clients.find(x => x.toLowerCase() === mainOf(colTxt.replace(/^client /i, '')).toLowerCase()) || '' : '', tr = tc && fx ? colRate(tc, cur) : 0;
       if (tc && tc === party) { bad.push(`${line}: ${party} cannot collect from themself`); continue; }
       if (tc && coOf(tc) && coOf(tc) !== (fx ? cur : 'INR')) { bad.push(`${line}: ${tc} deals only in ${coOf(tc)}`); continue; }
@@ -8962,7 +9063,7 @@ function acctEntriesCalc() {
         e.cur = evCur(ev, r); e.rate = evRate(ev, r);
         e.cad = e.cur && e.rate ? amount / e.rate : 0; e.cadComm = e.cur && e.rate ? e.cComm / e.rate : 0;
         if (!hasUtr(ev, r)) e.noUtr = true;
-        const va = vendor && vaOn(vendor, e.day); if (va) { e.from = va.bank; e.drawC = va.comm ? e.vComm : 0; e.draw = r2(vAmount + e.drawC); } // paid out of an account of yours: the vendor is not owed it
+        const pin = ev.va?.v === vendor && ev.va, va = vendor && (pin ? bkOf(pin.bank) && pin : vaOn(vendor, e.day)); if (va) { e.from = va.bank; e.drawC = va.comm ? e.vComm : 0; e.draw = r2(vAmount + e.drawC); } // paid out of an account of yours: the vendor is not owed it
         out.push(e); live.push(e);
       } else if (ev.status === 'returned') {
         live.forEach(e => { delete e.noUtr; }); // it came back: no UTR to ask for any more

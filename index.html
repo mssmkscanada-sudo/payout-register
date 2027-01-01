@@ -4105,7 +4105,7 @@ const HELP_Q = [
   ['How do I choose all entries of one client between two dates?', ['Go to <a href="#settings/danger">Settings → Edit / Delete</a> and choose the tab, e.g. <b>Accounts Receivable</b>.', 'Choose the client and fill in <b>From</b> and <b>To</b>. For payments, also choose which date: <b>Work received on</b> or <b>Done on</b>.', 'Tick the box at the top of the list – it ticks every entry found.']],
   ['An entry was uploaded twice. How do I delete it?', ['Go to <a href="#settings/danger">Settings → Edit / Delete</a> and search for it.', 'Tick only the extra one, check it in the review and type <b>DELETE</b>.', 'Take a backup first: a deleted entry cannot be brought back without one.']],
   ['What is the difference between Work received on and Work completed on?', ['<b>Work received on</b> is the day the work came to you. <b>Work completed on</b> is the day it was paid.', 'Balances always go by the completed date. In statements and reports you can choose which date to use.']],
-  ['What can clients and vendors see?', ['Clients never see your vendors, vendor rates or margin. Vendors never see client names in their statements, or your commission and margin.', 'The UTR and the words “Work received on” are not printed in their files either.', 'Files marked <b>Internal</b> show everything. Don’t send those.']],
+  ['What can clients and vendors see?', ['Clients never see your vendors, vendor rates or margin. Vendor statements show the client name and order number on each entry, never client rates, your commission or margin.', 'The UTR and the words “Work received on” are not printed in their files either.', 'Files marked <b>Internal</b> show everything. Don’t send those.']],
   ['How do I take a backup?', ['Go to <a href="#settings/general">Settings → General</a> and click <b>Export Excel</b>.', 'Keep the file somewhere safe. It holds your full data.']],
 ];
 const hpPlain = h => h.replace(/<[^>]+>/g, ' ');
@@ -7250,7 +7250,11 @@ function clientStatement(c, from, to, o = {}) {
     nBack: backs.length, back: r2(-backs.reduce((s, e) => s + e.amount + e.cComm, 0)), ret, held, sold, recd: r2(M.filter(m => isIn(m.on, m)).reduce((s, m) => s + m.amount, 0) - ret) };
 }
 // ---------- Vendor statement: the work a vendor did (+ their commission), money paid to them, what they collected for you ----------
-// shows only the vendor's own figures: no client names, client rates, your commission or margin
+// shows only the vendor's own figures: no client rates, your commission or margin. Each entry names its client, then the order number; no rate on the lines
+const nmKey = s => String(s || '').toLowerCase().replace(/[^\p{L}\p{N}\p{M}]+/gu, ' ').trim();
+const nmHas = (t, n) => ` ${nmKey(t)} `.includes(` ${nmKey(n)} `); // the whole name is in the text
+// "Ram 185"; the client is written once: left out when the order number or the entry's own name already says it
+const clOrd = (c, ord, name) => !c || (ord && nmHas(ord, c)) || nmKey(name) === nmKey(c) ? (ord ? 'Order ' + ord : '') : [c, ord].filter(Boolean).join(' ');
 // o: as in clientStatement (base, view, by)
 function vendorStatement(v, from, to, o = {}) {
   const by = o.by === 'recv' ? 'recv' : '', last = siLast(v, true), view = o.view, base = view ? o.base : o.base || (last && from && from === nextDay(last.to) ? last : null);
@@ -7262,7 +7266,7 @@ function vendorStatement(v, from, to, o = {}) {
   const payTo = r => payModeOf(r) === 'upi' ? `UPI ${r.upi || ''}` : payModeOf(r) === 'cash' ? 'Cash' : last4(r.accountNumber), lines = [];
   E.filter(e => isIn(e.day, e.ev)).forEach(e => {
     const r = e.r, qc = e.cur && e.rate ? e.cur : '', cmm = r2(e.vComm || 0);
-    const sub = [payTo(r), (r.vendorOrder || r.orderNumber) && 'Order ' + (r.vendorOrder || r.orderNumber), qc ? `rate ${fmtNum(vRateOf(r))}` : '', late(e.day)].filter(Boolean).join(' · '), ord = r.vendorOrder || r.orderNumber || '';
+    const ord = r.vendorOrder || r.orderNumber || '', sub = [payTo(r), clOrd(r.client, ord, r.name), late(e.day)].filter(Boolean).join(' · ');
     if (!e.rev) lines.push({ day: e.day, on: e.ev.on, note: `Paid to ${r.name}${e.part ? ' (part payment)' : ''}`, sub, chg: r2(e.vAmount + cmm), amt: e.vAmount, comm: cmm, amtQ: qc ? e.cad : 0, qc, work: true, e, ord });
     else lines.push({ day: e.day, on: e.ev.on, note: `Returned by bank – ${r.name}`, sub: [sub, e.ev.note].filter(Boolean).join(' · '), pay: r2(-e.vAmount - cmm), amt: -e.vAmount, comm: -cmm, amtQ: qc ? -e.cad : 0, qc, work: true, e, ord });
   });
@@ -7272,7 +7276,7 @@ function vendorStatement(v, from, to, o = {}) {
   money.filter(m => m.kind === 'out' && m.party === v && isIn(m.on, m)).forEach(m => lines.push({ day: m.on, on: m.on + 'T23:59', note: m.sale ? `Sold to you – ${saleTxt(m)}` : m.dir === 'from' ? 'Money from you' : `${m.forComm ? 'Commission paid' : 'Payment'} to you – ${moneyMode(m).split(' · ')[0]}`,
     sub: [m.ref, m.note, late(m.on)].filter(Boolean).join(' · '), pay: m.dir === 'from' ? -m.amount : m.amount }));
   money.filter(m => m.kind === 'in' && verified(m) && m.collector === v && isIn(m.on, m)).forEach(m => {
-    lines.push({ day: m.on, on: m.on + 'T23:59', note: `Collected by you for us${fromLine(m)}`, sub: [m.ref, late(m.on)].filter(Boolean).join(' · '), pay: m.amount, coll: true, chq: isChq(m) });
+    lines.push({ day: m.on, on: m.on + 'T23:59', note: `Collected by you for us${fromLine(m)}`, sub: [clOrd(m.party, '', m.payer), m.ref, late(m.on)].filter(Boolean).join(' · '), pay: m.amount, coll: true, chq: isChq(m) });
     if (m.vComm) lines.push({ day: m.on, on: m.on + 'T23:59~', note: 'Your commission on this collection', sub: '', chg: m.vComm });
   });
   lines.sort(lineCmp);
@@ -7413,7 +7417,7 @@ function renderStatement() {
   const cs = vs ? csVendors() : csClients(), want = $('#csClient').dataset.side === side && $('#csClient').value || (vs ? settings.csLastV : settings.csLast) || cs[0] || '';
   $('#csClient').classList.toggle('vTint', !!vs); $('#csClient').innerHTML = cs.map(c => `<option value="${esc(c)}">${esc(vs ? vendorLabel(c) : c)}</option>`).join('') || `<option value="">Add ${vs ? 'vendors' : 'clients'} in Settings first</option>`;
   $('#csClient').value = cs.includes(want) ? want : (cs[0] || ''); $('#csClient').dataset.side = side;
-  $('#csHint').textContent = vs ? 'A statement for the vendor: the work they did with their commission on each entry, money paid to them, what they collected for you, and the balance. Client names, client rates, your commission and margin are never shown. Leave From and To blank for all dates. “Work completed on” puts each entry on the day it was done; “Work received on” on the day the work came in (only work that is done counts; work done later comes into a later statement). The choice is remembered for each vendor.'
+  $('#csHint').textContent = vs ? 'A statement for the vendor: the work they did with their commission on each entry, money paid to them, what they collected for you, and the balance. Each entry shows the client name and the order number. Client rates, your commission and margin are never shown. Leave From and To blank for all dates. “Work completed on” puts each entry on the day it was done; “Work received on” on the day the work came in (only work that is done counts; work done later comes into a later statement). The choice is remembered for each vendor.'
     : 'A simple statement for the client: what you paid out for them with your commission on each entry, what they paid you, and what is due. Vendor names and vendor rates are never shown. Leave From and To blank for all dates. “Work completed on” puts each entry on the day it was done; “Work received on” on the day the work came in (only work that is done counts; the rest is listed as pending and comes into a later statement). The choice is remembered for each client.';
   const c = $('#csClient').value, sub = subFill('#csSub', vs ? '' : c, true), st = csCurrent();
   { const K = !vs && c ? coOf(c) || clientMainCur(c) : ''; $('#csFmt').style.display = K ? '' : 'none'; if (K) { $('#csFmt').value = stFmt(c); $('#csFmt').options[1].text = `Ledger – ${K} only`; $('#csFmt').options[0].text = `Full statement – ₹ and ${K}`; } }

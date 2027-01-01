@@ -1864,6 +1864,8 @@
       <div id="bkUseFromW"><label class="f" for="bkUseFrom" id="bkUseFromL">From (work completed on)</label><input id="bkUseFrom" type="date" max="2099-12-31" style="width:100%"></div>
     </div>
     <label style="display:block; margin-top:8px" id="bkUseCW"><input type="checkbox" id="bkUseC" style="width:auto"> Their commission comes out of this account too</label>
+    <label style="display:block; margin-top:8px" id="bkUseAllW"><input type="checkbox" id="bkUseAll" style="width:auto"> Remove it from all past days too (it was only a test, or the vendor paid with their own money)</label>
+    <div class="note" id="bkUseAllT" style="margin-top:6px"></div>
     <div class="note" style="margin-top:6px">Each payout this vendor completes is taken off this account by itself, so you do not enter it as a payment to them.</div>
   </div>
   <div class="note" id="bkNote" style="margin-top:6px"></div>
@@ -4085,7 +4087,7 @@ const HELP_Q = [
   ['How do I merge two vendors into one?', ['In <a href="#settings/vendors">Settings → Vendors</a>, click <b>Merge two vendors…</b>. Choose the vendor to merge and the one that stays.', 'Check the name and the table: it shows both balances and the balance together. Click <b>Merge</b>.', 'Entries, payments, Inventory sales and Cash Book entries move. Amounts and the commission of payouts already done do not change. A full backup file is saved first.']],
   ['I sold USDT (or CAD) to someone. How is it settled in their name?', ['In <a href="#inventory">Inventory</a>, choose <b>Sell</b>, type the name under <b>Sold to</b>, the amount and your rate. Under <b>₹ value goes on</b>, choose their client or vendor account and save.', 'The stock goes down at once. What a client owes you goes up; what you owe a vendor goes down. It shows on their statement without your cost or profit.', 'Someone new? Click <b>+ New name</b> and choose client or vendor.', 'When they pay, click <b>+ Payment received</b> beside their name in the <b>Sold to</b> list. A client’s receipt counts after you verify it.']],
   ['How do I add a mode with its own rate, and see the profit or loss?', ['In <a href="#testing">Daily Entry</a>, under <b>Mode</b>, click <b>+ New mode</b> and type its name. Its rate goes beside the amount and the client’s rate. The rate is remembered for next time. All modes are in <a href="#settings/currencies">Settings → Currencies &amp; modes</a>.', 'On <b>Receive</b>, a mode rate above the client’s rate is a profit. On <b>Pay</b>, a mode rate below the client’s rate is a profit.', 'It counts once the receipt is verified or the payment is Done, and shows in the Profit &amp; Loss, the summaries, the ledger and every Margin column. Balances do not change, and client and vendor files never show it.', 'To correct it on a saved entry, click the mode’s name on the entry.']],
-  ['My vendor pays out from my account (e.g. Star Enterprise). How do I add money and see it day by day?', ['In <a href="#bankbook">Bank accounts</a>, click <b>+ Bank account</b> and type its name. Under <b>Vendor who pays out from this account</b>, choose the vendor and the first day.', 'Open the account and click <b>+ Add money</b> each time you put money in, and <b>+ Expense</b> for charges and other costs.', 'Give the vendor work as usual. When you mark a payout Done, the amount and their commission come off the account.', 'The daily report is in <a href="#reports">Reports</a> → <b>Bank report</b> → <b>Daily</b>. Choose the account and <b>Today</b>, or a whole month.']],
+  ['My vendor pays out from my account (e.g. Star Enterprise). How do I add money and see it day by day?', ['In <a href="#bankbook">Bank accounts</a>, click <b>+ Bank account</b> and type its name. Under <b>Vendor who pays out from this account</b>, choose the vendor and the first day.', 'Open the account and click <b>+ Add money</b> each time you put money in, and <b>+ Expense</b> for charges and other costs.', 'Give the vendor work as usual. When you mark a payout Done, the amount and their commission come off the account.', 'The daily report is in <a href="#reports">Reports</a> → <b>Bank report</b> → <b>Daily</b>. Choose the account and <b>Today</b>, or a whole month.', 'Was it only a test? Open the account, click <b>Change account</b>, choose <b>No vendor</b> and tick <b>Remove it from all past days too</b>. The lines “Paid from our account …” leave the vendor’s statement.']],
   ['How do I put money in the bank for a vendor to use, and where is their commission?', ['In <a href="#bankbook">Bank accounts</a>, click your bank, then <b>+ Payment to vendor</b>. Choose the vendor and <b>Money for payouts</b>, type the amount and save. It goes out of your bank and is held in the vendor’s account.', 'When you mark their payouts Done, the amount and their commission are taken off by themselves. The commission rate is in <a href="#settings/vendors">Settings → Vendors</a>.', 'If you pay the commission separately, enter it the same way and choose <b>Commission paid to the vendor</b>.', 'To see it all, open <a href="#reports">Reports</a> → <b>Bank report</b>: <b>By bank</b>, <b>By vendor</b> (what is left with each vendor) and <b>Payments to vendors</b>.']],
   ['How do I see which clients and vendors had work on a date?', ['In <a href="#reports">Reports</a>, choose only the dates at the top. For one day, choose <b>Choose dates…</b> and pick the day under From.', 'A card appears for each client and vendor with work, payments or receipts on those dates, with the number of entries and the amounts.', 'Click a card to open their statement for the same dates. <b>‹ All reports</b> brings the cards back.']],
   ['How do I see the entries no vendor has yet?', ['In <a href="#reports">Reports</a>, open <b>Entries not assigned</b> under Checks and files. It lists all work still to be paid that has no vendor, with the days waiting.', 'Tick the entries, choose the vendor and click <b>Assign</b>. The vendor’s name is shown with their work file, ready to download. In the Day Book the vendor’s name is under the name of each entry.', 'The work file’s name has the client, the vendor and the date.']],
@@ -11736,15 +11738,24 @@ function bkOpen(b, cur, then) {
   $('#bkDel').style.display = b && !used ? '' : 'none'; $('#bkNote').textContent = used ? 'The currency cannot be changed – this account already has entries.' : '';
   const u = b ? vaUser(b.id) : '', a = u && vaNow(u);
   $('#bkUse').innerHTML = '<option value="">No vendor</option>' + settings.vendors.map(v => `<option value="${esc(v.code)}">${esc(vendorLabel(v.code))}</option>`).join(''); $('#bkUse').value = u;
-  $('#bkUseFrom').value = a?.from || todayISO(); $('#bkUseC').checked = a ? !!a.comm : true; bkUseSync();
+  $('#bkUseFrom').value = a?.from || todayISO(); $('#bkUseC').checked = a ? !!a.comm : true; $('#bkUseAll').checked = false; bkUseSync();
   $('#bkDlg').showModal(); $('#bkBank').focus();
+}
+// what vendors paid out of this account so far: {vendor: {n, v: ₹ with the commission taken from it}}
+function vaUsed(id) { const o = {}; acctEntries().forEach(e => { if (e.from !== id) return; const x = o[e.vendor] ||= { n: 0, v: 0 }; x.n += e.rev ? -1 : 1; x.v = r2(x.v + e.draw); }); return o; }
+// as if no vendor ever paid out from this account: the choice by date goes, and so does what a merge fixed on the payouts (ev.va)
+function vaWipe(id) {
+  Object.keys(settings.vendorAcct || {}).forEach(v => vaList(v).forEach(a => { if (a.bank === id) a.bank = ''; }));
+  data.forEach(r => (r.history || []).forEach(ev => { if (ev.va?.bank !== id) return; if (vaOn(ev.va.v, dayKey(ev.on))) ev.va.bank = ''; else delete ev.va; })); // another account of that day must not step in
 }
 // a vendor's payouts are in ₹, so only a ₹ account can be used for them
 function bkUseSync() {
   const inr = (cNorm($('#bkCur').value) || 'INR') === 'INR', u = $('#bkUse').value, was = bkEdit ? vaUser(bkEdit.id) : ''; $('#bkUseWrap').style.display = inr ? '' : 'none';
-  $('#bkUseFromW').style.display = u || was ? '' : 'none'; $('#bkUseFromL').textContent = u ? 'From (work completed on)' : 'Stopped from'; $('#bkUseCW').style.display = u ? '' : 'none';
+  const past = bkEdit && inr && !u ? Object.entries(vaUsed(bkEdit.id)) : [], all = past.length && $('#bkUseAll').checked; $('#bkUseAllW').style.display = past.length ? '' : 'none';
+  $('#bkUseAllT').innerHTML = all ? past.map(([v, x]) => `<b>${esc(vendorLabel(v))}</b>: ${x.n} payout${x.n === 1 ? '' : 's'}, ${fmtINR(x.v)} with commission, no longer count${x.n === 1 ? 's' : ''} as paid from this account. Balance now: ${esc(vmBal(balanceOf('out', v)))}. After: <b>${esc(vmBal(r2(balanceOf('out', v) + x.v)))}</b>.`).join('<br>') : '';
+  $('#bkUseFromW').style.display = u || was && !all ? '' : 'none'; $('#bkUseFromL').textContent = u ? 'From (work completed on)' : 'Stopped from'; $('#bkUseCW').style.display = u ? '' : 'none';
 }
-$('#bkUse').addEventListener('change', () => { if (!bkEdit || $('#bkUse').value !== vaUser(bkEdit.id)) $('#bkUseFrom').value = todayISO(); bkUseSync(); }); $('#bkCur').addEventListener('input', bkUseSync);
+$('#bkUse').addEventListener('change', () => { if (!bkEdit || $('#bkUse').value !== vaUser(bkEdit.id)) $('#bkUseFrom').value = todayISO(); bkUseSync(); }); $('#bkCur').addEventListener('input', bkUseSync); $('#bkUseAll').addEventListener('change', bkUseSync);
 $('#bkCancel').addEventListener('click', () => $('#bkDlg').close());
 $('#bkSave').addEventListener('click', () => {
   const bank = $('#bkBank').value.trim(), cur = cNorm($('#bkCur').value) || 'INR', no = $('#bkNo').value.trim();
@@ -11752,15 +11763,15 @@ $('#bkSave').addEventListener('click', () => {
   if (!/^[A-Z]{2,6}$/.test(cur)) { $('#bkCur').focus(); return toast('Type the currency, e.g. INR or CAD'); }
   if (no && bkList().some(x => x !== bkEdit && x.no === no && x.cur === cur)) return toast('That account number is already in the list');
   const email = $('#bkMail').value.trim(); if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { $('#bkMail').focus(); return toast('The email ID does not look right – e.g. name@example.com'); }
-  const use = cur === 'INR' ? $('#bkUse').value : '', useWas = bkEdit ? vaUser(bkEdit.id) : '', useOn = $('#bkUseFrom').value;
-  if ((use || useWas) && !useOn) { $('#bkUseFrom').focus(); return toast('Choose the day the vendor starts or stops'); }
-  if ((use || useWas) && useOn > todayISO()) { $('#bkUseFrom').focus(); return toast('The date is in the future – please check'); }
+  const use = cur === 'INR' ? $('#bkUse').value : '', useWas = bkEdit ? vaUser(bkEdit.id) : '', useOn = $('#bkUseFrom').value, wipe = !!bkEdit && !use && $('#bkUseAllW').style.display !== 'none' && $('#bkUseAll').checked;
+  if (!wipe && (use || useWas) && !useOn) { $('#bkUseFrom').focus(); return toast('Choose the day the vendor starts or stops'); }
+  if (!wipe && (use || useWas) && useOn > todayISO()) { $('#bkUseFrom').focus(); return toast('The date is in the future – please check'); }
   if (use && $('#bkOpenOn').value > useOn) { $('#bkUseFrom').focus(); return toast('The vendor cannot start before the opening balance date'); }
   { const o = use && use !== useWas && vaNow(use); if (o?.bank && bkOf(o.bank) && !confirm(`${vendorLabel(use)} pays out from ${bkName(o.bank)} now.\n\nFrom ${ymdToDmy(useOn)}, use ${bank} instead?`)) return; }
   const b = bkEdit || { id: 'bk' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6) };
   Object.assign(b, { bank, holder: $('#bkHolder').value.trim(), no, code: $('#bkCode').value.trim(), email, cur, open: r2(parseFloat($('#bkOpenAmt').value) || 0), openOn: $('#bkOpenOn').value, off: $('#bkOff').checked, def: $('#bkDef').checked && !$('#bkOff').checked });
   if (!bkEdit) { (settings.myBanks ||= []).push(b); if (!bkThen) settings.bpSel = b.id; }
-  if (useWas && useWas !== use) vaPut(useWas, { from: useOn, bank: '' });
+  if (wipe) vaWipe(b.id); else if (useWas && useWas !== use) vaPut(useWas, { from: useOn, bank: '' });
   if (use) { if (use === useWas) { const a = vaNow(use); if (a.from !== useOn) settings.vendorAcct[use] = vaList(use).filter(x => x !== a); } vaPut(use, { from: useOn, bank: b.id, comm: $('#bkUseC').checked }); }
   if (b.def) bkList().forEach(x => { if (x !== b && x.cur === cur) x.def = false; });
   const then = bkThen; save(); $('#bkDlg').close(); toast(`${bkName(b.id)} ${bkEdit ? 'updated' : 'added'}`); renderAll(); then?.(b.id);

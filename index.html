@@ -482,6 +482,7 @@
   <button id="ncOpen" class="primary" style="display:none">Set commission</button>
   <button id="drSkip" title="Hide the client, vendor and commission reminders until tomorrow">Skip today</button>
 </div>
+<div id="shRemind" class="remind" style="display:none"><span id="shRmTxt"></span><button id="shRmOpen" class="primary">Extend or stop…</button><button id="shRmSkip" title="Hide this until tomorrow">Skip today</button></div>
 <main>
   <!-- ================= DASHBOARD ================= -->
   <!-- ================= EXECUTIVE SUMMARY ================= -->
@@ -1344,6 +1345,7 @@
       <a href="#settings/companies" data-stab="companies">Companies</a>
       <a href="#settings/clients" data-stab="clients">Clients</a>
       <a href="#settings/vendors" data-stab="vendors">Vendors</a>
+      <a href="#settings/access" data-stab="access">Client access</a>
       <a href="#settings/banks" data-stab="banks">Banks</a>
       <a href="#settings/mybanks" data-stab="mybanks">My bank accounts</a>
       <a href="#settings/currencies" data-stab="currencies">Currencies &amp; modes</a>
@@ -1485,6 +1487,29 @@
           </select>
           <span class="note"><b>Same as client order number</b>: the vendor gets the same number as the client order, and it follows any change to the client order number. Other choices give the vendor its own number: <b>vendor code</b> – <b>month</b> (Dec) + <b>date</b> (01) – <b>order no.</b> for that vendor on that day (01, 02 …). E.g. vendor code “Chit”, 1 December, first order → Chit-Dec01-01.</span>
         </div>
+      </div>
+    </div>
+    <div class="card stab" data-stab="access" id="shTab">
+      <h3 style="margin:0 0 4px">Client access</h3>
+      <p class="note" style="margin:0 0 10px">Give a client or vendor a view-only page with their own entries and balance. They sign in with their Gmail. They cannot change anything or see anyone else. Access ends by itself after the end date.</p>
+      <div id="shMsg" class="remind" style="display:none; justify-content:flex-start; border-radius:8px; margin-bottom:10px"></div>
+      <div id="shForm">
+        <div style="display:flex; gap:10px 12px; align-items:flex-end; flex-wrap:wrap">
+          <div><label class="f" for="shEmail">Gmail</label><input id="shEmail" type="email" placeholder="name@gmail.com" autocomplete="off" style="width:220px"></div>
+          <div><label class="f" for="shKind">Type</label><select id="shKind"><option value="c">Client</option><option value="v">Vendor</option></select></div>
+          <div><label class="f" for="shWho">Name</label><select id="shWho" style="min-width:160px"></select></div>
+          <div class="subWrap"><label class="f" for="shSub">Which entries</label><select id="shSub"></select></div>
+          <div><label class="f" for="shStart">Start date</label><input id="shStart" type="date" max="2099-12-31"></div>
+          <div><label class="f" for="shEnd">End date (last day)</label><input id="shEnd" type="date" max="2099-12-31"></div>
+          <div><label class="f" for="shRem">Remind me before (days)</label><input id="shRem" type="number" min="0" max="60" step="1" value="3" style="width:90px"></div>
+          <div><label class="f" for="shHist">Show entries from</label><input id="shHist" type="date" max="2099-12-31" title="Blank = all their entries. Earlier entries are shown as one opening balance."></div>
+          <button id="shAdd" class="primary">Give access</button>
+        </div>
+        <p class="note" style="margin:6px 0 12px">“Show entries from” blank = all entries. With a date, older entries are one opening balance.</p>
+        <div class="tablewrap"><table>
+          <thead><tr><th>Gmail</th><th>Sees</th><th>Start date</th><th>End date</th><th>Remind before</th><th>Status</th><th></th></tr></thead>
+          <tbody id="shRows"></tbody></table><div class="empty" id="shEmpty">Nobody has access yet.</div></div>
+        <p class="note">Their page follows your Register while it is open and signed in on one of your computers.</p>
       </div>
     </div>
     <div class="card stab" data-stab="banks">
@@ -2511,7 +2536,7 @@ function route() {
     document.querySelectorAll('#exTabs a').forEach(a => a.classList.toggle('active', a.dataset.xt === (nx ? 'client' : 'main')));
   }
   if (page === 'settings') {
-    const tabs = ['general', 'help', 'companies', 'clients', 'vendors', 'banks', 'mybanks', 'currencies', 'cashbook', 'files', 'log', 'danger', ...(fmtOn ? ['formats'] : [])];
+    const tabs = ['general', 'help', 'companies', 'clients', 'vendors', 'access', 'banks', 'mybanks', 'currencies', 'cashbook', 'files', 'log', 'danger', ...(fmtOn ? ['formats'] : [])];
     $('#fmtTab').style.display = fmtOn ? '' : 'none';
     // Danger opens only when asked for by its own tab – never as the remembered tab
     const t = tabs.includes(sub) ? sub : (tabs.includes(settingsTab) && settingsTab !== 'danger' ? settingsTab : 'general');
@@ -4106,6 +4131,7 @@ const HELP_Q = [
   ['An entry was uploaded twice. How do I delete it?', ['Go to <a href="#settings/danger">Settings → Edit / Delete</a> and search for it.', 'Tick only the extra one, check it in the review and type <b>DELETE</b>.', 'Take a backup first: a deleted entry cannot be brought back without one.']],
   ['What is the difference between Work received on and Work completed on?', ['<b>Work received on</b> is the day the work came to you. <b>Work completed on</b> is the day it was paid.', 'Balances always go by the completed date. In statements and reports you can choose which date to use.']],
   ['What can clients and vendors see?', ['Clients never see your vendors, vendor rates or margin. Vendor statements show the client name and order number on each entry, never client rates, your commission or margin.', 'The UTR and the words “Work received on” are not printed in their files either.', 'Files marked <b>Internal</b> show everything. Don’t send those.']],
+  ['How do I let a client or vendor see only their own entries?', ['Go to <a href="#settings/access">Settings → Client access</a>. Type their Gmail, choose their name, the start date and the end date, then click <b>Give access</b>.', 'Click <b>Copy invite</b> and send it to them. They sign in with that Gmail and can only look.', 'You get a reminder at the top before the end date. Access ends by itself after it, unless you extend it. <b>Stop</b> ends it at once.']],
   ['How do I take a backup?', ['Go to <a href="#settings/general">Settings → General</a> and click <b>Export Excel</b>.', 'Keep the file somewhere safe. It holds your full data.']],
 ];
 const hpPlain = h => h.replace(/<[^>]+>/g, ' ');
@@ -5222,6 +5248,7 @@ function renderSettings() {
   renderCompanies();
   renderVendors();
   $('#setVoFmt').value = voFmt();
+  shRender();
   renderBanks();
   cbsRender();
   renderBulkDelete();
@@ -5642,6 +5669,7 @@ $('#clientSetRows').addEventListener('change', e => {
     siClear(new Set(siList(old).map(x => x.id))); delete settings.stmts?.[old]; // merged in: its entries count as not sent yet
     delete settings.orderSeries?.[old];
   } else {
+    shRename(old, nu); // a new name only: after a merge access is given again by hand, as more entries would be seen
     reGroup(nu); settings.clients = settings.clients.map(x => x === old ? nu : x).sort();
     if (settings.orderSeries?.[old]) { settings.orderSeries[nu] = settings.orderSeries[old]; delete settings.orderSeries[old]; }
     if (settings.clientComm?.[old]) { settings.clientComm[nu] = settings.clientComm[old]; delete settings.clientComm[old]; }
@@ -12646,7 +12674,7 @@ async function cloudChipClick() {
   if (!confirm(`Signed in as ${CLOUD.email}.\n\nSign out of online sync on this browser?`)) return;
   if (CLOUD.timer) await cloudPush();
   const wipe = confirm('Also remove the Register data from this browser?\n\nOK = remove it here (it stays safe online).\nCancel = keep a copy on this browser.');
-  CLOUD.unsub?.(); CLOUD.unsub = null; CLOUD.ready = false;
+  CLOUD.unsub?.(); CLOUD.unsub = null; CLOUD.ready = false; shStop();
   await CLOUD.auth.signOut();
   if (wipe) { [...CLOUD_KEYS.map(k => STORE + k), STORE + '.cloudHashes', STORE + '.cloudUid', STORE + '.calcUi'].forEach(k => localStorage.removeItem(k)); location.reload(); }
 }
@@ -12676,6 +12704,7 @@ async function cloudPush() {
     for (let i = n; i < old; i++) batch.delete(cloudPart(name, i));
     keys[name] = { n, h }; changed.push([k, h]);
   }
+  shQueue(4000); // the pages of clients with access follow
   if (!changed.length) return cloudChip('ok', '☁ Synced', `Signed in as ${CLOUD.email} · click to sign out`);
   // merge: only the lists sent now are updated, so two devices saving different lists at once both keep theirs
   batch.set(CLOUD.db.doc(`users/${CLOUD.uid}/meta/state`), { keys: Object.fromEntries(changed.map(([k]) => [cloudName(k), keys[cloudName(k)]])), dev: CLOUD.dev, rev: Date.now(), at: firebase.firestore.FieldValue.serverTimestamp() }, { merge: true });
@@ -12704,7 +12733,7 @@ async function cloudPull(m, only) { // only: just these lists (at sign-in); othe
     if (CLOUD.timer) { CLOUD.meta = { keys: m.keys || {} }; got.forEach(([k]) => delete CLOUD.hashes[k]); return; }
     got.forEach(([k, s, h]) => { if (s) cloudApplyLocal(k, s); CLOUD.hashes[k] = h; });
     CLOUD.meta = { keys: m.keys || {} }; localStorage.setItem(STORE + '.cloudHashes', JSON.stringify(CLOUD.hashes));
-    if (got.length) { buildBanks(); renderAll(); toast('Updated from your online Register'); }
+    if (got.length) { buildBanks(); renderAll(); toast('Updated from your online Register'); shQueue(20000); } // the other device sends it; this one only if that did not happen
     cloudChip('ok', '☁ Synced', `Signed in as ${CLOUD.email} · click to sign out`);
   } catch (e) { if (!/changed while/.test(e.message)) cloudChip('bad', '☁ Sync problem', e.message); }
   finally { CLOUD.pulling = false; if (CLOUD.again) { const a = CLOUD.again; CLOUD.again = null; cloudPull(a); } }
@@ -12739,7 +12768,169 @@ async function cloudStart(u) {
   localStorage.setItem(STORE + '.cloudUid', u.uid);
   if (!CLOUD.timer && !$('#cloudChip.bad')) cloudChip('ok', '☁ Synced', `Signed in as ${CLOUD.email} · click to sign out`);
   CLOUD.unsub = ref.onSnapshot(s => { if (!s.exists || s.metadata.hasPendingWrites) return; const d = s.data(); if (d.dev === CLOUD.dev) return; cloudPull(d); }, e => cloudChip('bad', '☁ Sync stopped', e.message));
+  shStart();
 }
+// ---------- Client access: a view-only page (view.html) for a client or vendor ----------
+// shares/<my uid>/viewers/<their gmail> = who, start, end, on/off; its parts hold a copy of that one statement, as text.
+// The list lives online only. The Firestore rules let that Gmail read its own copy between the two dates, and nothing else.
+var shHeads = [], shUnsub = null, shT = 0, shState0 = '', shBusy = false, shAgain = false, shFail = {};
+const shCol = () => CLOUD.db.collection(`shares/${CLOUD.uid}/viewers`);
+const shTs = ymd => firebase.firestore.Timestamp.fromDate(new Date(ymd + 'T00:00'));
+const shUrl = () => new URL(`view.html?o=${CLOUD.uid}`, location.href.split('#')[0].split('?')[0]).href;
+const shDays = v => Math.round((new Date(v.endD + 'T12:00') - new Date(todayISO() + 'T12:00')) / 864e5); // 0 = ends today
+const shIs = v => !v.active ? 'off' : Date.now() < v.start.toMillis() ? 'soon' : Date.now() >= v.end.toMillis() ? 'over' : 'on';
+// whose statement now: a client can be grouped under another one, or taken out of the group, after access was given
+function shWho(v) {
+  if (v.kind === 'v') return vendorBy(v.who) ? { c: v.who, sub: '' } : null;
+  let c = v.who, sub = v.sub || '';
+  if (sub && sub !== '-' && groupHit(sub) !== sub) { c = sub; sub = ''; } // no longer grouped: on its own again
+  const k = groupHit(c); if (k) { c = mainOf(k); sub = k; } // grouped: still only its own entries
+  else if (sub && sub !== '-') c = mainOf(sub);
+  return settings.clients.includes(c) ? { c, sub } : null;
+}
+const shName = v => v.kind === 'v' ? vendorLabel(v.who) : (w => w ? subName(w.c, w.sub) : v.who)(shWho(v));
+// the text of their page: the same figures as Reports → Statements, nothing internal
+function shPayload(v) {
+  const w = shWho(v); if (!w) return null;
+  const vs = v.kind === 'v';
+  return subScope(w.c, w.sub, () => {
+    const st = siMake(w.c, v.hist || '', '', { by: stBy(w.c, vs) }, vs), K = vs ? '' : stCoK(w.c), L = stL(st), N = '\n';
+    const out = { biz: settings.bizName || settings.me || '', bizPhone: settings.bizPhone || '', who: vs ? vendorBy(w.c).name || w.c : st.who };
+    if (K) {
+      const x = coStmt(st), n = a => a ? pdfNum(a) : '', sg = a => a < -0.005 ? `(${pdfNum(-a)})` : pdfNum(Math.abs(a));
+      return { ...out, bal: { v: Math.abs(x.close) < 0.005 ? 'Settled' : `${K} ${pdfNum(Math.abs(x.close))}`, s: x.close > 0.005 ? 'held for you' : x.close < -0.005 ? 'due from you' : 'nothing to pay', adv: x.close > -0.005 },
+        facts: [['Entries', String(x.n)], [`In ${K}`, pdfNum(x.inn)], [`Out ${K}`, pdfNum(x.out)]], cols: [`In ${K}`, `Out ${K}`, `Balance ${K}`], open: sg(x.open),
+        lines: x.rows.map(l => ({ d: l.day, n: l.note, s: l.sub, v: [n(l.inn), n(l.out), sg(l.bal)] })), tot: [n(x.inn), n(x.out), sg(x.close)], pend: null };
+    }
+    const P = st.pw, c = st.close;
+    return { ...out, bal: { v: balEnd(st, 'close', fmtINR, N), s: c > 0.005 ? (vs ? 'payable to you' : 'due from you') : c < -0.005 ? (vs ? 'advance with you' : 'your advance with us') : 'nothing to pay in ₹', adv: vs ? c > -0.005 : c < 0.005 },
+      facts: [[L.paidOut, `${st.nOut} · ${fmtINR(st.out)}`], ['Commission', fmtINR(st.comm)], ...(st.nBack ? [['Returned by bank', fmtINR(st.back)]] : []), ...(st.held ? [['Received for you', fmtINR(st.held)]] : []), [L.recd, fmtINR(st.recd)], ...(st.coll ? [['Collected by you for us', fmtINR(st.coll)]] : [])],
+      cols: [L.pay, L.chg, 'Balance'], open: balEnd(st, 'open', fmtINR, N),
+      lines: st.lines.map(l => ({ d: l.day, n: l.note, s: l.sub || '', v: [l.pay ? lineChg(l, fmtINR, N) : '', l.chg ? lineChg(l, fmtINR, N) : '', balCell(st, l, fmtINR, N)] })),
+      tot: [fmtINR(st.paid), fmtINR(st.chg), balEnd(st, 'close', fmtINR, N)],
+      pend: P ? { t: `Pending entries, not paid yet (${P.n})`, lines: P.lines.map(l => ({ d: l.day, n: l.note, s: l.sub || '', v: [pwCell(l, fmtINR, N)] })), facts: [['Pending total', pwTotTxt(P, fmtINR)], [pwAfterLbl(P.after), fmtINR(Math.abs(P.after))]] } : null };
+  });
+}
+// only from a Register that is up to date with the online one: an old or empty browser never sends its figures
+const shFresh = () => { if (CLOUD.timer || CLOUD.pulling) return false; const loc = cloudLocal(); return CLOUD_KEYS.every(k => { const e = CLOUD.meta.keys?.[cloudName(k)]; return e && e.h === cloudHash(loc[k]); }); };
+function shQueue(ms) { if (!shUnsub) return; clearTimeout(shT); shT = setTimeout(shSend, ms); }
+const shParts = (v, from, n, b) => { for (let i = from; i < n; i++) b.delete(shCol().doc(v.id).collection('parts').doc(String(i))); };
+async function shSend() {
+  if (!CLOUD?.ready || !shUnsub || shState0 !== 'ok') return;
+  if (subNow) return shQueue(1000);
+  if (shBusy) { shAgain = true; return; }
+  shBusy = true; const uid = CLOUD.uid;
+  try {
+    const live = shHeads.some(v => ['on', 'soon'].includes(shIs(v))), fresh = live && shFresh();
+    for (const v of [...shHeads]) {
+      if (CLOUD.uid !== uid) break;
+      try {
+        const ref = shCol().doc(v.id), b = CLOUD.db.batch();
+        if (['off', 'over'].includes(shIs(v))) { // ended or stopped: their copy is removed as well
+          if (v.n) { b.update(ref, { n: 0, h: '', ver: '' }); shParts(v, 0, v.n, b); await b.commit(); }
+          continue;
+        }
+        if (!fresh) continue;
+        const p = shPayload(v); if (!p) continue;
+        const s = JSON.stringify(p), h = cloudHash(s); if (h === v.h && v.n) continue;
+        const n = Math.ceil(s.length / CLOUD_CHUNK), ver = Math.random().toString(36).slice(2) + Date.now().toString(36);
+        b.update(ref, { n, h, ver, at: firebase.firestore.FieldValue.serverTimestamp() }); // update, not set: access removed meanwhile is never brought back
+        for (let i = 0; i < n; i++) b.set(ref.collection('parts').doc(String(i)), { s: s.slice(i * CLOUD_CHUNK, (i + 1) * CLOUD_CHUNK), ver });
+        shParts(v, n, v.n || 0, b);
+        await b.commit(); delete shFail[v.id];
+      } catch (e) { if (e.code !== 'not-found') { shFail[v.id] = e.message; console.error('Client access', v.id, e); } }
+    }
+    if (live && !fresh) shQueue(15000);
+  } finally { shBusy = false; shRender(); if (shAgain) { shAgain = false; shQueue(1500); } }
+}
+function shStart() {
+  shStop(); shState0 = 'wait';
+  shUnsub = shCol().onSnapshot(q => {
+    shState0 = 'ok'; shHeads = q.docs.map(d => ({ id: d.id, ...d.data() })).filter(v => v.start && v.end).sort((a, b) => a.endD.localeCompare(b.endD) || a.id.localeCompare(b.id));
+    shRender(); shRemind(); shQueue(1500);
+  }, e => { shUnsub = null; shHeads = []; shState0 = e.code === 'permission-denied' ? 'rules' : 'err'; shRender(); shRemind(); });
+}
+function shStop() { shUnsub?.(); shUnsub = null; clearTimeout(shT); shHeads = []; shState0 = ''; shFail = {}; shRender(); shRemind(); }
+function shRename(old, nu) { // a client's name was changed in Settings → Clients
+  if (!shUnsub) return;
+  shHeads.filter(v => v.kind === 'c' && v.who === old).forEach(v => { v.who = nu; shCol().doc(v.id).update({ who: nu }).catch(e => toast('Client access: ' + e.message)); });
+}
+// the reminder at the top: from the chosen number of days before the end, and for a week after it
+function shRemind() {
+  let skip = ''; try { skip = localStorage.getItem(STORE + '.shSkip') || ''; } catch { /* shown again */ }
+  const L = shHeads.filter(v => { const s = shIs(v), d = shDays(v); return s === 'on' ? d <= (v.remind ?? 3) : s === 'over' && d >= -7; });
+  $('#shRemind').style.display = L.length && skip !== todayISO() ? '' : 'none';
+  $('#shRmTxt').textContent = '⏰ Client access: ' + L.slice(0, 3).map(v => `${shName(v)} (${v.id}) ${shIs(v) === 'over' ? `ended on ${dLong(v.endD)}` : shDays(v) <= 0 ? 'ends today' : `ends in ${shDays(v)} day${shDays(v) === 1 ? '' : 's'}, on ${dLong(v.endD)}`}`).join(' · ') + (L.length > 3 ? ` · and ${L.length - 3} more` : '');
+}
+function shFormFill() {
+  const vs = $('#shKind').value === 'v', keep = $('#shWho').value;
+  const L = vs ? settings.vendors.map(v => [v.code, vendorLabel(v.code)]) : settings.clients.map(c => [c, c]);
+  $('#shWho').innerHTML = '<option value="">Choose…</option>' + L.map(([v, t]) => `<option value="${esc(v)}">${esc(t)}</option>`).join('');
+  $('#shWho').value = L.some(([v]) => v === keep) ? keep : ''; subFill('#shSub', vs ? '' : $('#shWho').value, true);
+}
+function shRender() {
+  if (!$('#shTab').classList.contains('show')) return;
+  const M = $('#shMsg'), ok = shState0 === 'ok'; M.style.display = ok ? 'none' : ''; $('#shForm').style.display = ok ? '' : 'none';
+  if (!ok) { M.innerHTML = shState0 === 'rules' ? `<div><b>One step first: put the new access rules in Firebase.</b><br>1. Click <button id="shRules">Copy the rules</button><br>2. Open <a href="https://console.firebase.google.com/project/${esc(window.FIREBASE_CONFIG.projectId)}/firestore/rules" target="_blank" rel="noopener">Firebase → Firestore → Rules</a>, replace everything there with the copied text and click <b>Publish</b>.<br>3. Come back after a minute and click <button id="shRetry">Check again</button></div>`
+    : shState0 === 'err' ? 'Could not open the list. <button id="shRetry">Try again</button>' : shState0 === 'wait' ? 'Opening the list…' : 'Sign in with Google (☁ at the top right) to give access.'; return; }
+  if (!$('#shStart').value) { $('#shStart').value = todayISO(); $('#shEnd').value = addDaysISO(todayISO(), 30); }
+  if (!$('#shForm').contains(document.activeElement) || !$('#shWho').options.length) shFormFill();
+  if (document.activeElement?.matches('#shRows input')) return; // typing in the list: drawn again when the box is left
+  const S = { on: ['Active', 'ok'], soon: ['Not started', 'warn'], over: ['Ended', 'bad'], off: ['Stopped', 'bad'] };
+  $('#shEmpty').style.display = shHeads.length ? 'none' : 'block';
+  $('#shRows').innerHTML = shHeads.map(v => { const s = shIs(v), d = shDays(v), w = shWho(v);
+    return `<tr data-id="${esc(v.id)}"><td>${esc(v.id)}</td><td><b>${esc(shName(v))}</b><div class="note">${v.kind === 'v' ? 'Vendor' : 'Client'}${v.hist ? ` · entries from ${dLong(v.hist)}` : ''}</div>${w ? '' : '<div style="color:var(--bad)">Name not found in Settings. Their page is not updated: remove this line and give access again.</div>'}</td>
+      <td><input type="date" max="2099-12-31" class="shD" data-f="startD" value="${esc(v.startD)}" aria-label="Start date"></td><td><input type="date" max="2099-12-31" class="shD" data-f="endD" value="${esc(v.endD)}" aria-label="End date"></td>
+      <td><input type="number" min="0" max="60" class="shD" data-f="remind" value="${+(v.remind ?? 3)}" style="width:64px" aria-label="Remind before, days"> days</td>
+      <td style="color:var(--${S[s][1]}); font-weight:600">${S[s][0]}${s === 'on' ? `<div class="note" style="font-weight:400">${d <= 0 ? 'last day today' : `${d} day${d === 1 ? '' : 's'} left`}${v.n ? '' : ' · sending entries…'}</div>` : ''}${shFail[v.id] ? `<div class="note" style="color:var(--bad)">Not sent: ${esc(shFail[v.id])}</div>` : ''}</td>
+      <td style="white-space:nowrap"><button class="shInv">Copy invite</button> <button class="shExt">+30 days</button> <button class="shOff">${v.active ? 'Stop' : 'Start again'}</button> <button class="danger shDel" title="Remove from the list; access ends at once">Remove</button></td></tr>`; }).join('');
+}
+const addDaysISO = (ymd, n) => { const d = new Date(ymd + 'T12:00'); d.setDate(d.getDate() + n); return ymdOf(d); };
+const shSave = (id, o) => shCol().doc(id).update(o).catch(e => toast('Not saved: ' + e.message));
+const shCopy = async (t, msg) => { try { await navigator.clipboard.writeText(t); toast(msg); } catch { prompt('Copy this text:', t); } };
+const shInvite = v => `${settings.bizName || settings.me || 'Hello'}: you can see your entries and balance here, from ${dLong(v.startD)} to ${dLong(v.endD)}.\n\n${shUrl()}\n\nOpen it in Chrome or Safari and sign in with Google as ${v.id}.`;
+$('#shKind').addEventListener('change', () => { $('#shWho').value = ''; shFormFill(); });
+$('#shWho').addEventListener('change', () => subFill('#shSub', $('#shKind').value === 'v' ? '' : $('#shWho').value, true));
+$('#shAdd').addEventListener('click', () => {
+  const id = $('#shEmail').value.trim().toLowerCase(), kind = $('#shKind').value, who = $('#shWho').value, sub = kind === 'c' ? $('#shSub').value || '' : '', startD = $('#shStart').value, endD = $('#shEnd').value, hist = $('#shHist').value, remind = Math.min(60, Math.max(0, Math.round(+$('#shRem').value || 0)));
+  if (!/^[^\s@/]+@[^\s@/]+\.[^\s@/]+$/.test(id)) return toast('Type the full Gmail, e.g. name@gmail.com');
+  if (id === String(CLOUD.email).toLowerCase()) return toast('That is your own account – type the client’s Gmail');
+  if (!who) return toast('Choose the client or vendor');
+  if (!startD || !endD) return toast('Choose the start date and the end date');
+  if (endD < startD) return toast('The end date is before the start date');
+  if (endD < todayISO()) return toast('The end date has already passed');
+  if (shHeads.some(v => v.id === id)) return toast('This Gmail is in the list already – change the dates there, or remove it first');
+  const v = { kind, who, sub }, grp = kind === 'c' && !sub && subsOf(who).length ? ` and all clients grouped under it (${subsOf(who).join(', ')})` : '';
+  if (!confirm(`Give access?\n\n${id}\nwill see: ${shName(v)}${grp}\nfrom ${dLong(startD)} to ${dLong(endD)}${kind === 'v' ? '\n\nA vendor’s page shows the client name on each entry, as in the vendor statement.' : ''}\n\nCheck the Gmail: whoever owns it can see these entries.`)) return;
+  shCol().doc(id).set({ ...v, startD, endD, start: shTs(startD), end: shTs(nextDay(endD)), remind, hist, active: true, n: 0, h: '', ver: '', made: firebase.firestore.FieldValue.serverTimestamp() })
+    .then(() => toast('Access given – click Copy invite and send it')).catch(e => toast('Not saved: ' + e.message));
+  $('#shEmail').value = ''; $('#shWho').value = ''; $('#shHist').value = $('#shStart').value = ''; subFill('#shSub', '', true);
+});
+$('#shRows').addEventListener('change', e => {
+  const f = e.target.dataset.f, v = shHeads.find(x => x.id === e.target.closest('tr')?.dataset.id); if (!f || !v) return;
+  if (f === 'remind') return shSave(v.id, { remind: Math.min(60, Math.max(0, Math.round(+e.target.value || 0))) });
+  const n = { startD: v.startD, endD: v.endD, [f]: e.target.value };
+  if (!n.startD || !n.endD || n.endD < n.startD) { e.target.value = v[f]; return toast(n.endD && n.startD ? 'The end date is before the start date' : 'Choose a date'); }
+  if (n[f] === v[f]) return;
+  shSave(v.id, { ...n, start: shTs(n.startD), end: shTs(nextDay(n.endD)) }); toast(`${f === 'endD' ? 'End' : 'Start'} date changed to ${dLong(n[f])}`);
+});
+$('#shRows').addEventListener('focusout', () => setTimeout(shRender, 0));
+$('#shRows').addEventListener('click', e => {
+  const v = shHeads.find(x => x.id === e.target.closest('tr')?.dataset.id), k = e.target.classList; if (!v || e.target.tagName !== 'BUTTON') return;
+  if (k.contains('shInv')) return shCopy(shInvite(v), 'Invite copied – paste it in WhatsApp or email');
+  if (k.contains('shExt')) { const endD = addDaysISO(v.endD > todayISO() ? v.endD : todayISO(), 30); shSave(v.id, { endD, end: shTs(nextDay(endD)) }); return toast(`Access extended to ${dLong(endD)}`); }
+  if (k.contains('shOff')) { shSave(v.id, { active: !v.active }); return toast(v.active ? `${v.id} can no longer see anything` : 'Access is on again'); }
+  if (k.contains('shDel') && confirm(`Remove ${v.id}?\n\nTheir access ends at once. Your entries are not changed.`)) { const b = CLOUD.db.batch(); shParts(v, 0, v.n || 0, b); b.delete(shCol().doc(v.id)); b.commit().then(() => toast('Access removed')).catch(er => toast('Not removed: ' + er.message)); }
+});
+$('#shMsg').addEventListener('click', async e => {
+  if (e.target.id === 'shRetry') return shStart();
+  if (e.target.id !== 'shRules') return;
+  try { const r = await fetch('firestore.rules', { cache: 'no-store' }); if (!r.ok) throw 0; await shCopy(await r.text(), 'Rules copied – paste them in Firebase and click Publish'); } catch { toast('Could not read the rules file – check the internet connection'); }
+});
+$('#shRmOpen').addEventListener('click', () => { location.hash = '#settings/access'; });
+$('#shRmSkip').addEventListener('click', () => { try { localStorage.setItem(STORE + '.shSkip', todayISO()); } catch { /* only hidden now */ } $('#shRemind').style.display = 'none'; });
+setInterval(() => { if (shHeads.length) { shRemind(); shRender(); if (shHeads.some(v => v.n && shIs(v) === 'over')) shQueue(500); } }, 600000);
+
 function cloudInit() {
   if (!window.FIREBASE_CONFIG) return; // not set up: this device only, as before
   if (!window.firebase?.initializeApp) return cloudChip('bad', '☁ Offline', 'Online sync could not load (no internet?) – working on this browser; reload when online');
@@ -12749,7 +12940,7 @@ function cloudInit() {
   let dev = localStorage.getItem(STORE + '.cloudDev'); if (!dev) { dev = Math.random().toString(36).slice(2) + Date.now().toString(36); localStorage.setItem(STORE + '.cloudDev', dev); }
   CLOUD = { db, auth: firebase.auth(), dev, uid: '', ready: false, hashes: {}, meta: { keys: {} }, timer: 0 };
   cloudChip('busy', '☁ Checking sign-in…');
-  CLOUD.auth.onAuthStateChanged(u => { if (u) cloudStart(u); else { Object.assign(CLOUD, { uid: '', ready: false }); cloudChip('', '☁ Not signed in', 'Click to sign in and sync online'); cloudGate(true); } });
+  CLOUD.auth.onAuthStateChanged(u => { if (u) cloudStart(u); else { Object.assign(CLOUD, { uid: '', ready: false }); shStop(); cloudChip('', '☁ Not signed in', 'Click to sign in and sync online'); cloudGate(true); } });
   // send waiting changes before the page closes or goes to the background
   addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && CLOUD.timer) cloudPush(); });
   addEventListener('online', () => { if (CLOUD.ready && !CLOUD.timer) cloudChip('ok', '☁ Synced', `Signed in as ${CLOUD.email} · click to sign out`); });

@@ -23,3 +23,10 @@ Your data is kept in Firebase (Firestore), under your Google account only.
 - Every change is saved on this browser and sent online about a second later; your other devices update by themselves.
 - No internet: keep working; changes go online when it is back.
 - If two devices change the same thing at the same moment, the later save wins.
+
+## 4. Client access (view-only pages)
+1. Publish the current `firestore.rules` again: **Firestore Database → Rules**, replace everything, **Publish**. Needed once, before the first access is given.
+2. In the Register, **Settings → Client access**: type the Gmail, choose the client or vendor, the start and end dates, and click **Give access**. Send them the text from **Copy invite**.
+3. They open `view.html` and sign in with that Gmail. The rules let them read one copy of their own statement, only between the two dates.
+- The reminder before the end date shows at the top of the Register. Access ends by itself, even if the Register is closed.
+- Stopping, removing or ending access also deletes their online copy (after the end date: the next time the Register is open).

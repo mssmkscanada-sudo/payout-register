@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>My account</title>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<style>
+  :root { --bg: #f6f7f9; --card: #fff; --ink: #1d2433; --muted: #5f677a; --line: #e3e6ec; --accent: #2457d6; --ok: #17803d; --due: #b93a16; --warn: #8a4f00; --warnbg: #fff4e0; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.45 system-ui, "Segoe UI", Roboto, Arial, sans-serif; }
+  button, input { font: inherit; }
+  button { padding: 8px 14px; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: var(--ink); cursor: pointer; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  input { padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: var(--ink); min-width: 0; }
+  [hidden] { display: none !important; }
+  .note { color: var(--muted); font-size: 13px; }
+  #gate { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 16px; }
+  #gate .box { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 28px; max-width: 420px; width: 100%; text-align: center; }
+  #gate h1 { font-size: 20px; margin: 0 0 8px; } #gate p { margin: 0 0 18px; overflow-wrap: anywhere; } #gate button { margin: 4px; }
+  #app { max-width: 1080px; margin: 0 auto; padding: 16px; }
+  header { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; align-items: flex-start; margin-bottom: 14px; }
+  header h1 { font-size: 20px; margin: 0; } header .r { text-align: right; overflow-wrap: anywhere; }
+  #ends { background: var(--warnbg); color: var(--warn); border-radius: 8px; padding: 9px 12px; margin-bottom: 12px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px; margin-bottom: 12px; }
+  #balV { font-size: 26px; font-weight: 700; white-space: pre-line; color: var(--due); } #balV.adv { color: var(--ok); }
+  .facts { display: flex; flex-wrap: wrap; gap: 6px 24px; margin-top: 10px; font-size: 14px; }
+  .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; } .bar #q { flex: 1 1 180px; }
+  .wrap { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; font-size: 14px; }
+  th, td { padding: 8px 10px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+  th { background: #f1f3f6; white-space: nowrap; } td:first-child { white-space: nowrap; }
+  th.n, td.n { text-align: right; white-space: pre-line; font-variant-numeric: tabular-nums; }
+  td .sub { color: var(--muted); font-size: 12.5px; overflow-wrap: anywhere; }
+  tr.bd td { font-weight: 700; background: #f8f9fb; }
+  @media (max-width: 640px) {
+    header .r { text-align: left; }
+    thead { display: none; } table, tbody, tr, td { display: block; } tr { border-bottom: 1px solid var(--line); padding: 10px 0; }
+    td { border: 0; padding: 2px 0; } td:empty { display: none; }
+    td.n { display: flex; justify-content: space-between; gap: 16px; } td.n::before { content: attr(data-h); color: var(--muted); font-size: 13px; white-space: normal; } tr.bd td { background: none; }
+  }
+  @media print { .noPrint { display: none !important; } body { background: #fff; } #app { max-width: none; padding: 0; } .card { border: 0; padding: 0; } }
+</style>
+</head>
+<body>
+<div id="gate"><div class="box"><h1 id="gT">My account</h1><p id="gP" class="note">Loading…</p>
+  <button id="gIn" class="primary" hidden>Sign in with Google</button><button id="gTry" hidden>Try again</button><button id="gOut" hidden>Use another account</button></div></div>
+<div id="app" hidden>
+  <header><div><h1 id="biz"></h1><div class="note" id="bizPh"></div></div>
+    <div class="r"><b id="who"></b><div class="note"><span id="me"></span> · view only</div><button id="out" class="noPrint" style="margin-top:6px">Sign out</button></div></header>
+  <div id="ends" hidden></div>
+  <div class="card"><div class="note">Balance</div><div id="balV"></div><div class="note" id="balS"></div><div class="facts" id="facts"></div></div>
+  <div class="card">
+    <div class="bar noPrint"><input id="q" type="search" placeholder="Search name, order, reference" aria-label="Search"><label class="note">From <input id="f" type="date"></label><label class="note">To <input id="t" type="date"></label><button id="clr">Clear</button><button id="pr">Print / PDF</button></div>
+    <div class="note" id="cnt" style="margin-bottom:6px"></div>
+    <div class="wrap"><table><thead id="th"></thead><tbody id="tb"></tbody></table></div>
+  </div>
+  <div class="card" id="pend" hidden><b id="pT"></b><div class="wrap"><table><tbody id="pb"></tbody></table></div><div class="facts" id="pF"></div></div>
+  <div class="note"><span id="upd"></span> <button id="ref" class="noPrint">Refresh</button></div>
+</div>
+<script>
+'use strict';
+// View-only page for a client or vendor. It reads one place only: shares/<owner>/viewers/<their own Gmail>.
+// The Firestore rules decide who may read it and when it ends; nothing on this page can write.
+const $ = s => document.querySelector(s), owner = new URLSearchParams(location.search).get('o') || '';
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const dL = s => { const [y, m, d] = String(s || '').split('-'); return d ? `${d} ${MON[+m - 1]} ${y}` : ''; };
+let auth, db, user = null, head = null, doc = null, endT = 0, busy = false;
+function el(tag, text, cls) { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; }
+function gate(title, text, o = {}) { // also wipes what was on the page
+  head = doc = null; clearTimeout(endT); ['#tb', '#th', '#pb', '#pF', '#facts'].forEach(s => $(s).replaceChildren()); ['#biz', '#bizPh', '#who', '#balV', '#balS', '#me', '#cnt', '#ends'].forEach(s => $(s).textContent = '');
+  $('#q').value = $('#f').value = $('#t').value = '';
+  $('#app').hidden = true; $('#gate').hidden = false; $('#gT').textContent = title; $('#gP').textContent = text;
+  $('#gIn').hidden = !o.in; $('#gTry').hidden = !o.again; $('#gOut').hidden = !o.out;
+}
+const signInPage = msg => gate('My account', msg || 'Sign in with the Google account (Gmail) you were given access with.', { in: true });
+async function load(quiet) {
+  if (!user || busy) return; busy = true; const me = user;
+  const ref = db.doc(`shares/${owner}/viewers/${(me.email || '').toLowerCase()}`);
+  try {
+    const s = await ref.get({ source: 'server' }); if (user !== me) return;
+    if (!s.exists) throw Object.assign(new Error(), { code: 'permission-denied' });
+    const h = s.data();
+    if (!h.n) return gate('Almost ready', 'Your access is on, but your entries have not been sent yet. Please try again in a few minutes.', { again: true, out: true });
+    if (!doc || doc.ver !== h.ver) {
+      const P = await Promise.all(Array.from({ length: h.n }, (_, i) => ref.collection('parts').doc(String(i)).get({ source: 'server' }))); if (user !== me) return;
+      if (P.some(p => p.data()?.ver !== h.ver)) { if (!doc) gate('Almost ready', 'Your entries are being updated. Please try again in a minute.', { again: true, out: true }); return; }
+      doc = { ver: h.ver, ...JSON.parse(P.map(p => p.data().s).join('')) };
+    }
+    head = h; draw();
+  } catch (e) {
+    if (user !== me) return;
+    if (e.code === 'permission-denied') gate('No access', `There is no access now for ${me.email}. It may have ended or not started yet, or it was given to another Gmail. Please contact the business that sent you this link.`, { again: true, out: true });
+    else if (quiet && doc) $('#upd').textContent = 'Could not refresh – check your internet connection.';
+    else gate('Could not open', 'Please check your internet connection and try again.', { again: true, out: true });
+  } finally { busy = false; if (user && user !== me) load(); }
+}
+function draw() {
+  $('#gate').hidden = true; $('#app').hidden = false;
+  $('#biz').textContent = doc.biz || 'Statement'; $('#bizPh').textContent = doc.bizPhone ? `Mobile: ${doc.bizPhone}` : ''; $('#who').textContent = doc.who; $('#me').textContent = user.email;
+  document.title = `${doc.who} – ${doc.biz || 'My account'}`;
+  $('#balV').textContent = doc.bal.v; $('#balV').className = doc.bal.adv ? 'adv' : ''; $('#balS').textContent = doc.bal.s;
+  const facts = (box, L) => $(box).replaceChildren(...L.map(([k, v]) => { const s = el('span', k + ': '); s.append(el('b', v)); return s; }));
+  facts('#facts', doc.facts);
+  const end = head.end.toMillis(), days = Math.ceil((end - Date.now()) / 864e5);
+  $('#ends').hidden = days > 7; $('#ends').textContent = `Your access ends after ${dL(head.endD)}.`;
+  clearTimeout(endT); endT = setTimeout(() => load(), Math.min(Math.max(end - Date.now() + 1500, 1500), 2e9)); // closes by itself when the time is over
+  const tr = el('tr'); ['Date', 'Details', ...doc.cols].forEach((c, i) => tr.append(el('th', c, i > 1 ? 'n' : ''))); $('#th').replaceChildren(tr);
+  rows();
+  $('#pend').hidden = !doc.pend;
+  if (doc.pend) { $('#pT').textContent = doc.pend.t; $('#pb').replaceChildren(...doc.pend.lines.map(l => row(l, ['Amount']))); facts('#pF', doc.pend.facts); }
+  $('#upd').textContent = head.at ? `Updated ${head.at.toDate().toLocaleString([], { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}` : '';
+}
+function row(l, cols, cls) {
+  const tr = el('tr', null, cls), d = el('td', l.n); if (l.s) d.append(el('div', l.s, 'sub'));
+  tr.append(el('td', dL(l.d)), d, ...cols.map((c, i) => { const t = el('td', null, 'n'); if (l.v[i]) { t.dataset.h = c; t.append(el('span', l.v[i])); } return t; })); return tr;
+}
+function rows() {
+  if (!doc) return;
+  const q = $('#q').value.trim().toLowerCase(), f = $('#f').value, t = $('#t').value, on = q || f || t;
+  const L = doc.lines.filter(l => (!f || l.d >= f) && (!t || l.d <= t) && (!q || `${l.n} ${l.s} ${l.v.join(' ')}`.toLowerCase().includes(q)));
+  $('#cnt').textContent = `${L.length} ${L.length === 1 ? 'entry' : 'entries'}${on ? ` of ${doc.lines.length}` : ''}`;
+  const b = (n, v) => row({ d: '', n, s: '', v }, doc.cols, 'bd');
+  $('#tb').replaceChildren(...(on ? [] : [b('Opening balance', ['', '', doc.open])]), ...L.map(l => row(l, doc.cols)), ...(on ? [] : [b('Closing balance', doc.tot)]));
+}
+['#q', '#f', '#t'].forEach(s => $(s).addEventListener('input', rows));
+$('#clr').addEventListener('click', () => { $('#q').value = $('#f').value = $('#t').value = ''; rows(); });
+$('#pr').addEventListener('click', () => print()); $('#ref').addEventListener('click', () => load(true)); $('#gTry').addEventListener('click', () => load());
+['#out', '#gOut'].forEach(s => $(s).addEventListener('click', () => auth.signOut()));
+$('#gIn').addEventListener('click', async () => {
+  const p = new firebase.auth.GoogleAuthProvider(); p.setCustomParameters({ prompt: 'select_account' });
+  try { await auth.signInWithPopup(p); } catch (e) { if (!/popup-closed|cancelled-popup/.test(e.code || '')) signInPage(/popup-blocked/.test(e.code) ? 'The sign-in window was blocked. Allow pop-ups for this page and try again.' : 'Sign-in did not work. Open this link in Chrome or Safari and try again.'); }
+});
+(function start() {
+  if (!/^[\w-]{6,128}$/.test(owner)) return gate('Link not complete', 'Please open the full link that was sent to you.');
+  if (!window.firebase?.initializeApp) return gate('Could not open', 'Please check your internet connection and reload the page.');
+  // an app name of its own: signing in here never changes who is signed in to the Register in the same browser
+  const app = firebase.initializeApp({ apiKey: "AIzaSyDW5jAhld-sMrNuhP1xETNXo73h8y-NrZQ", authDomain: "finance-app-954f7.firebaseapp.com", projectId: "finance-app-954f7", appId: "1:997373195143:web:dce0c78d69b42e25cad922" }, 'viewer');
+  auth = app.auth(); db = app.firestore();
+  auth.onAuthStateChanged(u => { user = u; if (!u) return signInPage(); gate('My account', 'Opening…'); load(); });
+  setInterval(() => { if (document.visibilityState === 'visible') load(true); }, 180000);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') load(true); });
+})();
+</script>
+</body>
+</html>

@@ -1,10 +1,35 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+    function isOwner(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+    // The signed-in Gmail is the one given access, it is not stopped, and today is between its start and end
+    function canView(email, access) {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.email.lower() == email
+        && access.active == true
+        && request.time >= access.start
+        && request.time < access.end;
+    }
+
     // Each signed-in Google account can read and write only its own Register: users/<its uid>/...
     match /users/{uid}/{document=**} {
-      allow read, write: if request.auth != null && request.auth.uid == uid;
+      allow read, write: if isOwner(uid);
     }
+
+    // Client access (Settings → Client access): a copy of ONE client's or vendor's statement, for one Gmail.
+    // The owner manages it; that Gmail can only read its own copy, and only between the two dates.
+    match /shares/{uid}/viewers/{email} {
+      allow read, write: if isOwner(uid);
+      allow get: if canView(email, resource.data);
+      match /parts/{part} {
+        allow read, write: if isOwner(uid);
+        allow get: if canView(email, get(/databases/$(database)/documents/shares/$(uid)/viewers/$(email)).data);
+      }
+    }
+
     // Everything else is closed.
     match /{document=**} {
       allow read, write: if false;

@@ -4217,6 +4217,15 @@ function ordRepeats() {
 }
 const ordDupTip = n => `Repeated: ${n} entries of this client have this order number on this day`;
 
+// Day Book, a client is chosen: the vendors with work of this client come first, the others stay in the list but cannot be chosen.
+// Entries cancelled or reassigned to someone else do not count as work.
+function vendorsFor(c) {
+  const on = new Set(data.filter(r => r.client === c && !['cancelled', 'xfer'].includes(statusOf(r))).flatMap(r => [r.vendor, ...payEvents(r).map(h => h.vendor)]));
+  const L = [...settings.vendors].sort((a, b) => a.code.localeCompare(b.code, undefined, { numeric: true }));
+  const grp = (label, vs, dis) => vs.length ? `<optgroup label="${esc(label)}">${vs.map(v => `<option value="${esc(v.code)}"${dis}>${esc(vendorLabel(v.code))}</option>`).join('')}</optgroup>` : '';
+  return grp(`Working for ${c}`, L.filter(v => on.has(v.code)), '') + grp('Other vendors', L.filter(v => !on.has(v.code)), ' disabled');
+}
+
 function renderRegister() {
   const daybook = mode === 'daybook', payable = mode === 'payable';
   regLayout();
@@ -4253,7 +4262,7 @@ function renderRegister() {
   // vendor filter + assign list
   const fv = $('#fVendor'), wantV = fv.dataset.want !== undefined ? fv.dataset.want : fv.value; delete fv.dataset.want;
   const vOpts = settings.vendors.map(v => `<option value="${esc(v.code)}">${esc(v.code + ' – ' + v.name)}</option>`).join('');
-  fv.innerHTML = `<option value="">All vendors</option><option value="-">Not assigned</option>` + vOpts;
+  fv.innerHTML = `<option value="">All vendors</option><option value="-">Not assigned</option>` + (daybook && $('#fClient').value ? vendorsFor($('#fClient').value) : vOpts);
   fv.value = wantV === '-' || vendorBy(wantV) ? wantV : '';
   const av = $('#assignVendor').value;
   $('#assignVendor').innerHTML = (settings.vendors.length ? '<option value="">Choose vendor…</option>' + vOpts : '<option value="">Add vendors in Settings first</option>') + '<option value="-">(Remove vendor)</option>';

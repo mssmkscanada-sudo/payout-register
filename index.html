@@ -556,6 +556,7 @@
       <div class="toolbar" style="margin:0 0 10px">
         <h3 style="margin:0 10px 0 0" id="ivFormTitle">New deal</h3>
         <div class="seg" id="ivType"><button data-t="buy">Buy</button><button data-t="sell" class="on">Sell</button><button data-t="swap">Swap</button></div>
+        <span class="grow"></span><button id="ivNewName2" title="Add a client or vendor and choose them for this deal">+ New name</button>
       </div>
       <div class="ivGrid">
         <label>Date<input type="date" max="2099-12-31" id="ivOn"></label>
@@ -574,7 +575,7 @@
       <div class="note" id="ivHint" style="margin-top:8px"></div>
       <div class="toolbar" style="margin:10px 0 0"><button id="ivSave" class="primary">Save deal</button><button id="ivCancel" style="display:none">Cancel edit</button><button id="ivDel" class="danger" style="display:none">Delete</button></div>
     </div>
-    <div class="toolbar" style="margin:0 0 8px"><h3 style="margin:0">Sold to</h3><span class="note grow">What each buyer took, what is settled and what is still due. All dates.</span></div>
+    <div class="toolbar" style="margin:0 0 8px"><h3 style="margin:0">Sold to</h3><span class="note grow">What each buyer took, what is settled and what is still due. All dates.</span><button id="ivNewName" class="primary">+ New name</button></div>
     <div class="tablewrap" style="margin:0 0 20px">
       <table id="ivSold"><thead><tr><th>Sold to</th><th>Account</th><th class="num">Sold</th><th class="num">Sale value</th><th class="num">Settled</th><th class="num">Still due</th><th class="num">Their whole account now</th><th></th></tr></thead><tbody id="ivSoldRows"></tbody><tfoot id="ivSoldFoot"></tfoot></table>
       <div class="empty" id="ivSoldEmpty">No sales yet. Choose Sell above, type the name under Sold to, and save.</div>
@@ -1884,6 +1885,7 @@
 </dialog>
 <dialog id="qaDlg" style="max-width:420px">
   <h3 id="qaTitle">New client</h3>
+  <div class="seg" id="qaKind" style="display:none; margin-bottom:8px"><button type="button" data-k="client">Client</button><button type="button" data-k="vendor">Vendor</button></div>
   <div id="qaCodeWrap"><label class="f">Vendor code</label><input id="qaCode" placeholder="e.g. V01" autocomplete="off"></div>
   <label class="f" id="qaNameLbl">Client name</label><input id="qaName" autocomplete="off">
   <label class="f">WhatsApp number (optional)</label><input id="qaPhone" placeholder="9876543210" autocomplete="off">
@@ -4071,7 +4073,7 @@ const HELP = [
   ['report', 'Make a report and find it again', '#settings/files', ['Click <b>+ Make report…</b> and choose a pending report or a client report.', 'It is saved in <b>Settings → Report files</b>, where you can download it, open it or send it.', 'Client reports never show vendors, commission or margin.']],
 ];
 const HELP_Q = [
-  ['I sold USDT (or CAD) to someone. How is it settled in their name?', ['In <a href="#inventory">Inventory</a>, choose <b>Sell</b>, type the name under <b>Sold to</b>, the amount and your rate. Under <b>₹ value goes on</b>, choose their client or vendor account and save.', 'The stock goes down at once. What a client owes you goes up; what you owe a vendor goes down. It shows on their statement without your cost or profit.', 'When they pay, click <b>+ Payment received</b> beside their name in the <b>Sold to</b> list. A client’s receipt counts after you verify it.']],
+  ['I sold USDT (or CAD) to someone. How is it settled in their name?', ['In <a href="#inventory">Inventory</a>, choose <b>Sell</b>, type the name under <b>Sold to</b>, the amount and your rate. Under <b>₹ value goes on</b>, choose their client or vendor account and save.', 'The stock goes down at once. What a client owes you goes up; what you owe a vendor goes down. It shows on their statement without your cost or profit.', 'Someone new? Click <b>+ New name</b> and choose client or vendor.', 'When they pay, click <b>+ Payment received</b> beside their name in the <b>Sold to</b> list. A client’s receipt counts after you verify it.']],
   ['How do I add a mode with its own rate, and see the profit or loss?', ['In <a href="#testing">Daily Entry</a>, under <b>Mode</b>, click <b>+ New mode</b> and type its name. Its rate goes beside the amount and the client’s rate. The rate is remembered for next time. All modes are in <a href="#settings/currencies">Settings → Currencies &amp; modes</a>.', 'On <b>Receive</b>, a mode rate above the client’s rate is a profit. On <b>Pay</b>, a mode rate below the client’s rate is a profit.', 'It counts once the receipt is verified or the payment is Done, and shows in the Profit &amp; Loss, the summaries, the ledger and every Margin column. Balances do not change, and client and vendor files never show it.', 'To correct it on a saved entry, click the mode’s name on the entry.']],
   ['My vendor pays out from my account (e.g. Star Enterprise). How do I add money and see it day by day?', ['In <a href="#bankbook">Bank accounts</a>, click <b>+ Bank account</b> and type its name. Under <b>Vendor who pays out from this account</b>, choose the vendor and the first day.', 'Open the account and click <b>+ Add money</b> each time you put money in, and <b>+ Expense</b> for charges and other costs.', 'Give the vendor work as usual. When you mark a payout Done, the amount and their commission come off the account.', 'The daily report is in <a href="#reports">Reports</a> → <b>Bank report</b> → <b>Daily</b>. Choose the account and <b>Today</b>, or a whole month.']],
   ['How do I put money in the bank for a vendor to use, and where is their commission?', ['In <a href="#bankbook">Bank accounts</a>, click your bank, then <b>+ Payment to vendor</b>. Choose the vendor and <b>Money for payouts</b>, type the amount and save. It goes out of your bank and is held in the vendor’s account.', 'When you mark their payouts Done, the amount and their commission are taken off by themselves. The commission rate is in <a href="#settings/vendors">Settings → Vendors</a>.', 'If you pay the commission separately, enter it the same way and choose <b>Commission paid to the vendor</b>.', 'To see it all, open <a href="#reports">Reports</a> → <b>Bank report</b>: <b>By bank</b>, <b>By vendor</b> (what is left with each vendor) and <b>Payments to vendors</b>.']],
@@ -9561,16 +9563,20 @@ function openQuickAdd(kind, sel) {
   $('#qaCodeWrap').style.display = v ? '' : 'none';
   $('#qaNameLbl').textContent = v ? 'Vendor name' : 'Client name';
   $('#qaSave').textContent = v ? 'Add vendor' : 'Add client';
-  $('#qaCode').value = $('#qaName').value = $('#qaPhone').value = '';
+  const inv = sel?.id === 'ivParty', typed = [$('#qaName').value, $('#qaPhone').value]; $('#qaKind').style.display = inv ? '' : 'none'; $('#qaKind').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.k === kind));
+  $('#qaCode').value = $('#qaName').value = $('#qaPhone').value = ''; if ($('#qaDlg').open) [$('#qaName').value, $('#qaPhone').value] = typed; // only Client / Vendor was switched
   const under = sel?.id === 'nePdBy' || sel?.id === 'beBy' ? 'Paid by' : 'Received by';
   $('#qaNote').textContent = v ? `Added to Settings → Vendors and chosen under "${under}". Set their commission there later.` : `Added to Settings → Clients and chosen ${sel?.id in QA_BY ? `under "${under}"` : 'for this receipt'}. Commission and usual currency can be set there later.`;
-  $('#qaDlg').showModal(); (v ? $('#qaCode') : $('#qaName')).focus();
+  if (inv) $('#qaNote').textContent = `Added to Settings → ${v ? 'Vendors' : 'Clients'} and chosen for this deal. What you sell them goes on their account, settled later.`;
+  if (!$('#qaDlg').open) $('#qaDlg').showModal(); (v ? $('#qaCode') : $('#qaName')).focus();
 }
 // put a value into a list (before the "+ New" line) and choose it, as if picked by hand
 function qaPick(sel, value, label) {
+  if (sel.id === 'ivParty') { ivAcctPick = qaFor === 'vendor' ? 'v' : 'c'; sel.value = label; sel.dispatchEvent(new Event('input', { bubbles: true })); $('#ivForm').scrollIntoView({ behavior: 'smooth', block: 'center' }); $('#ivQty').focus({ preventScroll: true }); return; } // a deal in Inventory
   if (![...sel.options].some(o => o.value === value)) sel.querySelector('[data-qa-sep]').insertAdjacentHTML('beforebegin', `<option value="${esc(value)}">${esc(label)}</option>`);
   sel.value = value; qaPrev[sel.id] = value; sel.dispatchEvent(new Event('change', { bubbles: true }));
 }
+$('#qaKind').addEventListener('click', e => { if (e.target.dataset.k) openQuickAdd(e.target.dataset.k, qaSel); });
 $('#qaCancel').addEventListener('click', () => $('#qaDlg').close());
 $('#qaSave').addEventListener('click', () => {
   const name = $('#qaName').value.trim(), phone = $('#qaPhone').value.trim();
@@ -12221,6 +12227,8 @@ function ivClear() {
 $('#ivType').addEventListener('click', e => { const t = e.target.dataset.t; if (!t) return; if ((t === 'swap') !== (ivType === 'swap')) ivRateTyped = false; ivSetType(t); });
 $('#ivForm').addEventListener('input', e => { if (e.target.id === 'ivAcct') ivAcctPick = e.target.value || null; else if (e.target.id === 'ivParty') ivAcctDraw(); if (e.target.id === 'ivRate') ivRateTyped = !!e.target.value; else if (['ivOn', 'ivCur', 'ivCur2'].includes(e.target.id)) { if (e.target.id !== 'ivOn') ivRateTyped = false; ivAutoRate(); } ivPreview(); });
 $('#ivCancel').addEventListener('click', ivClear);
+$('#ivNewName').addEventListener('click', () => { if (ivEdit) ivClear(); if (ivType !== 'sell') { if (ivType === 'swap') ivRateTyped = false; ivSetType('sell'); } openQuickAdd('client', $('#ivParty')); }); // in the Sold to list: always for a new sale
+$('#ivNewName2').addEventListener('click', () => openQuickAdd('client', $('#ivParty')));
 $('#ivSave').addEventListener('click', () => {
   const f = ivReadForm();
   if (!f.on) return toast('Pick the date');

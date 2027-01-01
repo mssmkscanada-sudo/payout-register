@@ -1869,6 +1869,12 @@
     <div class="note" style="margin-top:6px">Each payout this vendor completes is taken off this account by itself, so you do not enter it as a payment to them.</div>
   </div>
   <div class="note" id="bkNote" style="margin-top:6px"></div>
+  <div id="bkRmBox" style="display:none; margin-top:12px; padding:10px 12px; border:1px solid #d9a3a3; border-radius:8px">
+    <b id="bkRmH"></b>
+    <label class="f" for="bkRmTo">Move them to</label><select id="bkRmTo" style="width:100%"></select>
+    <div class="note" id="bkRmT" style="margin-top:6px"></div>
+    <div class="actions" style="margin-top:8px"><button id="bkRmNo">Keep this bank</button><button id="bkRmYes" class="danger">Remove bank</button></div>
+  </div>
   <div class="actions"><button id="bkDel" class="danger" style="margin-right:auto">Remove</button><button id="bkCancel">Cancel</button><button id="bkSave" class="ok">Save</button></div>
 </dialog>
 <!-- money put into one of your accounts, or an expense paid from it (saved as a Cash Book entry) -->
@@ -4084,6 +4090,7 @@ const HELP = [
   ['report', 'Make a report and find it again', '#settings/files', ['Click <b>+ Make report…</b> and choose a pending report or a client report.', 'It is saved in <b>Settings → Report files</b>, where you can download it, open it or send it.', 'Client reports never show vendors, commission or margin.']],
 ];
 const HELP_Q = [
+  ['How do I remove a bank I don’t use, or correct a wrong bank?', ['<b>Remove a bank:</b> in <a href="#bankbook">Bank accounts</a>, click the bank, then <b>Change account</b> → <b>Remove</b>. If entries use it, choose where they go: the right bank, or <b>No bank</b> if it was only a test. Check the balances shown, then click <b>Remove bank</b>. A full backup file is saved first.', '<b>Wrong bank on one receipt:</b> in <a href="#receivable">Accounts Receivable</a>, click <b>Edit in Reconcile</b> beside the receipt. Tick the receipt, click <b>Edit ticked…</b> → <b>Bank</b>, choose the right bank and save. For a payment to a vendor or a Cash Book entry, click its line in <a href="#bankbook">Bank accounts</a> to open it, then choose the right bank.', '<b>Not using it now, but want its old statement:</b> in <b>Change account</b>, tick <b>Closed</b>. It is no longer offered, and its entries stay.']],
   ['How do I merge two vendors into one?', ['In <a href="#settings/vendors">Settings → Vendors</a>, click <b>Merge two vendors…</b>. Choose the vendor to merge and the one that stays.', 'Check the name and the table: it shows both balances and the balance together. Click <b>Merge</b>.', 'Entries, payments, Inventory sales and Cash Book entries move. Amounts and the commission of payouts already done do not change. A full backup file is saved first.']],
   ['I sold USDT (or CAD) to someone. How is it settled in their name?', ['In <a href="#inventory">Inventory</a>, choose <b>Sell</b>, type the name under <b>Sold to</b>, the amount and your rate. Under <b>₹ value goes on</b>, choose their client or vendor account and save.', 'The stock goes down at once. What a client owes you goes up; what you owe a vendor goes down. It shows on their statement without your cost or profit.', 'Someone new? Click <b>+ New name</b> and choose client or vendor.', 'When they pay, click <b>+ Payment received</b> beside their name in the <b>Sold to</b> list. A client’s receipt counts after you verify it.']],
   ['How do I add a mode with its own rate, and see the profit or loss?', ['In <a href="#testing">Daily Entry</a>, under <b>Mode</b>, click <b>+ New mode</b> and type its name. Its rate goes beside the amount and the client’s rate. The rate is remembered for next time. All modes are in <a href="#settings/currencies">Settings → Currencies &amp; modes</a>.', 'On <b>Receive</b>, a mode rate above the client’s rate is a profit. On <b>Pay</b>, a mode rate below the client’s rate is a profit.', 'It counts once the receipt is verified or the payment is Done, and shows in the Profit &amp; Loss, the summaries, the ledger and every Margin column. Balances do not change, and client and vendor files never show it.', 'To correct it on a saved entry, click the mode’s name on the entry.']],
@@ -11735,7 +11742,7 @@ function bkOpen(b, cur, then) {
   $('#bkTitle').textContent = b ? 'Change bank account' : 'New bank account';
   $('#bkBank').value = b?.bank || ''; $('#bkHolder').value = b?.holder || ''; $('#bkNo').value = b?.no || ''; $('#bkCode').value = b ? bkCodeOf(b) : ''; $('#bkMail').value = b ? bkMailOf(b) : ''; $('#bkCur').value = b?.cur || cur || 'INR'; $('#bkCur').disabled = !!used;
   $('#bkOpenAmt').value = b?.open || ''; $('#bkOpenOn').value = b ? b.openOn || '' : ''; $('#bkDef').checked = b ? !!b.def : !bkList().some(x => x.cur === (cur || 'INR') && !x.off); $('#bkOff').checked = !!b?.off; $('#bkOffWrap').style.display = b ? '' : 'none';
-  $('#bkDel').style.display = b && !used ? '' : 'none'; $('#bkNote').textContent = used ? 'The currency cannot be changed – this account already has entries.' : '';
+  $('#bkDel').style.display = b ? '' : 'none'; $('#bkDel').textContent = used ? 'Remove…' : 'Remove'; $('#bkRmBox').style.display = 'none'; $('#bkNote').textContent = used ? 'The currency cannot be changed – this account already has entries.' : '';
   const u = b ? vaUser(b.id) : '', a = u && vaNow(u);
   $('#bkUse').innerHTML = '<option value="">No vendor</option>' + settings.vendors.map(v => `<option value="${esc(v.code)}">${esc(vendorLabel(v.code))}</option>`).join(''); $('#bkUse').value = u;
   $('#bkUseFrom').value = a?.from || todayISO(); $('#bkUseC').checked = a ? !!a.comm : true; $('#bkUseAll').checked = false; bkUseSync();
@@ -11776,7 +11783,41 @@ $('#bkSave').addEventListener('click', () => {
   if (b.def) bkList().forEach(x => { if (x !== b && x.cur === cur) x.def = false; });
   const then = bkThen; save(); $('#bkDlg').close(); toast(`${bkName(b.id)} ${bkEdit ? 'updated' : 'added'}`); renderAll(); then?.(b.id);
 });
-$('#bkDel').addEventListener('click', () => { const b = bkEdit; if (!b || !confirm(`Remove ${bkName(b.id)}? No entry uses it.`)) return; settings.myBanks = bkList().filter(x => x !== b); Object.keys(settings.vendorAcct || {}).forEach(v => { settings.vendorAcct[v] = vaList(v).filter(a => a.bank !== b.id); }); save(); $('#bkDlg').close(); renderAll(); toast('Bank account removed'); });
+// every entry of account `id` goes to account `to` ('' = bank not set). Only the bank changes: no amount, client or vendor payment
+function bkMove(id, to) {
+  const sw = (o, f) => { if (o[f] !== id) return; if (to) o[f] = to; else delete o[f]; };
+  money.forEach(m => sw(m, 'bank')); cash.forEach(e => { sw(e, 'bankId'); sw(e, 'toBank'); }); // a transfer between the two stays and cancels out
+  data.forEach(r => (r.history || []).forEach(ev => { sw(ev, 'bank'); if (to && ev.va?.bank === id) ev.va.bank = to; }));
+  if (to) Object.keys(settings.vendorAcct || {}).forEach(v => vaList(v).forEach(a => { if (a.bank === id) a.bank = to; })); else vaWipe(id);
+}
+function bkDrop(b) {
+  settings.myBanks = bkList().filter(x => x !== b); Object.keys(settings.vendorAcct || {}).forEach(v => { settings.vendorAcct[v] = vaList(v).filter(a => a.bank !== b.id); });
+  ['bpSel', 'bkrBank'].forEach(k => { if (settings[k] === b.id) delete settings[k]; });
+}
+function bkRmDraw() {
+  const b = bkEdit, t = bkOf($('#bkRmTo').value), legs = bkLegs(), mine = legs.filter(l => l.bank === b.id), own = mine.filter(l => l.leg.startsWith('pay')).length, L = [];
+  if (t) { const a = bkCalc(t, '', '', legs).close, z = bkCalc(t, '', '', legs.map(l => l.bank === b.id ? { ...l, bank: t.id } : l)).close; L.push(`${esc(bkName(t.id))}: balance now ${esc(bkAmt(a, t.cur))}, after <b>${esc(bkAmt(z, t.cur))}</b>. What you owe clients and vendors does not change.`); }
+  else {
+    Object.entries(vaUsed(b.id)).forEach(([v, x]) => L.push(`<b>${esc(vendorLabel(v))}</b>: payouts of ${fmtINR(x.v)} no longer count as paid from this account. Balance now: ${esc(vmBal(balanceOf('out', v)))}. After: <b>${esc(vmBal(r2(balanceOf('out', v) + x.v)))}</b>.`));
+    if (mine.some(l => !/^(pay|v|c)\d/.test(l.leg))) L.push('Receipts, payments and Cash Book entries stay, under “Bank not set” on the Bank accounts page. You can choose their bank there later.');
+    if (own) L.push(`${own} payout${own === 1 ? '' : 's'} you paid from this bank stay${own === 1 ? 's' : ''} as paid by you, with no bank.`);
+  }
+  if (+b.open) L.push(`Its opening balance of ${esc(bkAmt(+b.open, b.cur))} is removed.`);
+  L.push('A full backup file is saved to your computer first.'); $('#bkRmT').innerHTML = L.join('<br>');
+}
+$('#bkDel').addEventListener('click', () => { const b = bkEdit; if (!b) return; const mine = bkLegs().filter(l => l.bank === b.id);
+  if (!mine.length) { if (!confirm(`Remove ${bkName(b.id)}? No entry uses it.`)) return; bkMove(b.id, ''); bkDrop(b); save(); $('#bkDlg').close(); renderAll(); return toast('Bank account removed'); }
+  const n = new Set(mine.map(l => l.src + l.id)).size, vens = Object.keys(settings.vendorAcct || {}).filter(v => vaList(v).some(a => a.bank === b.id)).concat(Object.keys(vaUsed(b.id)));
+  const L = bkList().filter(x => x !== b && !x.off && x.cur === b.cur && !(vens.length && vaUser(x.id) && !vens.includes(vaUser(x.id)))); // one vendor for each account
+  $('#bkRmH').textContent = `${n} entr${n === 1 ? 'y uses' : 'ies use'} ${bkName(b.id)}`;
+  $('#bkRmTo').innerHTML = L.map(x => `<option value="${esc(x.id)}">${esc(bkName(x.id))} · ${esc(x.cur)}</option>`).join('') + '<option value="">No bank</option>'; $('#bkRmTo').insertAdjacentHTML('afterbegin', '<option value="?" disabled selected>Choose…</option>');
+  $('#bkRmT').innerHTML = 'Chosen by mistake? Choose the right bank. Only a test? Choose “No bank”.'; $('#bkRmYes').disabled = true; $('#bkRmBox').style.display = ''; $('#bkRmBox').scrollIntoView({ block: 'nearest' }); $('#bkRmTo').focus(); });
+$('#bkRmTo').addEventListener('change', () => { $('#bkRmYes').disabled = false; bkRmDraw(); $('#bkRmBox').scrollIntoView({ block: 'nearest' }); });
+$('#bkRmNo').addEventListener('click', () => { $('#bkRmBox').style.display = 'none'; });
+$('#bkRmYes').addEventListener('click', () => { const b = bkEdit, to = $('#bkRmTo').value, nm = bkName(b.id); if (to && !bkOf(to)) return;
+  save(); try { fullBackup('before removing a bank'); } catch (err) { return toast('Not removed – the backup could not be saved: ' + err.message); }
+  bkMove(b.id, to); bkDrop(b); if (to) settings.bpSel = to;
+  save(); $('#bkDlg').close(); renderAll(); toast(`${nm} removed` + (to ? `. Its entries are now in ${bkName(to)}` : '')); });
 function bkSettings() {
   const L = bkList(), legs = bkLegs();
   $('#bkRows').innerHTML = L.map(b => `<tr data-id="${esc(b.id)}" style="cursor:pointer${b.off ? ';opacity:.55' : ''}"><td><b>${esc(b.bank)}</b>${b.def ? ' <span class="pill done">Default</span>' : ''}${b.off ? ' <span class="pill cancel">Closed</span>' : ''}</td><td>${esc(b.holder || '')}</td><td class="mono">${esc(b.no || '')}</td><td>${esc(bkCodeOf(b))}</td><td>${esc(bkMailOf(b))}</td><td>${esc(b.cur)}</td><td class="num">${esc(bkAmt(+b.open || 0, b.cur))}${b.openOn ? `<div class="note">on ${ymdToDmy(b.openOn)}</div>` : ''}</td><td class="num"><b>${esc(bkAmt(bkCalc(b, '', '', legs).close, b.cur))}</b></td><td><button>Change</button></td></tr>`).join('');

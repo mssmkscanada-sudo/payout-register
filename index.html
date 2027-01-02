@@ -573,6 +573,7 @@
       </div>
       <div class="ivPrev" id="ivPrev"></div>
       <div class="ivWarn" id="ivWarn" style="display:none" role="status"></div>
+      <div class="note" id="ivEdNote" style="display:none; margin-top:8px">Change any box, then click Save changes. The Cash Book password is asked, and the stock, balances and statements follow.</div>
       <div class="note" id="ivHint" style="margin-top:8px"></div>
       <div class="toolbar" style="margin:10px 0 0"><button id="ivSave" class="primary">Save deal</button><button id="ivCancel" style="display:none">Cancel edit</button><button id="ivDel" class="danger" style="display:none">Delete</button></div>
     </div>
@@ -4124,6 +4125,7 @@ const HELP = [
   ['report', 'Make a report and find it again', '#settings/files', ['Click <b>+ Make report…</b> and choose a pending report or a client report.', 'It is saved in <b>Settings → Report files</b>, where you can download it, open it or send it.', 'Client reports never show vendors, commission or margin.']],
 ];
 const HELP_Q = [
+  ['How do I change the date or anything else of a saved sale?', ['In <a href="#inventory">Inventory</a>, find the sale under <b>Deals</b> and click <b>Edit</b> below its date. If you don’t see it, click <b>All</b>.', 'Change the date, name, amount, rate or any other box, then click <b>Save changes</b> and type the Cash Book password. The stock, the buyer’s balance and their statement follow.', 'Deleting a deal asks the password too. No password yet? Set it in <a href="#settings/cashbook">Settings → Cash Book</a>.']],
   ['How do I remove a bank I don’t use, or correct a wrong bank?', ['<b>Remove a bank:</b> in <a href="#bankbook">Bank accounts</a>, click the bank, then <b>Change account</b> → <b>Remove</b>. If entries use it, choose where they go: the right bank, or <b>No bank</b> if it was only a test. Check the balances shown, then click <b>Remove bank</b>. A full backup file is saved first.', '<b>Wrong bank on one receipt:</b> in <a href="#receivable">Accounts Receivable</a>, click <b>Edit in Reconcile</b> beside the receipt. Tick the receipt, click <b>Edit ticked…</b> → <b>Bank</b>, choose the right bank and save. For a payment to a vendor or a Cash Book entry, click its line in <a href="#bankbook">Bank accounts</a> to open it, then choose the right bank.', '<b>Not using it now, but want its old statement:</b> in <b>Change account</b>, tick <b>Closed</b>. It is no longer offered, and its entries stay.']],
   ['How do I merge two vendors into one?', ['In <a href="#settings/vendors">Settings → Vendors</a>, click <b>Merge two vendors…</b>. Choose the vendor to merge and the one that stays.', 'Check the name and the table: it shows both balances and the balance together. Click <b>Merge</b>.', 'Entries, payments, Inventory sales and Cash Book entries move. Amounts and the commission of payouts already done do not change. A full backup file is saved first.']],
   ['I sold USDT (or CAD) to someone. How is it settled in their name?', ['In <a href="#inventory">Inventory</a>, choose <b>Sell</b>, type the name under <b>Sold to</b>, the amount and your rate. Under <b>₹ value goes on</b>, choose their client or vendor account and save.', 'The stock goes down at once. What a client owes you goes up; what you owe a vendor goes down. It shows on their statement without your cost or profit.', 'Someone new? Click <b>+ New name</b> and choose client or vendor.', 'When they pay, click <b>+ Payment received</b> beside their name in the <b>Sold to</b> list. A client’s receipt counts after you verify it.']],
@@ -12433,15 +12435,15 @@ function ivSetType(t) {
 function ivClear() {
   ivEdit = null; ivAcctPick = null; ivRateTyped = false; $('#ivFormTitle').textContent = 'New deal'; $('#ivSave').textContent = 'Save deal';
   ['#ivParty', '#ivQty', '#ivRate', '#ivRef', '#ivFee', '#ivCur2'].forEach(s => $(s).value = ''); $('#ivOn').value = todayISO(); $('#ivFeeCur').value = 'INR'; $('#ivStatus').value = 'settled';
-  $('#ivCur').value = settings.ivCur || 'CAD'; $('#ivCancel').style.display = $('#ivDel').style.display = 'none'; ivSetType(ivType);
+  $('#ivCur').value = settings.ivCur || 'CAD'; $('#ivCancel').style.display = $('#ivDel').style.display = $('#ivEdNote').style.display = 'none'; ivSetType(ivType);
 }
 $('#ivType').addEventListener('click', e => { const t = e.target.dataset.t; if (!t) return; if ((t === 'swap') !== (ivType === 'swap')) ivRateTyped = false; ivSetType(t); });
 $('#ivForm').addEventListener('input', e => { if (e.target.id === 'ivAcct') ivAcctPick = e.target.value || null; else if (e.target.id === 'ivParty') ivAcctDraw(); if (e.target.id === 'ivRate') ivRateTyped = !!e.target.value; else if (['ivOn', 'ivCur', 'ivCur2'].includes(e.target.id)) { if (e.target.id !== 'ivOn') ivRateTyped = false; ivAutoRate(); } ivPreview(); });
 $('#ivCancel').addEventListener('click', ivClear);
 $('#ivNewName').addEventListener('click', () => { if (ivEdit) ivClear(); if (ivType !== 'sell') { if (ivType === 'swap') ivRateTyped = false; ivSetType('sell'); } openQuickAdd('client', $('#ivParty')); }); // in the Sold to list: always for a new sale
 $('#ivNewName2').addEventListener('click', () => openQuickAdd('client', $('#ivParty')));
-$('#ivSave').addEventListener('click', () => {
-  const f = ivReadForm();
+$('#ivSave').addEventListener('click', async () => {
+  const f = ivReadForm(), was = ivEdit;
   if (!f.on) return toast('Pick the date');
   if (!/^[A-Z]{2,6}$/.test(f.cur) || f.cur === 'INR') return toast('Type the currency, e.g. CAD');
   if (f.type === 'swap' && (!/^[A-Z]{2,6}$/.test(f.cur2) || f.cur2 === 'INR')) return toast('Type the currency you get, e.g. USDT. For ₹ use Sell');
@@ -12455,6 +12457,7 @@ $('#ivSave').addEventListener('click', () => {
   if (f.fee && ((f.type === 'buy' && f.feeCur === f.cur && f.fee >= f.qty) || (f.type === 'swap' && f.feeCur === f.cur2 && f.fee >= r2(f.qty * f.rate)))) return toast('The fee is as much as what you get – check it');
   const { W } = ivCheck(f), noRate = W.find(t => t.startsWith('No rate')); if (noRate) return toast(noRate);
   if (W.length && !confirm(`⚠ ${W.join('\n\n⚠ ')}\n\nSave this deal anyway?`)) return;
+  if (was && (!(await cbPwOk('save the changes into the books')) || ivEdit !== was)) return; // a saved deal: password, as everywhere else
   settings.inv ||= []; if (!f.fee) { delete f.feeCur; f.fee = 0; }
   if (ivEdit) { const x = settings.inv.find(y => y.id === ivEdit); if (!x) { ivClear(); return toast('That deal is no longer there – nothing saved'); } ['cur2', 'feeCur', 'feeRate', 'acct', 'vcode', 'acRate'].forEach(k => delete x[k]); Object.assign(x, f, { editedOn: new Date().toISOString() }); if (!x.at) delete x.at; }
   else settings.inv.push({ id: 'iv' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), by: settings.me || '', ...f });
@@ -12463,9 +12466,10 @@ $('#ivSave').addEventListener('click', () => {
   toast(`${f.type === 'sell' ? 'Sale' : f.type === 'buy' ? 'Purchase' : 'Swap'} of ${ivQ(f.qty)} ${f.cur} ${ivEdit ? 'updated' : 'saved'}${f.status === 'pending' ? ' as pending' : f.acct ? ` · ${ivRs(r2(f.qty * f.rate))} put on ${f.party}’s account` : ''}`);
   ivClear(); renderInventory();
 });
-$('#ivDel').addEventListener('click', () => {
+$('#ivDel').addEventListener('click', async () => {
   const x = (settings.inv || []).find(y => y.id === ivEdit); if (!x) return;
   if (!confirm(`Delete this ${x.type === 'sell' ? 'sale' : x.type === 'swap' ? 'swap' : 'purchase'} of ${ivQ(x.qty)} ${x.cur} on ${ymdToDmy(x.on)}?${x.acct && !ivPend(x) ? `\n\nIts ${ivRs(r2(x.qty * x.rate))} comes off ${x.party}’s account too.` : ''}`)) return;
+  if (!(await cbPwOk('delete this deal')) || ivEdit !== x.id) return;
   settings.inv = settings.inv.filter(y => y.id !== ivEdit); save(); ivClear(); renderInventory(); toast('Deal deleted');
 });
 $('#ivRows').addEventListener('click', e => {
@@ -12476,10 +12480,10 @@ function ivGoDeal(id) { location.hash = '#inventory'; setTimeout(() => ivOpenDea
 function ivOpenDeal(id) {
   const x = (settings.inv || []).find(y => y.id === id);
   if (!x) return toast('This came from a client receipt – change it in Accounts Receivable');
-  ivEdit = x.id; ivRateTyped = true; $('#ivFormTitle').textContent = 'Edit deal'; $('#ivSave').textContent = 'Save changes';
+  ivEdit = x.id; ivRateTyped = true; $('#ivFormTitle').textContent = `Edit ${x.type === 'sell' ? 'sale' : x.type === 'swap' ? 'swap' : 'purchase'} of ${ymdToDmy(x.on)}`; $('#ivSave').textContent = 'Save changes';
   $('#ivOn').value = x.on; $('#ivParty').value = x.acct === 'v' ? vendorLabel(x.vcode) : x.subParty || x.party || ''; ivAcctPick = x.acct || 'paid'; $('#ivCur').value = x.cur; $('#ivCur2').value = x.cur2 || ''; $('#ivQty').value = x.qty; $('#ivRate').value = x.rate; $('#ivRef').value = x.ref || '';
   $('#ivFee').value = +x.fee || ''; $('#ivFeeCur').value = x.feeCur || 'INR'; $('#ivStatus').value = ivPend(x) ? 'pending' : 'settled';
-  $('#ivCancel').style.display = $('#ivDel').style.display = ''; ivSetType(x.type);
+  $('#ivCancel').style.display = $('#ivDel').style.display = $('#ivEdNote').style.display = ''; ivSetType(x.type);
   $('#ivForm').scrollIntoView({ behavior: 'smooth', block: 'center' });
 }
 // ----- Sold to: one line for each buyer, with what is settled. Oldest first: receipts and other credits on their account settle the oldest amounts -----
@@ -12547,7 +12551,7 @@ function renderInventory() {
   $('#ivRows').innerHTML = (op ? `<tr class="note"><td>${esc(ymdToDmy(from))}</td><td colspan="10"><i>Opening stock</i></td><td class="num">${ivQ(op.q)} ${esc(K)}${op.avg ? `<div class="note">@ ₹${ivR(op.avg)}</div>` : ''}</td><td></td></tr>` : '') +
     rows.map(x => { const sell = x.type === 'sell', swap = x.type === 'swap', short = x.short != null && !ivPend(x);
       return `<tr data-id="${esc(x.id)}" style="cursor:pointer${short ? ';background:#fdecea' : ''}" title="${x.auto ? 'From a client receipt' : 'Click to edit'}">
-      <td style="white-space:nowrap">${esc(ymdToDmy(x.on))}</td><td>${x.back ? '<span class="ivNeg">Paid back</span>' : x.auto ? 'Received' : `<b class="${sell ? 'ivNeg' : swap ? '' : 'ivPos'}"${swap ? ' style="color:var(--accent)"' : ''}>${ivTypeName(x)}</b>`}</td><td>${esc(x.party || '')}</td>
+      <td style="white-space:nowrap">${esc(ymdToDmy(x.on))}${x.auto ? '' : '<div><button type="button" class="link" title="Change the date, name, amount, rate or anything else">Edit</button></div>'}</td><td>${x.back ? '<span class="ivNeg">Paid back</span>' : x.auto ? 'Received' : `<b class="${sell ? 'ivNeg' : swap ? '' : 'ivPos'}"${swap ? ' style="color:var(--accent)"' : ''}>${ivTypeName(x)}</b>`}</td><td>${esc(x.party || '')}</td>
       <td class="num">${x.back ? '' : sell ? ivRs(x.val) : amt(x.got, swap ? x.cur2 : x.cur)}</td><td class="num">${sell || swap || x.back ? amt(x.qty, x.cur) : x.auto ? '' : ivRs(x.val)}</td><td class="num">${swap ? `${ivR(x.rate)}<div class="note">${esc(x.cur2)} / ${esc(x.cur)}</div>` : '₹' + ivR(x.rate)}</td>
       <td class="num">${x.fee ? amt(x.fee, x.feeCur) + (x.feeCur === 'INR' ? '' : `<div class="note">${ivRs(x.feeCost)}</div>`) : ''}</td><td class="num">${ivMoney(x.cost)}${sell ? `<div class="note">@ ₹${ivR(x.avg) || '0'}</div>` : ''}</td>
       <td class="num">${sell ? pc(x.profit) : swap ? `<span class="note">in ${esc(x.cur2)} cost</span>` : ''}</td><td class="num">${sell ? `<span class="${x.profit < -0.005 ? 'ivNeg' : 'ivPos'}">${ivPct(x.margin)}</span>` : ''}</td>

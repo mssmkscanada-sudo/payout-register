@@ -479,8 +479,7 @@
 </header>
 
 <div id="utrRemind" class="remind" style="display:none">
-  <span id="rmTxt">⚠ <span id="utrTxt" title="Paid entries without a UTR or remarks. They are counted in the books and reports, and marked “No UTR” until you add one."><b id="utrCount"></b><span class="note" id="utrOldest"></span></span><span id="dfText"></span><span id="drText"></span><span id="ncText"></span></span>
-  <button id="utrOpen" title="Not needed for the books – add it when you have it">Add UTR</button>
+  <span id="rmTxt">⚠ <span id="dfText"></span><span id="drText"></span><span id="ncText"></span></span>
   <button id="vpOpen" title="Entries your vendors still have to pay" style="display:none"></button>
   <button id="drSend" class="primary">Remind clients</button>
   <button id="drSendV" class="primary">Remind vendors</button>
@@ -2077,7 +2076,7 @@
       <tbody id="utrRows"></tbody>
     </table>
   </div>
-  <div class="actions"><span class="note" style="margin-right:auto">Fill in the ones you have – the rest stay on the reminder.</span><button id="utrCancel">Close</button><button id="utrSave" class="ok">Save UTRs</button></div>
+  <div class="actions"><span class="note" style="margin-right:auto">Fill in the ones you have – the rest stay in the list.</span><button id="utrCancel">Close</button><button id="utrSave" class="ok">Save UTRs</button></div>
 </dialog>
 
 <!-- Vendor pending: open entries that are with a vendor, grouped by vendor (own use) -->
@@ -4314,7 +4313,7 @@ const HELP_Q = [
   ['How do I make a detailed pending report of one vendor?', ['In <a href="#reports">Reports</a>, open <b>Pending</b> under Vendors and choose the vendor. Click <b>Still to be paid</b> for the entries the vendor has not transferred yet, or <b>Paid out, payment due to vendor</b> for the payments you still have to pay the vendor for. Each shows the days pending and the total.', 'Choose <b>Vendor copy</b> to send it to the vendor (no client names), or <b>My copy</b> to see the client too. Then click <b>PDF</b>, or <b>Files</b> for Excel and CSV.']],
   ['Why is there no commission on an entry?', ['The client has no commission set, or the file had none. Click <b>not set</b> under Comm earned to add it.', 'In a file, use a <b>Commission %</b> column, or write 0.5% in the Rate column.', 'An entry with a currency rate (CAD, USD…) has no commission %: your earning is in the rate.']],
   ['Why does the app say “no commission set”?', ['It lists clients who have entries but no commission. Click <b>Set commission</b> and type the %.', 'If you don’t charge a client, choose <b>No commission needed</b> and the alert stops for them.', 'Setting the % there does not change paid entries. Use the button in the last column to add it to them.']],
-  ['Do I need the UTR for an entry to be counted?', ['No. A payment counts in the books, balances and reports as soon as it is marked Done or Part paid. It shows <b>No UTR</b> until you add one.', 'To add it later, click <b>Add UTR</b> in the bar at the top, or <b>Add UTR…</b> in Accounts Payable.', 'In a new entry that is already paid, tick <b>Paid, no UTR yet</b>.', 'Cash payments do not need a UTR.']],
+  ['Do I need the UTR for an entry to be counted?', ['No. A payment counts in the books, balances and reports as soon as it is marked Done or Part paid. It shows <b>No UTR</b> until you add one.', 'To add it later, open <b>Reports → UTR missing</b>, or click <b>Add UTR…</b> in Accounts Payable.', 'In a new entry that is already paid, tick <b>Paid, no UTR yet</b>.', 'Cash payments do not need a UTR.']],
   ['How do I check a client’s or vendor’s account with them?', ['In <a href="#reports">Reports</a>, open the <b>Statement</b> of the client or vendor, choose the dates, then click <b>Pending entries</b>, beside Statement. You can also click a grey pending line on the statement, or the yellow line above it.', '<b>Accounts Receivable</b> lists receipts you have not verified. <b>Accounts Payable</b> lists payments without a UTR and work still to be paid. You can verify, add the UTR, mark it Done or enter what is missing there: <b>+ Receipt from client</b>, or <b>+ New entry</b> for a payout. <b>+ Order</b> and <b>+ Receipt</b> on the statement itself do the same.', 'The line at the top shows the balance now, and the balance once the listed entries are confirmed. <b>Full screen</b> shows the list on the whole screen. This list is never in the files or messages you send.']],
   ['How do I see one month of a client?', ['In the Day Book, Accounts Payable or Accounts Receivable, choose the client. A button for each month with entries appears, e.g. <b>DEC 26 (8)</b>. Click it to see only that month; click it again, or <b>All months</b>, to see everything.', 'Accounts Receivable goes by the date received, the Day Book by the date the work was received, and Accounts Payable by the date type chosen there.']],
   ['How do I change a date?', ['Go to <a href="#settings/danger">Settings → Edit / Delete</a>, tick the entries and click <b>Change date of ticked…</b>.', 'Choose which date to change, choose the new date and type <b>EDIT</b>.']],
@@ -6971,7 +6970,7 @@ $('#siRows').addEventListener('click', e => {
 const RP_LIST = [['Clients', [['cs:c', 'Statement', 'Work, payments and balance', 'Client statement'], ['cp', 'Pending', 'Still to be paid, and payment due', 'Client pending'], ['dw', 'Day-wise', 'One client, one line for each day', 'Client day-wise'], ['rc', 'Reconcile', 'One client, one month, every entry'], ['cr', 'Currency report', 'Every client in ₹ and each currency']]],
   ['Vendors', [['cs:v', 'Statement', 'Work done, paid and balance', 'Vendor statement'], ['vn', 'Pending', 'Work not paid yet, and payment due', 'Vendor pending'], ['bk:v', 'Payments and commission', 'Money given, commission paid, what is left']]],
   ['Bank and business', [['bk:b', 'Bank report', 'Opening, in, out and closing of each bank'], ['bk:d', 'Daily report', 'One account, day by day'], ['pl', 'Profit & Loss', 'Commission earned less vendor cost']]],
-  ['Checks and files', [['na', 'Entries not assigned', 'No vendor yet: tick and assign'], ['am', 'Account no. missing', 'Fill in one by one or paste many'], ['si', 'Recorded statements', 'Statements already sent, open again'], ['files', 'Report files', 'Work files, pending and client reports']]]];
+  ['Checks and files', [['na', 'Entries not assigned', 'No vendor yet: tick and assign'], ['am', 'Account no. missing', 'Fill in one by one or paste many'], ['ut', 'UTR missing', 'Paid entries with no UTR yet: add it here'], ['si', 'Recorded statements', 'Statements already sent, open again'], ['files', 'Report files', 'Work files, pending and client reports']]]];
 let rpTab = 'home', rpGo = '';
 const rpCar = { c: '', v: '', last: '', per: '', from: '', to: '' }; // what was chosen by hand on this visit: it goes along to the next report
 const rpSeen = { c: '', v: '' }; // the client and vendor last shown: reports of one client or vendor open with them; lists of all stay on all
@@ -7035,6 +7034,7 @@ function rpCarMonth() { const k = $('#rcMonth').value; if (k) Object.assign(rpCa
 ['#rcPrev', '#rcNext'].forEach(s => $(s).addEventListener('click', rpCarMonth));
 function rpOpen(k) {
   if (k === 'files') { rpSync(); location.hash = '#settings/files'; return; }
+  if (k === 'ut') { rpSync(); const w = rpTab === 'home' ? $('#rpWho').value : ''; openUtr(data.filter(r => utHit(r, w.startsWith('c:') && w.slice(2), w.startsWith('v:') && w.slice(2)))); return; } // a window over the page, for the client or vendor chosen on the home page
   const [t, side] = k.split(':'); rpTake();
   if (t === 'cs') { settings.csSide = side; peOn = false; }
   if (t === 'bk') settings.bkrTab = side;
@@ -7061,10 +7061,11 @@ function renderRpHome() {
   $('#rpWho').value = W || ''; if ($('#rpWho').selectedIndex < 0) $('#rpWho').value = '';
   { const q = rpCar.per, own = q && ![...$('#rpPer').options].some(x => x.value === q) || q === 'custom', [f, t] = rpDates(); $('#rpPer').value = own ? 'custom' : q; $('#rpDFrom').value = f; $('#rpDTo').value = t; document.querySelectorAll('.rpDate').forEach(l => { l.style.display = own ? '' : 'none'; }); }
   const w = $('#rpWho').value, c = w.startsWith('c:') ? w.slice(2) : '', v = w.startsWith('v:') ? w.slice(2) : '', n = (L, f) => L.reduce((s, x) => s + f(x), 0), kept = L => L.filter(x => !groupHit(x));
-  const N = { cp: v ? 0 : data.filter(r => isOpen(r) && (!c || r.client === c)).length, vn: c ? 0 : data.filter(r => isOpen(r) && r.vendor && (!v || r.vendor === v)).length, am: v ? 0 : data.filter(r => amMiss(r) && (!c || r.client === c)).length, na: v ? 0 : data.filter(r => naMiss(r) && (!c || r.client === c)).length,
+  const U = data.filter(r => utHit(r, c, v)), uOld = U.flatMap(r => noUtrOf(r).map(ev => dayKey(ev.on))).filter(Boolean).sort()[0], uDays = uOld ? Math.round((new Date(todayISO()) - new Date(uOld)) / 864e5) : 0;
+  const N = { cp: v ? 0 : data.filter(r => isOpen(r) && (!c || r.client === c)).length, vn: c ? 0 : data.filter(r => isOpen(r) && r.vendor && (!v || r.vendor === v)).length, am: v ? 0 : data.filter(r => amMiss(r) && (!c || r.client === c)).length, na: v ? 0 : data.filter(r => naMiss(r) && (!c || r.client === c)).length, ut: U.length,
     si: v ? siList(v, true).length : c ? siList(c, false).length : n(kept(Object.keys(settings.stmts || {})), x => siList(x, false).length) + n(Object.keys(settings.vStmts || {}), x => siList(x, true).length) };
-  const T = { cp: x => cpN(x), vn: x => cpN(x), am: x => `${x} to fill`, na: x => `${x} to assign`, si: x => String(x) };
-  $('#rpHome').innerHTML = RP_LIST.map(([g, L]) => `<div><h3>${esc(g)}</h3>${L.map(([k, t, d]) => `<button type="button" class="rpLn" data-k="${k}"><b>${esc(t)}</b>${N[k] ? `<i${k === 'am' || k === 'na' ? ' class="todo"' : ''}>${T[k](N[k])}</i>` : ''}<span>${esc(d)}</span></button>`).join('')}</div>`).join('');
+  const T = { cp: x => cpN(x), vn: x => cpN(x), am: x => `${x} to fill`, na: x => `${x} to assign`, ut: x => `⚠ ${x} to add`, si: x => String(x) };
+  $('#rpHome').innerHTML = RP_LIST.map(([g, L]) => `<div><h3>${esc(g)}</h3>${L.map(([k, t, d]) => `<button type="button" class="rpLn" data-k="${k}"><b>${esc(t)}</b>${N[k] ? `<i${['am', 'na', 'ut'].includes(k) ? ' class="todo"' : ''}>${T[k](N[k])}</i>` : ''}<span>${esc(d)}${k === 'ut' && uDays > 0 ? ` (oldest ${uDays} day${uDays > 1 ? 's' : ''})` : ''}</span></button>`).join('')}</div>`).join('');
   $('#rpDay').innerHTML = rpCar.per && !w ? rdHtml(...rpDates()) : ''; $('#rpDay').hidden = !$('#rpDay').innerHTML;
   rpFindDraw(cs, vs);
 }
@@ -11140,25 +11141,20 @@ $('#neDlg').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target
 // ---------- UTR reminder ----------
 // Done entries without a UTR / reference number
 const needsUtr = r => noUtrOf(r).length > 0;
+// of one client or vendor; without one, of all (Reports → UTR missing)
+const utHit = (r, c, v) => (!c || r.client === c) && noUtrOf(r).some(ev => !v || (ev.vendor ?? r.vendor) === v);
 function renderUtrRemind() {
-  const miss = data.filter(needsUtr);
   const vp = mode === 'daybook' && $('section[data-page="register"]').classList.contains('show') ? vpList().length : 0; // Vendor pending: in the Day Book only
   $('#vpOpen').style.display = vp ? '' : 'none'; $('#vpOpen').textContent = `Vendor pending (${vp})`;
   if ($('#vpDlg').open) vpRender();
-  $('#utrTxt').style.display = $('#utrOpen').style.display = miss.length ? '' : 'none';
   remindBar();
-  if (!miss.length) return;
-  $('#utrCount').textContent = `${miss.length} entr${miss.length === 1 ? 'y has' : 'ies have'} no UTR yet`;
-  const oldest = miss.map(r => dayKey(r.doneOn)).filter(Boolean).sort()[0];
-  const days = oldest ? Math.round((new Date(todayISO()) - new Date(oldest)) / 864e5) : 0;
-  $('#utrOldest').textContent = oldest && days > 0 ? `(oldest ${days} day${days > 1 ? 's' : ''})` : '';
 }
-// the one yellow line: UTR, clients and vendors. Shown when any of its buttons is needed.
+// the one yellow line: clients and vendors. Missing UTRs are in Reports → UTR missing. Shown when any of its buttons is needed.
 function remindBar() {
-  const on = s => $(s).style.display !== 'none', utr = on('#utrTxt'), dr = on('#drText'), nc = on('#ncText'), wd = on('#dfText');
-  $('#rmTxt').style.display = utr || dr || nc || wd ? '' : 'none';
-  $('#dfText').classList.toggle('sep', utr && wd); $('#drText').classList.toggle('sep', (utr || wd) && dr); $('#ncText').classList.toggle('sep', nc && (utr || dr || wd));
-  $('#utrRemind').style.display = utr || dr || nc || wd || on('#vpOpen') ? '' : 'none';
+  const on = s => $(s).style.display !== 'none', dr = on('#drText'), nc = on('#ncText'), wd = on('#dfText');
+  $('#rmTxt').style.display = dr || nc || wd ? '' : 'none';
+  $('#drText').classList.toggle('sep', wd && dr); $('#ncText').classList.toggle('sep', nc && (dr || wd));
+  $('#utrRemind').style.display = dr || nc || wd || on('#vpOpen') ? '' : 'none';
 }
 let utrList = [];
 function openUtr(rows) {
@@ -11180,7 +11176,6 @@ $('#utrRows').addEventListener('keydown', e => {
   const all = [...document.querySelectorAll('#utrRows .uIn')], i = all.indexOf(e.target);
   (all[i + 1] || $('#utrSave')).focus();
 });
-$('#utrOpen').addEventListener('click', () => openUtr());
 // ----- Vendor pending: what the vendors still have to pay, grouped by vendor -----
 const vpList = () => data.filter(r => isOpen(r) && r.vendor);
 function vpRender() {
